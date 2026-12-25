@@ -32,6 +32,11 @@ button:focus, input:focus { outline: 5px solid #FFC91F; outline-offset: 2px; } .
     say(failed ? 'El servidor no contesta. Lo intento otra vez en unos segundos.' : 'No lo encuentro. Comprueba que el servidor está encendido y en esta misma wifi' + (tv ? ', o escribe su dirección.' : ', o escanea el QR de la tele.')); if (failed) setTimeout(search, 5000); else if (document.activeElement === document.body) $(tv ? 'again' : 'scan').focus();
   };
   window.no = say; $('scan').onclick = function () { app.scan(); }; $('again').onclick = search; $('f').onsubmit = function (e) { e.preventDefault(); app.open($('a').value); };
+  // Con el mando de la tele: arriba y abajo saltan de un botón a otro.
+  addEventListener('keydown', function (e) {
+    var step = { 38: -1, 40: 1 }[e.keyCode]; if (!step) return; e.preventDefault();
+    var l = Array.prototype.filter.call(document.querySelectorAll('button, input'), function (x) { return !x.hidden; }), i = l.indexOf(document.activeElement); l[Math.max(0, Math.min(l.length - 1, i + step))].focus();
+  });
   search();
 })();
 </script></body></html>
