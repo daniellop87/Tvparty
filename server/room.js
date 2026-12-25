@@ -1,3 +1,4 @@
+import { Host } from './host.js';
 import { randomBytes, randomInt } from 'node:crypto';
 import { GAMES, byId } from './games/index.js';
 import { ACCENT, COLORS, SHAPES, THROWS } from './palette.js';
@@ -15,7 +16,7 @@ const clean = (s, n) => String(s ?? '').replace(/[\p{C}]/gu, '').replace(/\s+/g,
 const CATALOG = GAMES.map(({ id, name, min, tag, pitch, how, kids }) => ({ id, name, color: ACCENT[tag], min, tag, pitch, how, kids: !!kids }));
 
 export class Hub {
-  constructor({ speed }) { this.rooms = new Map(); this.speed = speed; }
+  constructor({ speed, voice = null }) { this.rooms = new Map(); this.speed = speed; this.voice = voice; }
 
   message(conn, m) {
     if (m.t === 'ping') return conn.send({ t: 'pong' });
@@ -61,9 +62,10 @@ class Room {
     this.hub = hub; this.code = code; this.speed = hub.speed;
     this.tvToken = token(); this.tv = null; this.players = [];
     this.phase = 'lobby'; this.selected = GAMES[0].id;
-    this.opts = { len: 1, kids: false, sound: 2 }; // sonido: 0 nada, 1 sin música, 2 todo
+    this.opts = { len: 1, kids: false, sound: 2, host: true }; // sonido: 0 nada, 1 sin música, 2 todo
     this.stage = null; this.tvView = null; this.decks = new Map(); this.marathon = null; this.played = [];
     this.emptyAt = 0; this.seq = 0; this.king = null; this.clown = null;
+    this.host = new Host(this, hub.voice); this.audible = false;
   }
 
   get here() { return this.players.filter((p) => !p.gone); }
@@ -72,7 +74,7 @@ class Room {
   // ---------- conexiones ----------
   attachTv(conn) {
     if (this.tv && this.tv !== conn) { this.tv.room = null; this.tv.send({ t: 'replaced' }); }
-    this.tv = conn; conn.room = this; conn.tv = true;
+    this.audible = false; this.tv = conn; conn.room = this; conn.tv = true;
     const info = conn.joinInfo(this.code);
     conn.send({ t: 'hello', token: this.tvToken, code: this.code, games: CATALOG, max: MAX_PLAYERS, ...info });
     this.sync();
@@ -99,6 +101,7 @@ class Room {
     if (name && !m.resume) { p.name = this.uniqueName(name, p); p.avatar = avatar; }
     p.gone = false; p.conn = conn; p.connected = true;
     conn.room = this; conn.player = p;
+    if (this.phase === 'lobby' && !p.met) { p.met = true; this.host.join(p); }
     conn.send({ t: 'joined', id: p.id, token: p.token, code: this.code, games: CATALOG });
     this.sync();
     if (p.view) conn.send({ t: 'view', v: pack(p.view) });
@@ -132,6 +135,7 @@ class Room {
   // ---------- mensajes ----------
   message(conn, m) {
     const p = conn.player;
+    if (m.t === 'audio' && conn.tv) { this.audible = true; if (this.phase === 'lobby' && !this.players.length) this.host.say('hello'); return; }
     if (m.t === 'in' && p) return this.stage?.input(p, m.v, m.a);
     if (m.t === 'throw' && p) return this.throwAt(p, m);
     if (m.t === 'leave' && p) return this.remove(p);
@@ -146,6 +150,7 @@ class Room {
     this.tv?.send({ t: 'throw', from: p.id, to: to.id, k: m.k });
     to.conn?.send({ t: 'splat', from: p.name, k: m.k });
     const a = this.stage?.stats.get(p.id), b = this.stage?.stats.get(to.id); if (a && b) { a.thrown++; b.hit++; }
+    this.host.thrown(p, to);
   }
 
   command(m, conn) {
@@ -155,6 +160,7 @@ class Room {
         if ([0, 1, 2].includes(m.len)) this.opts.len = m.len;
         if ([0, 1, 2].includes(m.sound)) this.opts.sound = m.sound;
         if (typeof m.kids === 'boolean') this.opts.kids = m.kids;
+        if (typeof m.host === 'boolean') this.opts.host = m.host;
         this.sync(); break;
       case 'start': if (this.phase === 'lobby') this.start(this.selected, conn); break;
       case 'marathon':
@@ -217,6 +223,7 @@ class Room {
     }
     if (champion) this.marathon = null;
     this.tv?.send({ t: 'view', v: pack(this.tvView) });
+    this.host.final(this.tvView);
     if (mar && !champion) this.auto = setTimeout(() => this.nextMarathon(), 12000 / this.speed);
     this.sync();
   }

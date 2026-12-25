@@ -8,12 +8,14 @@ import path from 'node:path';
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tvparty-'));
 process.env.AUDIO_DIR = dir;
 const { catalog, hash } = await import('../server/audio.js');
-const { client, record, request, writeManifest } = await import('../scripts/audio.mjs');
+const { record, writeManifest } = await import('../scripts/audio.mjs');
+const { client, Voice } = await import('../server/voice.js');
+const { LINES } = await import('../server/content/host.js');
 const { createServer } = await import('../server/index.js');
 test.after(() => fs.rmSync(dir, { recursive: true, force: true }));
 
 const src = fs.readFileSync(new URL('../public/js/sound.js', import.meta.url), 'utf8');
-const opts = { voice: 'v1', voiceModel: 'vm', musicModel: 'mm' };
+const opts = { musicModel: 'mm' };
 async function fake(handler) {
   const seen = [], s = http.createServer((req, res) => {
     let b = ''; req.on('data', (d) => { b += d; }).on('end', () => { const r = { url: req.url, key: req.headers['xi-api-key'], body: b && JSON.parse(b) }; seen.push(r); handler(res, r, seen.length); });
@@ -32,11 +34,6 @@ test('el catálogo cubre todos los efectos y canciones que usa la tele', () => {
   for (const x of all) if (x.secs) assert.ok(x.kind === 'music' ? x.secs >= 3 && x.secs <= 600 : x.secs >= 0.5 && x.secs <= 30, x.key);
 });
 
-test('la tele y el servidor calculan la misma clave para cada pregunta', () => {
-  const twin = new Function(`${src.match(/function hash\(s\) \{.*\}/)[0]}; return hash;`)();
-  for (const t of ['', '¿Cuál es el planeta más grande?', 'Ñandú · ½']) assert.equal(twin(t), hash(t));
-});
-
 test('las melodías son compases de 16 y casan con su acorde en los tiempos fuertes', () => {
   const SONGS = new Function(`return ${src.slice(src.indexOf('var SONGS = ') + 12, src.indexOf('var musicOn')).replace(/;\s*$/, '')}`)();
   for (const [name, s] of Object.entries(SONGS)) {
@@ -50,11 +47,11 @@ test('las melodías son compases de 16 y casan con su acorde en los tiempos fuer
 test('graba, reintenta si la API está saturada y sigue donde lo dejó', async () => {
   const items = catalog(), some = ['efectos', 'musica', 'voces'].map((g) => items.find((x) => x.group === g));
   const f = await fake((res, r, n) => (n === 1 ? res.writeHead(429).end('{"detail":{"status":"too_many_concurrent_requests","message":"espera"}}') : sound(res)));
-  const r = await record({ dir, items, todo: some, call: f.call, opts, log() {}, jobs: 2 }); await f.close();
+  const r = await record({ dir, items, todo: some, call: f.call, voice: new Voice({ call: f.call, dir, voice: 'v1' }), opts, log() {}, jobs: 2 }); await f.close();
   assert.deepEqual([r.ok, r.failed.length, f.seen.length], [3, 0, 4]);
   assert.ok(f.seen.every((x) => x.key === 'k'));
   assert.equal(f.seen.find((x) => x.url === '/v1/music').body.model_id, 'mm');
-  assert.equal(request(some[2], opts)[0], '/v1/text-to-speech/v1?output_format=mp3_44100_128');
+  const tts = f.seen.find((x) => x.url === '/v1/text-to-speech/v1?output_format=mp3_44100_128'); assert.equal(tts.body.language_code, 'es');
   const m = JSON.parse(fs.readFileSync(path.join(dir, 'manifest.json'))); assert.equal(m.music.lobby, `${some[1].id}.mp3`);
 });
 
@@ -76,4 +73,19 @@ test('el servidor entrega las grabaciones enteras o por trozos, y nada más', as
   assert.equal((await fetch(base + name, { headers: { range: 'bytes=5000-' } })).status, 416);
   for (const bad of ['..%2fpackage.json', '%2e%2e%2f.env', 'nada.mp3']) assert.equal((await fetch(base + bad)).status, 404);
   srv.closeAllConnections(); srv.close();
+});
+
+test('el presentador graba cada frase una sola vez y respeta el tope diario', async () => {
+  const f = await fake((res, r) => (r.url.startsWith('/v2/voices') ? res.writeHead(200, { 'content-type': 'application/json' }).end('{"voices":[{"voice_id":"en1","name":"A","labels":{"language":"en"}},{"voice_id":"es1","name":"B","labels":{"language":"es"}}]}') : sound(res)));
+  const v = new Voice({ call: f.call, dir, limit: 30, log() {} });
+  const [a, b] = await Promise.all([v.speak('¡Hola, Ana!'), v.speak('¡Hola, Ana!')]); assert.equal(a, b); assert.ok(fs.existsSync(path.join(dir, a)));
+  assert.equal(await v.speak('¡Hola, Ana!'), a); assert.deepEqual(f.seen.map((x) => x.url), ['/v2/voices?page_size=100', '/v1/text-to-speech/es1?output_format=mp3_44100_128']);
+  assert.equal(await v.speak('Una frase bastante más larga que el tope'), null); assert.equal(f.seen.length, 2); await f.close();
+  const g = await fake((res) => res.writeHead(401, { 'content-type': 'application/json' }).end('{"detail":{"status":"invalid_api_key","message":"mal"}}'));
+  const w = new Voice({ call: g.call, dir, voice: 'x', log() {} }); assert.equal(await w.speak('uno'), null); assert.equal(await w.speak('dos'), null); assert.equal(g.seen.length, 1); await g.close();
+});
+
+test('las frases del presentador solo usan huecos que se rellenan', () => {
+  for (const [k, l] of Object.entries(LINES)) for (const t of l) assert.ok([...t.matchAll(/\{(.*?)\}/g)].every((m) => ['a', 'b', 't'].includes(m[1])), `${k}: ${t}`);
+  for (const k of ['join', 'flop', 'late', 'out', 'win', 'teamwin', 'mob', 'fooled']) assert.ok(LINES[k].some((t) => t[0] !== '!'), `${k} necesita una frase apta para peques`);
 });

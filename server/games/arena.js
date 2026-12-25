@@ -234,3 +234,38 @@ export const stars = {
     }
   },
 };
+
+export const FLOOR = { cols: 16, rows: 9, size: 10 };
+export const floor = {
+  id: 'floor', name: 'Suelo frágil', min: 2, tag: 'Acción', kids: true,
+  pitch: 'El suelo se cae a trozos por donde pisas. No te pares.',
+  how: ['Muévete con el joystick del móvil.', 'Cada baldosa que pisas se rompe al momento.', 'Quédate en pie más que nadie y deja a los demás sin camino.'],
+  async run(g) {
+    const n = g.len(2, 3, 5), { cols, rows, size } = FLOOR;
+    for (let r = 0; r < n; r++) {
+      if (g.active.length < 2) return;
+      g.round = [r + 1, n];
+      const bodies = ring(g, 34); for (const b of bodies) b.r = 3.6;
+      const tiles = Array(cols * rows).fill(0), fuse = new Map(), out = []; let time = 0, wild = 6;
+      const view = base('floor', bodies, { tiles }); await g.countdown(view, { type: 'stick', hint: 'Prepárate…' }); g.pads({ type: 'stick', hint: '¡No te pares!' }); g.tv(view);
+      await g.live({
+        ms: 90000, hz: 30, input: steer(bodies),
+        tick: (dt) => {
+          idle(bodies); time += dt; const live = bodies.filter((b) => b.on), fx = [], ch = [], fell = [], crack = (i, s) => { if (!tiles[i]) { tiles[i] = 1; fuse.set(i, s); ch.push([i, 1]); } };
+          for (const b of live) { b.move(dt, 90, 2); b.wall(); }
+          pairs(live, (a, b) => { if (hit(a, b, 1.1)) fx.push([r1((a.x + b.x) / 2), r1((a.y + b.y) / 2)]); });
+          // Con el tiempo también se agrietan baldosas sueltas: nadie aguanta escondido.
+          if (time > 8 && (wild -= dt) <= 0) { wild = Math.max(0.12, 0.9 - time * 0.02); crack(int(0, tiles.length - 1), 1.1); }
+          for (const [i, s] of fuse) if (s <= dt) { fuse.delete(i); tiles[i] = 2; ch.push([i, 2]); } else fuse.set(i, s - dt);
+          for (const b of live) {
+            const i = Math.min(rows - 1, Math.floor(b.y / size)) * cols + Math.min(cols - 1, Math.floor(b.x / size));
+            if (tiles[i] === 2 || b.p.gone) { b.on = false; fell.push(b.p); g.pad(b.p, { type: 'wait', title: '¡Al vacío!', sub: 'Mira quién aguanta', bad: true, buzz: true }); } else if (time > 0.8) crack(i, Math.max(0.42, 0.85 - time * 0.01));
+          }
+          if (fell.length) out.unshift(fell);
+          frame(g, bodies, { fx, ch: ch.length ? ch : undefined }); return bodies.filter((b) => b.on).length <= 1;
+        },
+      });
+      const win = bodies.filter((b) => b.on && !b.p.gone).map((b) => b.p); g.awardRank([...(win.length ? [win] : []), ...out]); await g.wait(1300); await g.board(3800);
+    }
+  },
+};

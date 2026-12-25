@@ -119,7 +119,7 @@
   PADS.tap = function (v, root, send) {
     var b = h('div.push', null, ART.icon(v.art), h('b', null, v.label)), area = h('div.tap', { role: 'button', 'aria-label': v.label, onpointerdown: press(function () { send('tap'); buzz(15); b.className = 'push hit'; }), onpointerup: up, onpointercancel: up }, b); function up() { b.className = 'push'; }
     if (v.team == null) fill(root, area); else { var sync = h('p.sync', null, 'Todos a la vez'); fill(root, h('div.crewtap', null, teamTag(v), area, sync)); }
-    return { rt: function (m) { if (m.k === 'no') shake(b); if (m.k === 'sync' && sync) { sync.textContent = m.q === 1 ? '¡A la vez!' : m.me ? 'Has remado con el ' + Math.round(m.q * 100) + ' %' : 'Te has perdido esa'; sync.className = 'sync' + (m.q === 1 ? ' ok' : ''); if (m.q === 1) buzz(30); } } };
+    return { rt: function (m) { if (m.k === 'floor') { b.lastChild.textContent = m.n + (m.n === 1 ? ' piso' : ' pisos'); if (m.sharp) buzz([20, 20, 40]); } if (m.k === 'no') shake(b); if (m.k === 'sync' && sync) { sync.textContent = m.q === 1 ? '¡A la vez!' : m.me ? 'Has remado con el ' + Math.round(m.q * 100) + ' %' : 'Te has perdido esa'; sync.className = 'sync' + (m.q === 1 ? ' ok' : ''); if (m.q === 1) buzz(30); } } };
   };
   PADS.run = function (v, root, send) {
     var last = '', mk = function (k) { return h('button.foot', { 'aria-label': k === 'L' ? 'Izquierda' : 'Derecha', onpointerdown: press(function (e) { if (v.wait) return; send(k); e.currentTarget.className = 'foot hit'; if (last !== k) buzz(8); last = k; }), onpointerup: up, onpointercancel: up }, ART.icon(v.team == null ? 'foot' : 'fist', k)); };
@@ -262,5 +262,37 @@
     var on = false; d.el.addEventListener('pointerdown', press(function (e) { on = true; try { d.el.setPointerCapture(e.pointerId); } catch (q) { /* ya soltado */ } move(e); })); d.el.addEventListener('pointermove', function (e) { if (on) move(e); }); ['pointerup', 'pointercancel'].forEach(function (n) { d.el.addEventListener(n, function () { if (on) { on = false; send({ x: x }); } }); });
     fill(root, h('div.choice.tune', null, teamTag(v), h('h2', null, v.clue), d.el, ends, h('p', null, 'Arrastra la aguja. La gris es la media del equipo.'), ok));
     return { rt: function (m) { if (m.k === 'needle') d.ghost(m.x); } };
+  };
+
+  // ---------- cuarta tanda ----------
+  PADS.tutti = function (v, root, send) {
+    var note = h('p.near'), t = null, inputs = v.cats.map(function (c) { return h('input', { maxLength: 28, autocomplete: 'off', autocapitalize: 'sentences', placeholder: v.letter + '…', 'aria-label': c, enterKeyHint: 'next', oninput: function () { clearTimeout(t); t = setTimeout(push, 160); }, onkeydown: function (e) { if (e.key !== 'Enter') return; e.preventDefault(); var n = inputs[inputs.indexOf(e.currentTarget) + 1]; if (n) n.focus(); else push(1); } }); });
+    function push(stop) { clearTimeout(t); send({ a: inputs.map(function (i) { return i.value; }), stop: stop === 1 ? 1 : 0 }); }
+    var b = h('button.main.stop', { type: 'button', onclick: function () { push(1); } }, '¡Stop!');
+    fill(root, h('div.form.tutti', null, h('div.lt', null, v.letter), inputs.map(function (x, i) { return h('label', null, h('span', null, v.cats[i]), x); }), note, b)); setTimeout(function () { inputs[0].focus(); }, 50);
+    return { stop: function () { clearTimeout(t); }, rt: function (m) { if (m.k === 'stop') { buzz([80, 50, 80]); note.className = 'near hot'; note.textContent = m.me ? '¡Stop! A ver qué han puesto los demás' : m.by + ' ha parado: ¡cinco segundos!'; b.disabled = true; push(); } } };
+  };
+  PADS.order = function (v, root, send) {
+    var sel = [], list = h('div.list'), ok = h('button.main', { onclick: function () { if (sel.length === 4) send(sel); } }, 'Así está bien');
+    function draw() { fill(list, v.items.map(function (o) { var k = sel.indexOf(o.id); return h('button' + (k >= 0 ? '.pick' : ''), { onclick: function () { if (k >= 0) sel.splice(k, 1); else sel.push(o.id); buzz(12); draw(); } }, h('em.slot' + (k >= 0 ? '.on' : ''), null, k >= 0 ? k + 1 : ''), h('span', null, o.label)); })); ok.disabled = sel.length < 4; }
+    draw(); fill(root, h('div.choice', null, title(v.title), list, ok));
+  };
+  PADS.goal = function (v, root, send) {
+    fill(root, h('div.goalpad', null, teamTag(v), h('h2', null, v.role === 'kick' ? '¿Dónde tiras?' : '¿Dónde te lanzas?'), h('div.net', null, ['arriba a la izquierda', 'arriba al centro', 'arriba a la derecha', 'abajo a la izquierda', 'abajo al centro', 'abajo a la derecha'].map(function (n, i) { return h('button', { 'aria-label': n, onclick: function () { send(i); buzz(40); } }, v.role === 'kick' ? ART.icon('ball') : ART.icon('mime')); })), h('p', null, v.role === 'kick' ? 'Arriba cuesta más pararlo, pero se puede ir fuera.' : 'Aciertas el lado, y la mitad es tuya.')));
+  };
+  PADS.hold = function (v, root, send) {
+    var ch = me(''), hint = h('p', null, v.hint), area = h('div.hold', { role: 'button', 'aria-label': 'Correr' }, h('div.lamp'), ch, hint), id = null, state = 'go', on = function (x) { area.classList.toggle('go', x); send(x ? 1 : 0); };
+    if (!v.wait) { area.addEventListener('pointerdown', press(function (e) { if (id !== null) return; id = e.pointerId; try { area.setPointerCapture(id); } catch (x) { /* ya soltado */ } on(true); })); ['pointerup', 'pointercancel'].forEach(function (n) { area.addEventListener(n, function (e) { if (e.pointerId !== id) return; id = null; on(false); }); }); }
+    fill(root, area);
+    return { stop: function () { if (id !== null) send(0); }, rt: function (m) { if (m.k === 'state') { state = m.s; area.classList.remove('s-go', 's-turn', 's-look'); area.classList.add('s-' + state); hint.textContent = state === 'look' ? '¡Suelta!' : state === 'turn' ? 'Cuidado…' : 'Corre'; if (state === 'turn') buzz(40); } if (m.k === 'caught') { shake(ch); hint.textContent = '¡Te ha visto! Levanta el dedo y vuelve a pulsar'; area.classList.remove('go'); } } };
+  };
+  PADS.pairs = function (v, root, send) {
+    var got = v.got.slice(), up = [], lock = null, els = v.cards.map(function (c, i) { return h('button', { 'aria-label': 'Carta ' + (i + 1), onclick: function () { flip(i); } }, h('i'), ART.icon(c)); });
+    function draw() { els.forEach(function (e, i) { e.className = got.indexOf(i) >= 0 ? 'up got' : up.indexOf(i) >= 0 ? 'up' : ''; }); }
+    function flip(i) {
+      if (got.indexOf(i) >= 0 || up.indexOf(i) >= 0) return; if (lock) { clearTimeout(lock); lock = null; up = []; } up.push(i); buzz(8); draw(); if (up.length < 2) return;
+      var a = up[0]; send([a, i]); if (v.cards[a] === v.cards[i]) { got.push(a, i); up = []; buzz(35); draw(); } else lock = setTimeout(function () { lock = null; up = []; draw(); }, 750);
+    }
+    draw(); fill(root, h('div.memo' + (v.cards.length > 12 ? '.m16' : ''), null, els)); return { stop: function () { clearTimeout(lock); } };
   };
 })();

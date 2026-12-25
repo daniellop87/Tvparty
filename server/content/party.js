@@ -1,0 +1,47 @@
+// Contenido de la cuarta tanda de juegos.
+export const LETTERS = 'ABCDEFGLMNPRST';
+export const CATS = ['Nombre de persona', 'Animal', 'País o ciudad', 'Comida', 'Bebida o postre', 'Profesión', 'Marca', 'Película o serie', 'Deporte o juego', 'Cosa de la cocina', 'Algo que llevas en la mochila', 'Parte del cuerpo', 'Algo que huele fatal', 'Excusa para llegar tarde', 'Algo que da miedo', 'Lo que se dice en una discusión', 'Regalo decepcionante', 'Algo que hay en el baño', 'Cantante o grupo', 'Algo que se rompe'];
+export const CATS_KIDS = ['Nombre de persona', 'Animal', 'País o ciudad', 'Comida', 'Color o ropa', 'Dibujo animado', 'Cosa del cole', 'Parte del cuerpo', 'Juguete', 'Algo de la cocina'];
+
+// [título, [etiqueta, valor, cómo se enseña]…, peques]. Se ordena de menor a mayor valor.
+const T = (q, k, ...l) => ({ q, kids: !!k, items: l });
+export const ORDER = [
+  T('De lo más antiguo a lo más reciente', 0, ['Se construye la gran pirámide de Guiza', -2560, 'hacia 2560 a. C.'], ['Cae el Imperio romano de Occidente', 476, '476'], ['Colón llega a América', 1492, '1492'], ['Llegada a la Luna', 1969, '1969']),
+  T('Inventos, del primero al último', 0, ['La imprenta de Gutenberg', 1450, 'hacia 1450'], ['La bombilla de Edison', 1879, '1879'], ['El avión de los Wright', 1903, '1903'], ['La World Wide Web', 1989, '1989']),
+  T('Películas, de la más antigua a la más nueva', 0, ['Lo que el viento se llevó', 1939, '1939'], ['La guerra de las galaxias', 1977, '1977'], ['Titanic', 1997, '1997'], ['Avatar', 2009, '2009']),
+  T('Redes y apps, por orden de llegada', 0, ['Facebook', 2004, '2004'], ['YouTube', 2005, '2005'], ['WhatsApp', 2009, '2009'], ['Instagram', 2010, '2010']),
+  T('Consolas, de la más vieja a la más nueva', 0, ['Game Boy', 1989, '1989'], ['PlayStation', 1994, '1994'], ['Wii', 2006, '2006'], ['Nintendo Switch', 2017, '2017']),
+  T('Pixar, por orden de estreno', 1, ['Toy Story', 1995, '1995'], ['Buscando a Nemo', 2003, '2003'], ['Up', 2009, '2009'], ['Coco', 2017, '2017']),
+  T('Clásicos Disney, por orden de estreno', 1, ['Blancanieves', 1937, '1937'], ['El libro de la selva', 1967, '1967'], ['El rey león', 1994, '1994'], ['Frozen', 2013, '2013']),
+  T('Del animal más ligero al más pesado', 1, ['Ratón', 0.02, 'unos 20 g'], ['Gato', 4, 'unos 4 kg'], ['León', 190, 'unos 190 kg'], ['Elefante africano', 6000, 'unas 6 toneladas']),
+  T('Del animal más lento al más rápido', 1, ['Caracol', 0.05, '0,05 km/h'], ['Tortuga terrestre', 0.3, '0,3 km/h'], ['Caballo', 70, 'unos 70 km/h'], ['Guepardo', 110, 'unos 110 km/h']),
+  T('Planetas, del más cercano al Sol al más lejano', 1, ['Mercurio', 58, '58 millones de km'], ['La Tierra', 150, '150 millones de km'], ['Júpiter', 778, '778 millones de km'], ['Neptuno', 4500, '4500 millones de km']),
+  T('Planetas, del más pequeño al más grande', 0, ['Mercurio', 4879, '4879 km de diámetro'], ['Marte', 6779, '6779 km'], ['Neptuno', 49244, '49 244 km'], ['Saturno', 116460, '116 460 km']),
+  T('Montañas, de la más baja a la más alta', 0, ['Teide', 3715, '3715 m'], ['Mont Blanc', 4806, 'unos 4806 m'], ['Kilimanjaro', 5895, '5895 m'], ['Everest', 8849, '8849 m']),
+  T('Países, del menos poblado al más poblado', 0, ['Islandia', 0.4, 'unos 0,4 millones'], ['Portugal', 10.5, 'unos 10,5 millones'], ['Francia', 68, 'unos 68 millones'], ['Brasil', 210, 'más de 200 millones']),
+  T('Países, del más pequeño al más extenso', 0, ['Andorra', 468, '468 km²'], ['Portugal', 92000, '92 000 km²'], ['España', 506000, '506 000 km²'], ['Rusia', 17100000, '17,1 millones de km²']),
+  T('Edificios, del más bajo al más alto', 0, ['Torre de Pisa', 56, '56 m'], ['Sagrada Familia', 172, 'más de 160 m'], ['Torre Eiffel', 330, '330 m'], ['Burj Khalifa', 828, '828 m']),
+  T('Del que tiene menos patas al que más', 1, ['Serpiente', 0, 'ninguna'], ['Gallina', 2, '2'], ['Mariposa', 6, '6'], ['Araña', 8, '8']),
+  T('Del menos al más, por número de lados', 1, ['Triángulo', 3, '3'], ['Cuadrado', 4, '4'], ['Pentágono', 5, '5'], ['Octógono', 8, '8']),
+  T('Del partido más corto al más largo', 0, ['Combate de sumo de un asalto', 1, 'segundos'], ['Baloncesto NBA', 48, '48 minutos de juego'], ['Fútbol', 90, '90 minutos'], ['Partido de críquet de selecciones', 7200, 'hasta 5 días']),
+  T('Del menos dulce al más dulce, por azúcar', 0, ['Lechuga', 0.8, 'menos de 1 g por 100'], ['Manzana', 10, 'unos 10 g'], ['Kétchup', 22, 'unos 22 g'], ['Miel', 80, 'unos 80 g']),
+  T('Momentos del día, por orden', 1, ['Desayuno', 1, 'mañana'], ['Comida', 2, 'mediodía'], ['Merienda', 3, 'tarde'], ['Cena', 4, 'noche']),
+];
+
+/** Dibujos de art.js que se reconocen de lejos: [icono, nombre, rincones donde empieza la lupa (x, y, x, y…)]. */
+export const PICTOS = [['rocket', 'Cohete', [32, 48, 72, 52, 36, 64]], ['lantern', 'Farolillo', [52, 72, 64, 32, 36, 32]], ['gift', 'Regalo', [84, 48, 16, 48, 40, 48]], ['crown', 'Corona', [32, 44, 56, 24, 40, 32]], ['tomato', 'Tomate', [64, 24, 36, 24, 56, 40]], ['slipper', 'Zapatilla', [48, 40, 16, 68, 16, 44]], ['hen', 'Gallina', [52, 84, 64, 16, 80, 24]], ['pie', 'Magdalena', [44, 20, 16, 56, 84, 56]], ['mirror', 'Espejo de mano', [76, 44, 24, 44, 36, 16]], ['balloonA', 'Globo', [48, 80, 40, 24, 68, 60]], ['bomb', 'Bomba', [80, 20, 72, 32, 44, 48]], ['ball', 'Balón', [76, 80, 20, 20, 28, 84]], ['stop', 'Cronómetro', [68, 44, 56, 52, 52, 32]], ['reflex', 'Semáforo', [52, 60, 60, 84, 40, 84]], ['estimate', 'Regla', [40, 40, 28, 52, 52, 28]], ['eye', 'Ojo', [56, 48, 24, 32, 84, 60]], ['steal', 'Saco de dinero', [52, 80, 64, 32, 36, 32]], ['oar', 'Remo', [52, 48, 64, 28, 72, 16]], ['work', 'Maletín', [16, 56, 84, 56, 60, 28]], ['sheepA', 'Oveja', [36, 80, 72, 32, 72, 52]], ['fishB', 'Pez', [20, 36, 32, 44, 64, 68]], ['shroomA', 'Seta', [56, 60, 36, 60, 36, 40]], ['bloomA', 'Flor', [52, 56, 36, 72, 44, 84]], ['carA', 'Coche', [24, 68, 76, 68, 40, 72]], ['ghostA', 'Fantasma', [64, 48, 36, 48, 52, 60]], ['potato', 'Patata', [64, 20, 28, 72, 80, 28]], ['moon', 'Luna', [56, 16, 84, 68, 72, 84]], ['pizza', 'Pizza', [40, 68, 72, 48, 60, 68]], ['icecream', 'Helado', [64, 56, 36, 56, 68, 24]], ['cactus', 'Cactus', [36, 68, 64, 72, 36, 44]], ['cat', 'Gato', [16, 64, 52, 68, 84, 64]], ['umbrella', 'Paraguas', [52, 52, 72, 48, 28, 48]], ['key', 'Llave', [80, 40, 16, 52, 48, 84]], ['egg', 'Huevo frito', [48, 36, 40, 48, 64, 40]], ['melon', 'Sandía', [20, 48, 40, 68, 80, 48]], ['teapot', 'Tetera', [64, 28, 40, 28, 44, 56]], ['lock', 'Candado', [24, 44, 76, 44, 40, 44]], ['bee', 'Abeja', [28, 36, 64, 40, 64, 80]], ['penguin', 'Pingüino', [68, 84, 36, 84, 52, 32]], ['tv', 'Televisor', [24, 28, 64, 28, 40, 28]], ['sock', 'Calcetín', [36, 36, 64, 36, 64, 20]]];
+
+export const SECRETS = ['Lo último que has buscado en internet, más o menos', 'La comida que te zamparías ahora mismo', 'Tu superpoder inútil', 'Lo primero que harías si te toca la lotería', 'La canción que cantas cuando nadie te oye', 'Lo que siempre pierdes en casa', 'Tu excusa favorita para no salir', 'Lo que te da más pereza del mundo', 'El peor regalo que te han hecho', 'Lo que salvarías si se quemara la casa, personas aparte', 'Una manía tuya que nadie entiende', 'El sitio al que te irías mañana', 'Lo que dirías a tu yo de hace diez años', 'Lo que comes directamente de la nevera', 'El trabajo que harías gratis', 'Lo que más te molesta que hagan los demás', 'Tu frase más repetida', 'Tu plan perfecto para un domingo', 'La última vez que lloraste de risa fue por…', 'Lo que te llevarías a una isla desierta', 'El animal que serías', 'Lo más raro que has comido'];
+
+export const KNOW = [
+  ['¿Qué prefiere {a} para cenar?', 'Pizza', 'Tortilla', 'Sushi', 'Lo que haya'], ['¿Dónde se iría {a} de vacaciones?', 'Playa', 'Montaña', 'Gran ciudad', 'Al sofá'],
+  ['Suena la alarma. ¿Qué hace {a}?', 'Se levanta', 'La pospone', 'La apaga y sigue', '¿Qué alarma?'], ['¿Qué superpoder elige {a}?', 'Volar', 'Ser invisible', 'Parar el tiempo', 'Leer mentes'],
+  ['Hay una araña en casa. ¿{a}?', 'La saca con un vaso', 'Grita', 'Llama a alguien', 'Se muda'], ['¿Qué le pide {a} al genio?', 'Dinero', 'Salud', 'Tiempo', 'Más deseos'],
+  ['¿En qué gasta {a} cien euros de más?', 'Ropa', 'Comida', 'Los guarda', 'Un capricho absurdo'], ['¿Qué mascota tendría {a}?', 'Perro', 'Gato', 'Algo exótico', 'Una planta, y gracias'],
+  ['¿Cómo canta {a}?', 'De maravilla', 'Con ganas', 'Solo en la ducha', 'Mejor que no'], ['¿Qué hace {a} en una boda?', 'Bailar', 'Comer', 'Hablar con medio mundo', 'Mirar el reloj'],
+  ['¿Con qué se queda {a}?', 'Dulce', 'Salado', 'Picante', 'Las tres cosas'], ['¿Qué estación prefiere {a}?', 'Primavera', 'Verano', 'Otoño', 'Invierno'],
+  ['Se va la luz. ¿{a}?', 'Busca velas', 'Cuenta historias', 'Se va a dormir', 'Sufre por el wifi'], ['¿Cómo hace {a} la maleta?', 'Con lista', 'A última hora', 'Se la hacen', 'Lleva media casa'],
+  ['¿Qué ve {a} una tarde de lluvia?', 'Una comedia', 'Una de miedo', 'Un documental', 'El móvil'], ['¿Qué odia más {a}?', 'Madrugar', 'Las colas', 'El ruido', 'Que le quiten patatas'],
+  ['En un grupo de mensajes, {a}…', 'Contesta al momento', 'Lee y calla', 'Manda audios eternos', 'Lo tiene en silencio'], ['Si se pierde, {a}…', 'Pregunta', 'Mira el mapa', 'Sigue andando', 'Niega estar en apuros'],
+  ['¿Qué tarea de casa salva {a}?', 'Cocinar', 'Limpiar', 'Poner lavadoras', 'Supervisar'], ['¿A qué época viajaría {a}?', 'Los dinosaurios', 'La antigua Roma', 'Los ochenta', 'El futuro'],
+];

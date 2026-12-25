@@ -157,3 +157,18 @@ test('el reloj de los juegos en directo va a tiempo real, sea cual sea su ritmo'
     assert.ok(real - t < 1.4 / hz + 0.1, `${hz} pasos por segundo: ${t.toFixed(2)} de ${real.toFixed(2)} s`);
   }
 });
+
+test('el presentador llama a la gente por su nombre y se calla si se lo piden', async () => {
+  const { tv, ps, s } = await room(2); tv.send({ t: 'audio' });
+  await settle(); const m = tv.msgs.find((x) => x.t === 'say' && /J[01]/.test(x.text)); assert.ok(!m.url && !/[{}!]{2}|\{/.test(m.text));
+  ps[0].send({ t: 'cmd', c: 'opts', host: false }); await settle(); let said = 0; tv.on = (x) => { if (x.t === 'say') said++; };
+  [...s.hub.rooms.values()][0].host.say('join', { a: 'J0' }, 2); await settle(); assert.equal(said, 0);
+});
+
+test('tutti frutti, penaltis y orden: reglas', async () => {
+  const { fits, shoot } = await import('../server/games/party.js'); const { ORDER, PICTOS } = await import('../server/content/party.js');
+  assert.ok(fits('Águila', 'A') && fits('la mesa', 'M') && !fits('casa', 'M') && !fits('M', 'M') && fits('Elefante', 'E'));
+  assert.equal(shoot(4, 4, 0.5, 0.9).goal, false); assert.equal(shoot(3, 5, 0, 0).goal, true); assert.equal(shoot(0, 5, 0.05, 0.9).miss, 'fuera'); assert.equal(shoot(null, 1, 1, 1).goal, false);
+  for (const o of ORDER) { assert.equal(o.items.length, 4); o.items.forEach((x, i) => assert.ok(!i || o.items[i - 1][1] < x[1], o.q)); }
+  assert.equal(new Set(PICTOS.map((x) => x[1])).size, PICTOS.length);
+});

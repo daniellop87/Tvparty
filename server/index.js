@@ -5,7 +5,9 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
 import QRCode from 'qrcode';
+import './env.js';
 import { AUDIO_DIR } from './audio.js';
+import { fromEnv } from './voice.js';
 import { Hub } from './room.js';
 
 const PUBLIC = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'public');
@@ -72,8 +74,8 @@ function audio(req, res, name) {
   });
 }
 
-export function createServer({ speed = 1 } = {}) {
-  const hub = new Hub({ speed });
+export function createServer({ speed = 1, voice = null } = {}) {
+  const hub = new Hub({ speed, voice });
   const server = http.createServer((req, res) => {
     let file;
     try { file = path.normalize(path.join(PUBLIC, route(req))); } catch { res.writeHead(400).end(); return; }
@@ -132,7 +134,7 @@ export function createServer({ speed = 1 } = {}) {
 
 if (process.argv[1] && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const port = Number(process.env.PORT) || 3000;
-  const { server, wss } = createServer();
+  const { server, wss } = createServer({ voice: fromEnv() });
   server.listen(port, () => {
     const url = process.env.PUBLIC_URL || `http://${lanAddress()}:${port}`;
     console.log(`\n  TV Party en marcha\n\n  Abre esto en la tele:  ${url}\n  Los móviles entran escaneando el QR que aparece en pantalla.\n`);

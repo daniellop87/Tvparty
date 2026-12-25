@@ -127,15 +127,24 @@
     }).catch(function () {});
   }
   function clip(c) { var s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = c.b; g.gain.value = c.vol; s.connect(g); g.connect(master); s.start(0, c.at); }
-  function hush() { if (voice) { voice.onended = voice.onerror = null; voice.pause(); voice = null; } talking = false; level(); }
-  function say(key) {
-    if (!clips.voice || !on || !ctx || ctx.state !== 'running') return false;
-    var all = clips.voice[key] ? [key] : Object.keys(clips.voice).filter(function (k) { return k.replace(/-\d+$/, '') === key; }); if (!all.length) return false;
-    hush(); var a = voice = new Audio('/audio/' + clips.voice[all[Math.floor(Math.random() * all.length)]]); talking = true; level(); a.onended = a.onerror = function () { if (voice === a) hush(); };
-    var p = a.play(); if (p && p.catch) p.catch(function () { if (voice === a) hush(); }); return true;
+  /** La voz española más natural que tenga la tele; muchas no tienen ninguna. */
+  function native() {
+    var l = window.speechSynthesis ? speechSynthesis.getVoices().filter(function (v) { return /^es/i.test(v.lang); }) : [], rank = function (v) { return (/natural|neural|google|premium|enhanced/i.test(v.name) ? 0 : 2) + (/es[-_]ES/i.test(v.lang) ? 0 : 1); };
+    return l.sort(function (a, b) { return rank(a) - rank(b); })[0];
   }
-  /** Igual que hash() en server/audio.js. */
-  function hash(s) { var x = 0x811c9dc5; for (var i = 0; i < s.length; i++) { x ^= s.charCodeAt(i); x = Math.imul(x, 0x01000193); } return (x >>> 0).toString(36); }
+  if (window.speechSynthesis) speechSynthesis.getVoices();
+  var line = [], over = null;
+  /** Habla el presentador: grabación si la hay, si no la voz de la tele, y si tampoco, solo el bocadillo. */
+  function speak(m, start, end) {
+    if (talking && !m.queue) return; if (talking) { if (line.length < 5) line.push([m, start, end, Date.now()]); return; }
+    var fin = false, t = null, finish = function () { if (fin) return; fin = true; over = null; clearTimeout(t); voice = null; talking = false; level(); end(); var n; do n = line.shift(); while (n && Date.now() - n[3] > 7000); if (n) speak(n[0], n[1], n[2]); };
+    var ms = 1500 + m.text.length * 65, live = on && ctx && ctx.state === 'running', v; over = finish; talking = true; start(!!live);
+    if (live) level();
+    if (live && m.url) { var a = voice = new Audio(m.url); a.onended = a.onerror = finish; t = setTimeout(finish, 20000); var p = a.play(); if (p && p.catch) p.catch(finish); return; }
+    if (live && (v = native())) { var u = new SpeechSynthesisUtterance(m.text); u.voice = v; u.lang = v.lang; u.rate = 1.08; u.pitch = 1.12; u.onend = u.onerror = finish; voice = { pause: function () { speechSynthesis.cancel(); } }; t = setTimeout(finish, ms * 2.2); speechSynthesis.speak(u); return; }
+    talking = false; level(); talking = true; t = setTimeout(finish, ms);
+  }
+  function hush() { line = []; if (voice) { voice.onended = voice.onerror = null; voice.pause(); } if (over) over(); }
 
   window.SFX = {
     play: function (n, a) { var now = Date.now(); if (n !== 'simon' && now - (last[n] || 0) < 60) return; last[n] = now; if (!on || !ctx || ctx.state !== 'running') return; if (bufs[n]) clip(bufs[n]); else fx[n](a); },
@@ -144,7 +153,7 @@
     level: function (n) { on = n > 0; musicOn = n > 1; if (!on) hush(); tune(); },
     music: function (n) { if (want !== n) { want = n; hurry = 1; } tune(); },
     hurry: function (x) { if (hurry !== x) { hurry = x; if (tape) tape.playbackRate = x; } },
-    say: say, ask: function (text) { return say('q-' + hash(text)); }, hush: hush,
+    speak: speak, hush: hush, flush: function () { line = []; }, talking: function () { return talking; },
     playing: function () { return tape ? 'tape:' + tape.id : song; },
   };
 })();

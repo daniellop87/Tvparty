@@ -2,14 +2,16 @@
 // (scripts/audio.mjs) y el servidor. Sin grabaciones, el juego sintetiza sus sonidos.
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import './env.js';
 import { GAMES } from './games/index.js';
+import { FIXED } from './host.js';
 import TRIVIA from './content/trivia.js';
 import ESTIMATE from './content/estimate.js';
 import { SURVEY } from './content/teams.js';
 
 export const AUDIO_DIR = path.resolve(process.env.AUDIO_DIR || fileURLToPath(new URL('../audio', import.meta.url)));
 
-/** FNV-1a. La tele calcula lo mismo en sound.js para encontrar la voz de cada pregunta. */
+/** FNV-1a: nombra cada archivo por su contenido, así lo que cambia se vuelve a grabar. */
 export function hash(s) {
   let h = 0x811c9dc5;
   for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193); }
@@ -54,27 +56,15 @@ const MUSIC = {
   final: [40, '128 BPM euphoric celebration in C major. Brass fanfare hook, four on the floor, claps, piano chords. We have a winner.'],
 };
 
-/** Frases sueltas del presentador; se elige una al azar de cada grupo. */
-const SAY = {
-  win: ['¡Y tenemos campeones!', '¡Se acabó! ¡Menuda partida!', '¡Un aplauso, que se lo han ganado!', 'Los demás... ya si eso, otro día.'],
-  awards: ['¡Señoras y señores, la gala de premios!', 'Llega el momento más esperado: ¡los premios!'],
-  teams: ['¡Sol contra Luna! Que cada uno busque a los suyos.', '¡Por equipos! Hoy aquí se rompen familias.'],
-  board: ['Vamos con la clasificación.', 'A ver, a ver, cómo va esto.', 'Uy, uy, uy, qué igualado está.'],
-  rush: ['¡Hora loca! ¡Todo vale doble!'],
-};
-
-/** Lista completa: { id, kind, key, text, secs?, group } */
+/** Lista completa: { id, kind, key, text, secs?, group }. Las voces se nombran según la voz elegida (voice.js). */
 export function catalog() {
   const out = [];
   const add = (kind, group, key, text, secs) => out.push({ id: `${kind}-${key}-${hash(text + (secs || ''))}`, kind, group, key, text, secs });
   for (const [k, [secs, text]] of Object.entries(SFX)) add('sfx', 'efectos', k, text, secs);
   for (const [k, [secs, text]] of Object.entries(MUSIC)) add('music', 'musica', k, STYLE + text, secs);
-  for (const g of GAMES) add('voice', 'voces', `intro-${g.id}`, `¡${g.name.replace(/[¡!]/g, '')}! ${g.pitch}`);
-  for (const [k, list] of Object.entries(SAY)) list.forEach((t, i) => add('voice', 'voces', `${k}-${i}`, t));
-  const seen = new Set();
-  for (const text of [...TRIVIA, ...ESTIMATE, ...SURVEY].map((q) => q[0])) {
-    const k = `q-${hash(text)}`; if (seen.has(k)) continue; seen.add(k);
-    add('voice', 'preguntas', k, text);
-  }
+  const seen = new Set(), voice = (group, key, text) => { if (!seen.has(text)) { seen.add(text); add('voice', group, key, text); } };
+  for (const g of GAMES) voice('voces', `intro-${g.id}`, `¡${g.name.replace(/[¡!]/g, '')}! ${g.pitch}`);
+  FIXED.forEach((t, i) => voice('voces', `frase-${i}`, t));
+  for (const [t] of [...TRIVIA, ...ESTIMATE, ...SURVEY]) voice('preguntas', `q-${hash(t)}`, t);
   return out;
 }

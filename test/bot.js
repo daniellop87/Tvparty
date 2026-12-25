@@ -75,6 +75,11 @@ export class Bot extends Client {
         case 'clue': go({ w: pick(['cosa', 'verano', 'grande', 'cocina']), n: 1 + r(v.max) }); break;
         case 'codes': { const free = v.words.map((w, i) => i).filter((i) => !v.words[i].s); go(v.stop && Math.random() < 0.1 ? 'stop' : pick(free)); break; }
         case 'wave': go(v.mode === 'clue' ? 'café' : { x: r(100), ok: Math.random() < 0.1 }); break;
+        case 'tutti': go({ a: v.cats.map((c, i) => (Math.random() < 0.9 ? v.letter + pick(['asa', 'ola', 'ito']) + i : 'zz')), stop: Math.random() < 0.05 ? 1 : 0 }); break;
+        case 'order': go(v.items.map((i) => i.id).sort(() => Math.random() - 0.5)); break;
+        case 'goal': go(r(6)); break;
+        case 'hold': go(Math.random() < 0.8 ? 1 : 0); break;
+        case 'pairs': go([r(v.cards.length), r(v.cards.length)]); break;
         case 'bomb': go({ typing: 'ca' }); go({ word: pick(['casa', 'perro', 'mapa', 'tomate', 'camino', 'pelota', 'sombrero', 'cantar']) }); break;
       }
     }, ms);

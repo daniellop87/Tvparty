@@ -54,17 +54,19 @@ export class Stage {
     // Los puntos nuevos salen en las barras cuando se destapa el resultado, no antes.
     if (this.stale && (view.reveal?.correct.length || view.answers || view.all || view.over || view.win != null)) { this.stale = false; this.room.sync(); }
     this.room.tv?.send({ t: 'view', v: pack(view) });
+    this.room.host.view(view);
     return view;
   }
   pad(p, view, ms) {
     view.game = this.def.id;
     if (ms) view.timer = this.room.timer(ms);
     p.view = view;
+    if (view.bad && view.buzz) this.room.host.out(p);
     p.conn?.send({ t: 'view', v: pack(view) });
   }
   pads(view, who = this.active) { for (const p of who) this.pad(p, typeof view === 'function' ? view(p) : { ...view }); }
   // `t` es el tipo del mensaje: si un juego lo usa como dato, se perdería sin avisar.
-  tvRt(m) { if ('t' in m && m.t !== 'rt') throw new Error(`El mensaje «${m.k}» no puede usar el campo t`); m.t = 'rt'; this.room.tv?.send(m); }
+  tvRt(m) { if ('t' in m && m.t !== 'rt') throw new Error(`El mensaje «${m.k}» no puede usar el campo t`); m.t = 'rt'; this.room.tv?.send(m); this.room.host.rt(m); }
   padRt(p, m) { if ('t' in m && m.t !== 'rt') throw new Error(`El mensaje «${m.k}» no puede usar el campo t`); m.t = 'rt'; p.conn?.send(m); }
   toast(p, m) { p.conn?.send({ t: 'toast', m }); }
 
@@ -111,6 +113,8 @@ export class Stage {
       const left = who.filter((p) => p.connected && !got.has(p.id));
       if (!left.length && (got.size || who.every((p) => p.gone))) this.cur?.end();
     };
+    // A quien se queda en blanco el último, el presentador le mete prisa.
+    const nag = setTimeout(() => { const left = who.filter((p) => p.connected && !got.has(p.id)); if (this.askSeq === a && this.cur && left.length === 1 && who.length > 2) this.room.host.late(left[0]); }, total * 0.55);
     await this.wait(ms, {
       input: (p, v, ask) => {
         if (ask !== a || got.has(p.id) || !who.includes(p)) return;
@@ -125,7 +129,7 @@ export class Stage {
         full();
       },
       presence: full,
-    });
+    }).finally(() => clearTimeout(nag));
     for (const p of who) { const s = this.stats.get(p.id), a = got.get(p.id); if (a) { s.n++; s.t += a.t; } else if (p.connected) s.missed++; }
     return got;
   }
@@ -197,7 +201,7 @@ export class Stage {
     const seen = new Set(); this.medals = this.medals.filter((m) => !seen.has(m.id) && r.some((x) => x.p.id === m.id) && seen.add(m.id)).slice(0, 4);
     if (!this.medals.length) return;
     this.round = null; const mine = (q) => this.medals.find((m) => m.id === q.id);
-    await this.show({ type: 'awards', list: this.medals }, 3200 + this.medals.length * 1500, (q) => (mine(q) ? { type: 'wait', title: mine(q).title, sub: `${mine(q).why}. +1 estrella`, art: mine(q).art, ok: true } : { type: 'wait', title: 'Gala de premios', sub: 'Aplaude, aunque duela' }));
+    await this.show({ type: 'awards', list: this.medals }, 4200 + this.medals.length * 2600, (q) => (mine(q) ? { type: 'wait', title: mine(q).title, sub: `${mine(q).why}. +1 estrella`, art: mine(q).art, ok: true } : { type: 'wait', title: 'Gala de premios', sub: 'Aplaude, aunque duela' }));
   }
 
   // ---------- contenido ----------
