@@ -23,6 +23,7 @@ export const LINES = {
   goal: ['¡Gol de {a}!', '¡Golazo de {a}! {b} aún lo está buscando.', '!{a} marca y {b} saluda al balón.'],
   save: ['¡Paradón de {b}!', '¡{b} vuela! {a} no se lo cree.', '!{a}, a la grada no, a la portería.'],
   caught: ['¡{a}, te he visto!', '¡Quieto todo el mundo! Menos {a}, que vuelve atrás.', '!{a}, te mueves más que una lavadora.'],
+  quick: ['¡{a} la caza al vuelo!', '{a} ha necesitado dos notas. O una.', '!{a}, ¿has pulsado antes de que sonara?', '¡Qué oído tiene {a}!'],
   first: ['¡{a} llega antes que nadie!', '¡{a} ya ha terminado! Daos prisa.'],
   heat: ['¡{a} y {b} están a un suspiro!', '{b}, tienes a {a} ahí mismo.'],
   lead: ['{a} manda. ¿Nadie va a hacer nada?', '!{a} gana y encima se le nota.'],

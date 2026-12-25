@@ -74,7 +74,7 @@ export class Host {
     if (m.k === 'goal' && m.by) this.say('goal', { a: this.name(m.by) });
   }
   out(p) { this.maybe(2, 'out', { a: p.name }); }
-  late(p) { this.say('late', { a: p.name }); }
+  late(p) { if (this.room.tvView?.type !== 'listen') this.say('late', { a: p.name }); }
   join(p) { this.say('join', { a: p.name }, 2); }
   thrown(a, b) {
     const now = Date.now(); this.hits = this.hits.filter((x) => now - x.at < 9000).concat({ at: now, to: b.id });

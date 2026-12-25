@@ -3,7 +3,7 @@ VUESTRA MÚSICA
 1. Archivos (.mp3, .m4a, .ogg, .wav)
    Ponlos en esta carpeta con el nombre que debe salir como respuesta:
        Queen - Bohemian Rhapsody.mp3
-   Con cuatro o más, «¿Qué canción es?» y «Canción estropeada» juegan con ellos.
+   Con cuatro o más, «¿Qué canción es?», «La intro» y «Canción estropeada» juegan con ellos.
 
 2. Vídeos de YouTube, para «Karaoke» y «¿De qué año es?»
    Lo fácil: añádelos desde el móvil, en «Vídeos de YouTube».

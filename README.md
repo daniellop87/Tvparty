@@ -1,6 +1,6 @@
 # TV Party
 
-56 minijuegos para jugar en familia en la tele, de 1 a 10 jugadores. Cada móvil es un mando: se entra escaneando un QR, sin instalar nada ni crear cuentas.
+57 minijuegos para jugar en familia en la tele, de 1 a 10 jugadores. Cada móvil es un mando: se entra escaneando un QR, sin instalar nada ni crear cuentas.
 
 ## Ponerlo en marcha
 
@@ -24,6 +24,8 @@ npm start
 Usa la IP del servidor y no `localhost`: el QR lleva a la misma dirección que has abierto en la tele.
 
 ## Juegos
+
+### Palabras
 
 ### Palabras
 
@@ -114,6 +116,7 @@ Usa la IP del servidor y no `localhost`: el QR lleva a la misma dirección que h
 | Juego | De qué va | Mando | Mín. |
 |---|---|---|---|
 | ¿Qué canción es? | Suena una canción. Reconócela antes que nadie | Respuestas | 1 |
+| La intro | Dos segundos del principio. ¿Ya sabes cuál es? | Respuestas | 1 |
 | Canción estropeada | Al revés, a cámara lenta, solo con palmas… ¿Aún la reconoces? | Respuestas | 1 |
 | Tararea | Tararea, silba o haz la trompeta. La letra está prohibida | Carta secreta | 4 |
 | Karaoke | Uno canta, los demás aplauden y luego ponen nota sin piedad | Carta y aplausos | 2 |
@@ -164,7 +167,7 @@ Con Docker: `docker compose run --rm tvparty npm run audio`. Si se corta, al rep
 
 Los juegos de música traen 31 melodías populares y 41 éxitos para adivinar el año. Para jugar con lo vuestro, en la carpeta `canciones/`:
 
-- **Archivos** `.mp3`, `.m4a`, `.ogg` o `.wav` llamados como la respuesta (`Queen - Bohemian Rhapsody.mp3`). Con cuatro o más, «¿Qué canción es?» y «Canción estropeada» los usan. Suena solo un fragmento.
+- **Archivos** `.mp3`, `.m4a`, `.ogg` o `.wav` llamados como la respuesta (`Queen - Bohemian Rhapsody.mp3`). Con cuatro o más, «¿Qué canción es?», «La intro» y «Canción estropeada» los usan. Suena solo un fragmento.
 - **Vídeos de YouTube** para «Karaoke» y «¿De qué año es?»: pega el enlace en el móvil de quien manda, en «Vídeos de YouTube». Se ven en el reproductor oficial y hace falta internet. Algunos vídeos no permiten verse fuera de YouTube; el juego avisa al añadirlos.
 
 YouTube no permite tapar el vídeo ni usar solo su audio, así que no sirve para adivinar el título. Nada de esa carpeta se sube a Git.
@@ -192,7 +195,7 @@ Detrás de un proxy inverso hay que permitir WebSocket en `/ws` y reenviar `X-Fo
 - **Pantallas de tele** en `public/js/scenes.js` y **mandos** en `public/js/pads.js`. El código de la tele se mantiene en ES2017 por los navegadores de teles antiguas.
 
 ```bash
-npm test   # juega los 56 juegos enteros con bots, con 10 jugadores y con el mínimo
+npm test   # juega los 57 juegos enteros con bots, con 10 jugadores y con el mínimo
 ```
 
 Fuente Gabarito, con licencia OFL (texto en `public/fonts/`).

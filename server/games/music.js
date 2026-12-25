@@ -13,13 +13,18 @@ async function hear(g) {
   await g.live({ ms: 15000, hz: 4, tick: ok });
 }
 
+const BONUS = [500, 300, 150];
 /** Una ronda de «¿qué suena?»: `mode` estropea la canción. */
-async function listen(g, song, pool, mode) {
+async function listen(g, song, pool, mode, steps) {
   const label = (s) => s.title, opts = shuffle([song, ...shuffle(pool.filter((s) => s !== song && s.title !== song.title)).slice(0, 3)]).map((s, i) => ({ id: 'ABCD'[i], mark: i, label: label(s) })), right = opts.find((o) => o.label === song.title).id;
-  const src = song.file ? { file: song.file, at: int(12, 45) / 100 } : { bpm: song.bpm, notes: song.notes, lead: sample(['marimba', 'pluck', 'brass', 'chip']) }, v = { type: 'listen', song: src, options: opts, mode };
+  const src = song.file ? { file: song.file, at: steps ? 0 : int(12, 45) / 100 } : { bpm: song.bpm, notes: song.notes, lead: sample(['marimba', 'pluck', 'brass', 'chip']) }, v = { type: 'listen', song: src, options: opts, mode, steps };
   const got = await g.ask({ ms: g.kids ? 30000 : 22000, tv: v, pad: { type: 'choice', title: '¿Qué canción es?', options: opts }, check: (p, x) => opts.some((o) => o.id === x) && { v: x } });
   const picks = {}; for (const [id, a] of got) { (picks[a.v] ||= []).push(id); if (a.v === right) g.award(by(g, id), 300 + 700 * a.left); }
-  await g.show({ type: 'listen', song: src, options: opts, name: song.title, reveal: { correct: [right], picks } }, 6000, (p) => { const a = got.get(p.id), ok = a?.v === right; return { type: 'wait', title: ok ? `+${g.gains.get(p.id) || 0}` : a ? 'No era esa' : 'Sin respuesta', sub: song.title, ok, bad: !ok }; });
+  // En «La intro» correr tiene premio aparte: los tres primeros en acertar.
+  const fast = steps ? [...got].filter(([, a]) => a.v === right).sort((a, b) => a[1].t - b[1].t).slice(0, 3).map(([id], i) => ({ id, bonus: BONUS[i] })) : [];
+  for (const f of fast) g.award(by(g, f.id), f.bonus);
+  if (fast.length && g.active.length > 1) g.room.host.say('quick', { a: by(g, fast[0].id).name });
+  await g.show({ type: 'listen', song: src, options: opts, name: song.title, fast, reveal: { correct: [right], picks } }, 6000, (p) => { const a = got.get(p.id), ok = a?.v === right; return { type: 'wait', title: ok ? `+${g.gains.get(p.id) || 0}` : a ? 'No era esa' : 'Sin respuesta', sub: song.title, ok, bad: !ok }; });
   g.gains.clear();
 }
 const list = (g, n) => {
@@ -35,6 +40,16 @@ export const song = {
   async run(g) {
     await hear(g); const l = list(g, g.len(4, 7, 11));
     for (const [r, [s, pool]] of l.entries()) { g.round = [r + 1, l.length]; await listen(g, s, pool); if (r % 3 === 2 && r < l.length - 1) await g.board(); }
+  },
+};
+
+export const opening = {
+  id: 'opening', name: 'La intro', min: 1, tag: 'Música', kids: true,
+  pitch: 'Dos segundos del principio. ¿Ya sabes cuál es?',
+  how: ['Suena solo el arranque de una canción.', 'Si nadie cae, se repite un poco más largo: dos, cuatro y ocho segundos.', 'Elige en el móvil. Los tres primeros en acertar se llevan premio.'],
+  async run(g) {
+    await hear(g); const l = list(g, g.len(5, 8, 12));
+    for (const [r, [s, pool]] of l.entries()) { g.round = [r + 1, l.length]; await listen(g, s, pool, null, g.kids ? [4, 7, 10] : [2, 4, 8]); if (r % 3 === 2 && r < l.length - 1) await g.board(); }
   },
 };
 

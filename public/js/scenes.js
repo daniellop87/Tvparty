@@ -602,9 +602,13 @@
     var r = v.reveal, bars = [], eq = h('div.eq'), i; for (i = 0; i < 13; i++) { bars.push(h('i')); eq.appendChild(bars[i]); }
     // Las barras bailan solas: enseñar la altura de las notas sería dar pistas.
     var t = setInterval(function () { bars.forEach(function (b, k) { b.style.transform = 'scaleY(' + (0.15 + Math.random() * (1 - Math.abs(k - 6) / 9)).toFixed(2) + ')'; }); }, 140);
-    var loud = SFX.sing(v.song, v.mode);
-    fill(root, h('div.zoom', null, h('div.vinyl' + (v.mode ? '.m-' + v.mode : ''), null, h('div.disc', null, h('i')), h('b', null, r ? '' : '?'), eq), h('div.zopts', null, h('p.kicker', null, r ? 'Era…' : v.mode ? MODES[v.mode] : '¿Qué canción es?'), v.options.map(function (o) { var ok = r && r.correct[0] === o.id, p = r && r.picks[o.id]; return h('div.opt' + (r ? ok ? '.ok' : '.off' : '.in'), null, h('em', { style: { backgroundColor: TP.MARKS[o.mark] } }, o.id), h('span.lab', null, o.label), p ? h('span.faces', null, p.map(function (id) { return who(id, ok ? 'happy' : 'sad'); })) : null); }), loud ? null : h('p.kicker', null, 'No hay sonido: pulsad OK en el mando de la tele'))));
-    return { stop: function () { clearInterval(t); SFX.stopSong(); } };
+    var steps = v.steps, k = 0, wait = null, pips = steps && h('div.lens3', null, steps.map(function (x) { return h('span', null, x + ' s'); }));
+    // La intro: suena un poco, calla y vuelve a empezar algo más larga.
+    function go() { var on = k++; Array.prototype.forEach.call(pips.children, function (e, i) { e.className = i === on ? 'on' : i < on ? 'past' : ''; }); disc.className = 'vinyl'; return SFX.sing(v.song, null, null, steps[on], function () { disc.className = 'vinyl still'; if (k < steps.length) wait = setTimeout(go, 1500); }); }
+    var disc = h('div.vinyl' + (v.mode ? '.m-' + v.mode : ''), null, h('div.disc', null, h('i')), h('b', null, r ? '' : '?'), eq), loud = steps ? go() : SFX.sing(v.song, v.mode);
+    var fast = r && v.fast && v.fast.length ? h('div.fast', null, v.fast.map(function (f, i) { return h('span', { style: { animationDelay: 0.3 + i * 0.25 + 's' } }, h('em', null, i + 1), who(f.id, 'happy'), h('b', null, '+' + f.bonus)); })) : null;
+    fill(root, h('div.zoom', null, disc, h('div.zopts', null, h('p.kicker', null, r ? 'Era…' : v.mode ? MODES[v.mode] : '¿Qué canción es?'), v.options.map(function (o) { var ok = r && r.correct[0] === o.id, p = r && r.picks[o.id]; return h('div.opt' + (r ? ok ? '.ok' : '.off' : '.in'), null, h('em', { style: { backgroundColor: TP.MARKS[o.mark] } }, o.id), h('span.lab', null, o.label), p ? h('span.faces', null, p.map(function (id) { return who(id, ok ? 'happy' : 'sad'); })) : null); }), pips, fast, loud ? null : h('p.kicker', null, 'No hay sonido: pulsad OK en el mando de la tele'))));
+    return { stop: function () { clearInterval(t); clearTimeout(wait); SFX.stopSong(); } };
   };
   function tube(v) { return h('iframe', { src: 'https://www.youtube-nocookie.com/embed/' + v.id + '?autoplay=1&playsinline=1&rel=0&start=' + v.at + (SFX.ready() && SFX.loud() ? '' : '&mute=1'), allow: 'autoplay; encrypted-media', referrerPolicy: 'strict-origin-when-cross-origin', title: v.title }); }
   S.karaoke = function (v, root) {

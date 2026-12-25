@@ -115,14 +115,15 @@
   var floor = null, disc = null, mark = 0;
   function stopSong() { mark++; if (floor) { var f = floor; floor = null; f.gain.cancelScheduledValues(ctx.currentTime); f.gain.setTargetAtTime(0, ctx.currentTime, 0.03); setTimeout(function () { f.disconnect(); }, 300); } if (disc) { fade(disc); disc = null; } }
   function open() { stopSong(); if (!on || !ctx || ctx.state !== 'running') return false; floor = ctx.createGain(); floor.gain.value = talking ? 0.25 : 0.9; floor.connect(master); return true; }
-  /** Toca una melodía o un archivo. `mode`: rev, fast, slow, beat (solo palmas) o deep. Devuelve si suena algo. */
-  function sing(song, mode, live) {
-    if (!open()) return false;
+  /** Toca una melodía o un archivo. `mode`: rev, fast, slow, beat (solo palmas) o deep. Devuelve si suena algo.
+      Con `secs` se calla al cabo de ese tiempo y llama a `end`. */
+  function sing(song, mode, live, secs, end) {
+    if (!open()) return false; var mine = floor, cut = function () { if (secs) setTimeout(function () { if (floor === mine) { stopSong(); end(); } }, secs * 1000); };
     if (song.file) {
       var a = disc = new Audio(song.file); a.preload = 'auto'; a.volume = talking ? 0.3 : 0.9; a.playbackRate = a.defaultPlaybackRate = mode === 'fast' ? 1.7 : mode === 'slow' ? 0.6 : 1; a.preservesPitch = a.webkitPreservesPitch = a.mozPreservesPitch = false;
-      a.addEventListener('loadedmetadata', function () { if (isFinite(a.duration)) a.currentTime = a.duration * song.at; }); var p = a.play(); if (p && p.catch) p.catch(function () {}); return true;
+      a.addEventListener('loadedmetadata', function () { if (song.at && isFinite(a.duration)) a.currentTime = a.duration * song.at; }); a.addEventListener('playing', function once() { a.removeEventListener('playing', once); cut(); }); var p = a.play(); if (p && p.catch) p.catch(function () {}); return true;
     }
-    var list = mode === 'rev' ? song.notes.slice().reverse() : song.notes, sec = 60 / (song.bpm * (mode === 'fast' ? 2.4 : mode === 'slow' ? 0.4 : 1)), id = ++mark, t = ctx.currentTime + 0.25, i = 0, d = floor;
+    cut(); var list = mode === 'rev' ? song.notes.slice().reverse() : song.notes, sec = 60 / (song.bpm * (mode === 'fast' ? 2.4 : mode === 'slow' ? 0.4 : 1)), id = ++mark, t = ctx.currentTime + 0.25, i = 0, d = floor;
     (function ahead() {
       if (id !== mark || floor !== d) return;
       while (t < ctx.currentTime + 0.6) {
