@@ -14,7 +14,7 @@ import { Hub } from './room.js';
 const PUBLIC = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'public');
 const MIME = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
-  '.woff2': 'font/woff2', '.mp3': 'audio/mpeg', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.txt': 'text/plain; charset=utf-8', '.webmanifest': 'application/manifest+json',
+  '.woff2': 'font/woff2', '.mp3': 'audio/mpeg', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.webp': 'image/webp', '.apk': 'application/vnd.android.package-archive', '.txt': 'text/plain; charset=utf-8', '.webmanifest': 'application/manifest+json',
 };
 
 /** Primera IPv4 de red local; las interfaces virtuales (Docker, VPN…) van al final. */
@@ -50,8 +50,12 @@ function route(req) {
   if (p === '/') {
     const ua = req.headers['user-agent'] || '';
     const phone = /Mobi/i.test(ua) && !/TV|Tizen|Web0S|webOS/i.test(ua);
-    return phone ? '/mando.html' : '/tv.html';
+    if (phone) return '/mando.html';
+    // LG y Samsung van directas al juego: ahí no hay app que instalar. El resto elige.
+    return /Tizen|Web0S|webOS/i.test(ua) ? '/tv.html' : '/inicio.html';
   }
+  if (p === '/descargar' || p === '/apps') return '/inicio.html';
+  if (p === '/tele.apk' || p === '/mando.apk') return `/apps/tvparty${p.replace('/', '-')}`;
   if (p === '/tv') return '/tv.html';
   if (p === '/jugar' || /^\/j\/[A-Za-z]{4}$/.test(p)) return '/mando.html';
   return p;

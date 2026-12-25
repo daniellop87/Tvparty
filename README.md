@@ -17,7 +17,7 @@ npm install
 npm start
 ```
 
-1. En la tele, abre `http://IP-DEL-SERVIDOR:3000` con su navegador (o conecta un PC o portátil por HDMI). Pulsa OK para activar el sonido.
+1. En la tele, abre `http://IP-DEL-SERVIDOR:3000` con su navegador (o conecta un PC o portátil por HDMI) y elige «Jugar en esta pantalla». Las LG y Samsung entran directas. Pulsa OK para activar el sonido.
 2. Escanead el QR con el móvil, poned nombre y elegid personaje. Los móviles tienen que llegar al servidor: lo normal es estar en la misma wifi.
 3. Quien entra primero manda: elige juego y duración en su móvil. También se puede con las flechas y el OK del mando de la tele.
 
@@ -188,7 +188,7 @@ Hacen lo mismo que el navegador, con más comodidad. El servidor tiene que segui
 | `tvparty-tele.apk` | Android TV y Google TV (Android 5 o más) | Pantalla completa, icono en el inicio y sonido sin pulsar OK antes |
 | `tvparty-mando.apk` | Móviles Android 7 o más | Icono, lector de QR y recuerda el servidor |
 
-**Descargar**: en la página [Apps de Android](https://github.com/daniellop87/Tvparty/releases/tag/apps), con tu sesión de GitHub iniciada. Se compilan solas al cambiar la carpeta `android/`.
+**Descargar**: en la portada del propio juego (`/descargar`), o directamente en `/tele.apk` y `/mando.apk`. También en la página [Apps de Android](https://github.com/daniellop87/Tvparty/releases/tag/apps), con tu sesión de GitHub iniciada. Se compilan solas al cambiar la carpeta `android/`; después hay que copiar los dos APK nuevos a `public/apps/` para que la portada los ofrezca.
 
 **Instalar en el móvil**: abre el archivo y acepta instalar apps de ese origen. **En la tele**: pásalo con un USB y un explorador de archivos, o con `adb install tvparty-tele.apk`. No sirven para teles Samsung ni LG; ahí, el navegador.
 

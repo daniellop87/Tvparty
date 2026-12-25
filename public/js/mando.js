@@ -54,6 +54,7 @@
   /** En la app, el lector de QR; en un iPhone, cómo ponerlo en la pantalla de inicio. */
   function extras() {
     if (window.TVApp) return h('div.extras', null, h('button.alt', { type: 'button', onclick: function () { TVApp.scan(); } }, 'Escanear el QR de la tele'), h('button.alt', { type: 'button', onclick: function () { TVApp.setup(); } }, 'Cambiar de servidor'));
+    if (/Android/.test(navigator.userAgent)) return h('a.more', { href: '/descargar#apps' }, 'Descargar la app');
     var ios = /iPhone|iPod/.test(navigator.userAgent); if (!ios || navigator.standalone) return null;
     return h('p.tip', null, h('b', null, 'Tenlo como una app: '), 'pulsa Compartir y luego «Añadir a pantalla de inicio».');
   }
