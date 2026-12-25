@@ -17,6 +17,7 @@
       else if (m.t === 'rt') { if (current && current.rt) current.rt(m); }
       else if (m.t === 'splat') splat(m);
       else if (m.t === 'toast') { TP.toast(m.m); }
+      else if (m.t === 'clips') drawClips(m);
       else if (m.t === 'err') { if (m.code === 'room' || m.code === 'token') { session = null; TP.store.set('session', null); } joined = false; home(); TP.toast(m.m); }
       else if (m.t === 'left') { leave(); }
       else if (m.t === 'replaced') { link.stop(); clear(); fill(top); fill(pad, h('div.wait', null, h('h1', null, 'Has entrado desde otra pestaña'), h('p', null, 'Recarga esta para volver aquí.'))); }
@@ -80,6 +81,18 @@
       h('div.aim', null, room.players.filter(function (p) { return !p.gone && p.id !== session.id; }).map(function (p) { var face = ART.who(p, 'wow', 'still'); return h('button', { onclick: function () { var t = Date.now(); if (t - thrown < 480) return; thrown = t; link.send({ t: 'throw', to: p.id, k: k }); buzz(25); face.classList.remove('shake'); void face.offsetWidth; face.classList.add('shake'); } }, face, h('b', null, p.name)); })), h('button.main', { onclick: closeTray }, 'Ya está bien')));
     document.body.appendChild(tray);
   }
+  // ---------- vídeos de YouTube ----------
+  var clipBox = null;
+  function openClips() {
+    closeTray(); clipBox = h('ul.vids'); var err = h('p.near'), url = h('input', { type: 'url', placeholder: 'Pega el enlace', 'aria-label': 'Enlace de YouTube', autocomplete: 'off' }), title = h('input', { placeholder: 'Título (si no, el de YouTube)', 'aria-label': 'Título', maxLength: 80, autocomplete: 'off' }), year = h('input', { placeholder: 'Año', 'aria-label': 'Año', inputMode: 'numeric', maxLength: 4, autocomplete: 'off' }), b = h('button.main', null, 'Añadir');
+    var form = h('form.vform', { onsubmit: function (e) { e.preventDefault(); if (!url.value.trim()) return url.focus(); b.disabled = true; err.textContent = 'Buscando…'; link.send({ t: 'clips', op: 'add', url: url.value, title: title.value, year: year.value }); } }, url, title, year, err, b);
+    clipBox.done = function (m) { var asked = b.disabled; b.disabled = false; err.textContent = m.error || (asked ? 'Añadido' : ''); if (asked && !m.error) { url.value = title.value = year.value = ''; } };
+    tray = h('div.tray', { onclick: function (e) { if (e.target === tray) closeTray(); } }, h('div.box.tall', null, h('h2', null, 'Vídeos de YouTube'), form, clipBox)); document.body.appendChild(tray); link.send({ t: 'clips' });
+  }
+  function drawClips(m) {
+    if (!tray || !clipBox || !tray.contains(clipBox)) return; clipBox.done(m);
+    fill(clipBox, m.list.length ? m.list.map(function (c) { return h('li', null, h('span', null, c.title, c.year ? h('small', null, c.year) : null), h('button', { 'aria-label': 'Quitar ' + c.title, onclick: function () { link.send({ t: 'clips', op: 'del', id: c.id }); } }, 'Quitar')); }) : h('li', null, h('span', null, 'Aún no hay ninguno')));
+  }
   function splat(m) {
     if (!idle()) return; // a media jugada no se tapa la pantalla: la mancha se ve solo en la tele
     var e = ART.icon('mess_' + m.k, 'splat'); e.style.left = 8 + Math.random() * 44 + '%'; e.style.top = 16 + Math.random() * 42 + '%'; document.body.appendChild(e); setTimeout(function () { document.body.removeChild(e); }, 2000); buzz([60, 30, 90]); TP.toast(SAY[m.k] + m.from);
@@ -117,6 +130,7 @@
       h('div.seg', { role: 'group', 'aria-label': 'Sonido de la tele' }, ['Sin sonido', 'Sin música', 'Con música'].map(function (t, i) { return h('button' + (room.opts.sound === i ? '.on' : ''), { 'aria-pressed': room.opts.sound === i, onclick: function () { cmd('opts', { sound: i }); } }, t); })),
       h('button.opt' + (room.opts.host ? '.on' : ''), { role: 'switch', 'aria-checked': room.opts.host, onclick: function () { cmd('opts', { host: !room.opts.host }); } }, h('span', null, h('b', null, 'Presentador'), 'Comenta la partida y os pica por vuestro nombre'), h('i.sw')),
       h('button.opt', { onclick: function () { cmd('marathon'); } }, h('span', null, h('b', null, 'Maratón'), 'Cinco juegos al azar y un campeón'), h('i.go')),
+      h('button.opt', { onclick: openClips }, h('span', null, h('b', null, 'Vídeos de YouTube'), 'Para el karaoke y «¿De qué año es?»'), h('i.go')),
       tags.map(function (t) { return h('section', null, h('h2', null, t), h('div.games', null, games.filter(function (g) { return g.tag === t; }).map(function (g) { var on = g.id === sel.id; return h('button' + (on ? '.sel' : '') + (n < g.min ? '.few' : ''), { 'aria-pressed': on, style: { '--a': g.color }, onclick: function () { cmd('select', { game: g.id }); } }, ART.icon(g.id), h('b', null, g.name), n < g.min ? h('small', null, 'Desde ' + g.min) : null); }))); }),
       others.length ? h('section', null, h('h2', null, 'Jugadores'), others.map(function (p) { return h('div.kick', null, ART.who(p, p.on ? 'idle' : 'sleep'), h('span', null, p.name + (p.on ? '' : ', sin conexión')), h('button', { 'aria-label': 'Quitar a ' + p.name, onclick: function () { cmd('kick', { id: p.id }); } }, 'Quitar')); }), h('button.alt', { onclick: function () { cmd('reset'); } }, 'Poner las estrellas a cero'), strip()) : null,
       h('div.start', null, h('p', null, sel.pitch), h('button.main', { onclick: function () { cmd('start'); } }, 'Jugar a ' + sel.name))));

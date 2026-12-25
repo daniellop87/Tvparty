@@ -100,9 +100,9 @@
   }
   // ---------- banda sonora ----------
   var TUNES = { reflex: 'sneaky', stop: null, memory: null, thieves: 'sneaky', impostor: 'sneaky', bluff: 'sneaky', codes: 'think', wave: 'think', duel: 'think', boggle: 'groove', bomb: 'action', splat: 'action', boats: 'action', soccer: 'action', tug: 'action', count: 'think', penalty: 'action', whosaid: 'sneaky' };
-  var BY_TAG = { Palabras: 'think', Saber: 'think', 'Acción': 'action' };
+  var BY_TAG = { Palabras: 'think', Saber: 'think', 'Acción': 'action', 'Música': null };
   function sound(v) {
-    var g = game(v.game), key = v.type === 'final' || v.type === 'awards' ? 'final' : v.type === 'intro' ? 'groove' : g.id in TUNES ? TUNES[g.id] : BY_TAG[g.tag] || 'groove';
+    var g = game(v.game), key = v.type === 'final' || v.type === 'awards' ? 'final' : v.type === 'intro' ? 'groove' : g.id in TUNES ? TUNES[g.id] : g.tag in BY_TAG ? BY_TAG[g.tag] : 'groove';
     SFX.music(key); SFX.hurry(1);
     if (v.type === 'intro') SFX.hush(); if (v.type === 'awards' || v.type === 'final') SFX.flush(); // lo que quedaba por decir ya es viejo
   }
@@ -174,7 +174,7 @@
     var ok = k === 'Enter' || code === 13;
     if (room.phase === 'lobby') {
       if (ok) { e.preventDefault(); if (!was) return; return cmd('start'); }
-      var step = { 37: -1, 38: -10, 39: 1, 40: 10 }[code]; if (!step) return;
+      var step = { 37: -1, 38: -12, 39: 1, 40: 12 }[code]; if (!step) return;
       e.preventDefault();
       var i = info.games.indexOf(game(room.selected)) + step;
       if (i >= 0 && i < info.games.length) { SFX.play('move'); cmd('select', { game: info.games[i].id }); }

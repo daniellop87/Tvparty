@@ -290,9 +290,14 @@
     var got = v.got.slice(), up = [], lock = null, els = v.cards.map(function (c, i) { return h('button', { 'aria-label': 'Carta ' + (i + 1), onclick: function () { flip(i); } }, h('i'), ART.icon(c)); });
     function draw() { els.forEach(function (e, i) { e.className = got.indexOf(i) >= 0 ? 'up got' : up.indexOf(i) >= 0 ? 'up' : ''; }); }
     function flip(i) {
-      if (got.indexOf(i) >= 0 || up.indexOf(i) >= 0) return; if (lock) { clearTimeout(lock); lock = null; up = []; } up.push(i); buzz(8); draw(); if (up.length < 2) return;
+      if (lock) { clearTimeout(lock); lock = null; up = []; } if (got.indexOf(i) >= 0 || up.indexOf(i) >= 0) return draw(); up.push(i); buzz(8); draw(); if (up.length < 2) return;
       var a = up[0]; send([a, i]); if (v.cards[a] === v.cards[i]) { got.push(a, i); up = []; buzz(35); draw(); } else lock = setTimeout(function () { lock = null; up = []; draw(); }, 750);
     }
     draw(); fill(root, h('div.memo' + (v.cards.length > 12 ? '.m16' : ''), null, els)); return { stop: function () { clearTimeout(lock); } };
+  };
+  PADS.beat = function (v, root, send) {
+    var b = h('div.push', null, ART.icon('pulse'), h('b', null, v.label)), up = function () { b.className = 'push'; };
+    fill(root, h('div.tap', { role: 'button', 'aria-label': v.label, onpointerdown: press(function () { send(Math.round(performance.now())); buzz(10); b.className = 'push hit'; }), onpointerup: up, onpointercancel: up }, b));
+    return { rt: function (m) { if (m.k === 'mute') b.lastChild.textContent = '¡No pares!'; } };
   };
 })();

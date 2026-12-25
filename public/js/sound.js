@@ -99,7 +99,7 @@
   var tape = null, faded = [];
   function fade(a) { faded.push(a); var iv = setInterval(function () { a.volume = Math.max(0, a.volume - 0.06); if (a.volume <= 0) { clearInterval(iv); a.pause(); a.removeAttribute('src'); faded.splice(faded.indexOf(a), 1); } }, 40); }
   function tapeVol() { return Math.min(1, (SONGS[want] ? SONGS[want].vol : 0.4) * 0.9) * (talking ? 0.3 : 1); }
-  function level() { if (!ctx) return; var v = song ? SONGS[song].vol * (talking ? 0.3 : 1) : 0; bus.gain.cancelScheduledValues(ctx.currentTime); bus.gain.setTargetAtTime(v, ctx.currentTime, song ? 0.08 : 0.12); if (tape) tape.volume = tapeVol(); }
+  function level() { if (!ctx) return; var v = song ? SONGS[song].vol * (talking ? 0.3 : 1) : 0; bus.gain.cancelScheduledValues(ctx.currentTime); bus.gain.setTargetAtTime(v, ctx.currentTime, song ? 0.08 : 0.12); if (tape) tape.volume = tapeVol(); if (floor) floor.gain.setTargetAtTime(talking ? 0.25 : 0.9, ctx.currentTime, 0.08); if (disc) disc.volume = talking ? 0.3 : 0.9; }
   /** Pone la canción que toca. Llamarla de nuevo con la misma no la reinicia. */
   function tune() {
     if (!ctx || ctx.state !== 'running') return;
@@ -109,6 +109,43 @@
     if (song !== n) { song = n; step = 0; next = ctx.currentTime + 0.12; }
     if (n && !timer) timer = setInterval(pump, 90); if (!n && timer) { clearInterval(timer); timer = null; }
     level();
+  }
+
+  // ---------- canciones para adivinar ----------
+  var floor = null, disc = null, mark = 0;
+  function stopSong() { mark++; if (floor) { var f = floor; floor = null; f.gain.cancelScheduledValues(ctx.currentTime); f.gain.setTargetAtTime(0, ctx.currentTime, 0.03); setTimeout(function () { f.disconnect(); }, 300); } if (disc) { fade(disc); disc = null; } }
+  function open() { stopSong(); if (!on || !ctx || ctx.state !== 'running') return false; floor = ctx.createGain(); floor.gain.value = talking ? 0.25 : 0.9; floor.connect(master); return true; }
+  /** Toca una melodía o un archivo. `mode`: rev, fast, slow, beat (solo palmas) o deep. Devuelve si suena algo. */
+  function sing(song, mode, live) {
+    if (!open()) return false;
+    if (song.file) {
+      var a = disc = new Audio(song.file); a.preload = 'auto'; a.volume = talking ? 0.3 : 0.9; a.playbackRate = a.defaultPlaybackRate = mode === 'fast' ? 1.7 : mode === 'slow' ? 0.6 : 1; a.preservesPitch = a.webkitPreservesPitch = a.mozPreservesPitch = false;
+      a.addEventListener('loadedmetadata', function () { if (isFinite(a.duration)) a.currentTime = a.duration * song.at; }); var p = a.play(); if (p && p.catch) p.catch(function () {}); return true;
+    }
+    var list = mode === 'rev' ? song.notes.slice().reverse() : song.notes, sec = 60 / (song.bpm * (mode === 'fast' ? 2.4 : mode === 'slow' ? 0.4 : 1)), id = ++mark, t = ctx.currentTime + 0.25, i = 0, d = floor;
+    (function ahead() {
+      if (id !== mark || floor !== d) return;
+      while (t < ctx.currentTime + 0.6) {
+        if (i === list.length) { i = 0; t += Math.max(0.7, sec); if (live) live(-1); continue; }
+        var n = list[i++], len = n[1] * sec, f = n[0] && pitch(n[0] - (mode === 'deep' ? 24 : 0));
+        if (n[0]) { if (mode === 'beat') clapAt(t, d); else lead(song.lead, f, t, Math.max(0.22, Math.min(len * 0.95, 1.6)), d); if (live) setTimeout(live, Math.max(0, (t - ctx.currentTime) * 1000), n[0]); }
+        t += len;
+      }
+      setTimeout(ahead, 150);
+    })();
+    return true;
+  }
+  function lead(kind, f, t, len, d) {
+    var bass = f < 130; if (kind === 'brass') { var l = ctx.createBiquadFilter(); l.type = 'lowpass'; l.frequency.value = 2200; l.connect(d); env(osc('sawtooth', f), t, 0.16, len, l, 0.02); env(osc('sawtooth', f * 1.005), t, 0.12, len, l, 0.02); }
+    else if (kind === 'chip') env(osc('square', f), t, 0.13, len, d, 0.006); else { env(osc(kind === 'pluck' ? 'triangle' : 'sine', f), t, 0.42, len + 0.15, d); env(osc('sine', f * (kind === 'pluck' ? 2 : 4)), t, 0.09, 0.14, d); }
+    if (bass) env(osc('triangle', f * 2), t, 0.12, len, d);
+  }
+  function clapAt(t, d) { for (var k = 0; k < 2; k++) { var o = osc('triangle', k ? 420 : 210); o.frequency.exponentialRampToValueAtTime(k ? 160 : 90, t + 0.07); env(o, t, k ? 0.16 : 0.5, 0.09, d, 0.001); } }
+  /** Base de batería a `bpm` durante `n` tiempos. `live(i)` avisa en cada uno. */
+  function beats(bpm, n, live) {
+    var ok = open(), sec = 60 / bpm, t0 = ok ? ctx.currentTime + 0.5 : 0, id = mark;
+    for (var i = 0; i < n; i++) { if (ok) { var t = t0 + i * sec, o = osc('sine', 140); o.frequency.setValueAtTime(140, t); o.frequency.exponentialRampToValueAtTime(48, t + 0.1); env(o, t, 0.8, 0.2, floor, 0.002); if (i % 2) clapAt(t, floor); lead('marimba', pitch([60, 64, 67, 64][i % 4] + 12), t, 0.2, floor); lead('pluck', pitch([48, 48, 53, 55][Math.floor(i / 2) % 4]), t, sec * 0.8, floor); } setTimeout(function (k) { if (id === mark) live(k); }, 500 + i * sec * 1000, i); }
+    return ok;
   }
 
   // ---------- grabaciones ----------
@@ -148,12 +185,12 @@
 
   window.SFX = {
     play: function (n, a) { var now = Date.now(); if (n !== 'simon' && now - (last[n] || 0) < 60) return; last[n] = now; if (!on || !ctx || ctx.state !== 'running') return; if (bufs[n]) clip(bufs[n]); else fx[n](a); },
-    unlock: unlock, ready: function () { return !!ctx && ctx.state === 'running'; },
+    loud: function () { return on; }, unlock: unlock, ready: function () { return !!ctx && ctx.state === 'running'; },
     /** 0 nada, 1 sin música, 2 todo. */
-    level: function (n) { on = n > 0; musicOn = n > 1; if (!on) hush(); tune(); },
+    level: function (n) { on = n > 0; musicOn = n > 1; if (!on) { hush(); stopSong(); } tune(); },
     music: function (n) { if (want !== n) { want = n; hurry = 1; } tune(); },
     hurry: function (x) { if (hurry !== x) { hurry = x; if (tape) tape.playbackRate = x; } },
-    speak: speak, hush: hush, flush: function () { line = []; }, talking: function () { return talking; },
+    sing: sing, beats: beats, stopSong: stopSong, speak: speak, hush: hush, flush: function () { line = []; }, talking: function () { return talking; },
     playing: function () { return tape ? 'tape:' + tape.id : song; },
   };
 })();

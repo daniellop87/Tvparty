@@ -8,6 +8,7 @@ import QRCode from 'qrcode';
 import './env.js';
 import { AUDIO_DIR } from './audio.js';
 import { fromEnv } from './voice.js';
+import { serve as song } from './songs.js';
 import { Hub } from './room.js';
 
 const PUBLIC = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'public');
@@ -82,13 +83,14 @@ export function createServer({ speed = 1, voice = null } = {}) {
     if (route(req) === '/salud') { res.writeHead(200, { 'content-type': 'text/plain' }).end('ok'); return; }
     if (!file.startsWith(PUBLIC + path.sep) || !['GET', 'HEAD'].includes(req.method)) { res.writeHead(404).end(); return; }
     if (/^\/audio\//.test(route(req))) return audio(req, res, route(req).slice(7));
+    if (/^\/canciones\//.test(route(req))) return song(req, res, route(req).slice(11));
     fs.readFile(file, (err, data) => {
       if (err) { res.writeHead(404, { 'content-type': MIME['.txt'] }).end('No encontrado'); return; }
       res.writeHead(200, {
         'content-type': MIME[path.extname(file)] || 'application/octet-stream',
         'cache-control': file.endsWith('.woff2') ? 'public, max-age=604800' : 'no-cache',
         'x-content-type-options': 'nosniff',
-        'content-security-policy': "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'self' ws: wss:",
+        'content-security-policy': "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'self' ws: wss:; frame-src https://www.youtube-nocookie.com",
       });
       res.end(req.method === 'HEAD' ? undefined : data);
     });

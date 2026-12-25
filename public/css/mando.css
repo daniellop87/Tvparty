@@ -69,6 +69,9 @@ input, textarea { width: 100%; font: 600 24px Gabarito, sans-serif; color: var(-
 /* Formas de fondo, como en la tele */
 body::before { content: ''; position: fixed; inset: 0; z-index: -1; background: radial-gradient(circle at 104% 12%, rgba(255,255,255,.13) 0 150px, transparent 151px), radial-gradient(circle at -8% 78%, rgba(21,21,31,.055) 0 170px, transparent 171px), radial-gradient(circle at 88% 104%, rgba(255,255,255,.1) 0 120px, transparent 121px); }
 
+/* Vídeos de YouTube */
+.box.tall { max-height: 88dvh; overflow-y: auto; } .vform { display: grid; grid-template-columns: 1fr 130px; gap: 8px; } .vform > :not(input), .vform input:first-child { grid-column: 1 / -1; } .vform input { font-size: 17px; padding: 13px 15px; border-radius: 14px; } .vform .near { font-size: 16px; } .vids li { display: flex; align-items: center; gap: 12px; padding: 8px 0; border-bottom: 1.5px solid var(--g); font-weight: 600; } .vids span { flex: 1; min-width: 0; overflow-wrap: anywhere; } .vids small { margin-left: 8px; font-weight: 500; opacity: .7; } .vids button { text-decoration: underline; padding: 8px 2px; }
+
 /* Cuarta tanda */
 .form.tutti { gap: 10px; padding-top: 8px; } .lt { width: 66px; height: 66px; border-radius: 18px; background: var(--k); color: #fff; font-size: 44px; font-weight: 700; display: grid; place-items: center; align-self: center; line-height: 1; } .tutti label span { display: block; font-weight: 600; font-size: 16px; margin: 0 4px 4px; } .tutti input { padding: 11px 16px; font-size: 20px; border-radius: 14px; } .tutti .near { text-align: center; font-size: 17px; } .main.stop { font-size: 24px; } .main:disabled { opacity: .35; }
 em.slot.slot.slot { border-radius: 50%; margin: 0; background: none; } .list .pick em.slot.slot { background: var(--k); color: #fff; }

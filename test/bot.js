@@ -50,7 +50,7 @@ export class Bot extends Client {
       switch (v.type) {
         case 'choice': go(pick(v.options).id); break;
         case 'text': go('respuesta ' + pick(['azul', 'verde', 'roja', this.id])); break;
-        case 'number': go(String(Math.floor(Math.random() * 100))); break;
+        case 'number': go(/año/.test(v.title) ? String(1960 + Math.floor(Math.random() * 65)) : String(Math.floor(Math.random() * 100))); break;
         case 'secret': go(1); break;
         case 'tap': if (Math.random() < 0.3) go('tap'); break;
         case 'run': this.f = this.f === 'L' ? 'R' : 'L'; go(this.f); break;
@@ -75,6 +75,7 @@ export class Bot extends Client {
         case 'clue': go({ w: pick(['cosa', 'verano', 'grande', 'cocina']), n: 1 + r(v.max) }); break;
         case 'codes': { const free = v.words.map((w, i) => i).filter((i) => !v.words[i].s); go(v.stop && Math.random() < 0.1 ? 'stop' : pick(free)); break; }
         case 'wave': go(v.mode === 'clue' ? 'café' : { x: r(100), ok: Math.random() < 0.1 }); break;
+        case 'beat': go(Math.round(performance.now())); break;
         case 'tutti': go({ a: v.cats.map((c, i) => (Math.random() < 0.9 ? v.letter + pick(['asa', 'ola', 'ito']) + i : 'zz')), stop: Math.random() < 0.05 ? 1 : 0 }); break;
         case 'order': go(v.items.map((i) => i.id).sort(() => Math.random() - 0.5)); break;
         case 'goal': go(r(6)); break;

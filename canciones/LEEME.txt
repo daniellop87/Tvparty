@@ -1,0 +1,14 @@
+VUESTRA MÚSICA
+
+1. Archivos (.mp3, .m4a, .ogg, .wav)
+   Ponlos en esta carpeta con el nombre que debe salir como respuesta:
+       Queen - Bohemian Rhapsody.mp3
+   Con cuatro o más, «¿Qué canción es?» y «Canción estropeada» juegan con ellos.
+
+2. Vídeos de YouTube, para «Karaoke» y «¿De qué año es?»
+   Lo fácil: añádelos desde el móvil, en «Vídeos de YouTube».
+   También puedes escribir aquí un youtube.txt con una línea por vídeo:
+       enlace | título | año | segundo en que empieza
+   Año y segundo son opcionales; sin año, el vídeo solo sale en Karaoke. Se ven en la tele con el reproductor de YouTube.
+
+Lo que pongas aquí no se sube a Git ni a la imagen de Docker.

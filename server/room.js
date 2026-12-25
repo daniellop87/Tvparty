@@ -1,4 +1,5 @@
 import { Host } from './host.js';
+import { addClip, clips, dropClip } from './songs.js';
 import { randomBytes, randomInt } from 'node:crypto';
 import { GAMES, byId } from './games/index.js';
 import { ACCENT, COLORS, SHAPES, THROWS } from './palette.js';
@@ -139,6 +140,7 @@ class Room {
     if (m.t === 'in' && p) return this.stage?.input(p, m.v, m.a);
     if (m.t === 'throw' && p) return this.throwAt(p, m);
     if (m.t === 'leave' && p) return this.remove(p);
+    if (m.t === 'clips' && p && p === this.vip) return this.clips(p, m);
     if (m.t === 'cmd' && (conn.tv || p === this.vip)) this.command(m, conn);
   }
 
@@ -151,6 +153,15 @@ class Room {
     to.conn?.send({ t: 'splat', from: p.name, k: m.k });
     const a = this.stage?.stats.get(p.id), b = this.stage?.stats.get(to.id); if (a && b) { a.thrown++; b.hit++; }
     this.host.thrown(p, to);
+  }
+
+  /** Lista de vídeos de YouTube, desde el móvil de quien manda. */
+  async clips(p, m) {
+    const tell = (error) => p.conn?.send({ t: 'clips', list: clips().map(({ id, title, year }) => ({ id, title, year })), error });
+    if (m.op === 'del') { dropClip(clean(m.id, 11)); return tell(); }
+    if (m.op !== 'add') return tell();
+    if (p.adding) return; p.adding = true;
+    try { const r = await addClip({ url: clean(m.url, 300), title: clean(m.title, 80), year: m.year }); tell(r.error); } finally { p.adding = false; }
   }
 
   command(m, conn) {

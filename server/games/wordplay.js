@@ -257,8 +257,8 @@ export const letters = {
 };
 
 // ---------- adivinar por equipos ----------
-const guessing = (o) => ({
-  ...o, min: 4, tag: 'Equipos',
+export const guessing = (o) => ({
+  min: 4, tag: 'Equipos', ...o,
   async run(g) {
     const T = await openTeams(g), { team, teams, crew } = T, score = [0, 0], next = [0, 0], turns = 2 * g.len(1, 2, 3);
     for (let i = 0; i < turns; i++) {

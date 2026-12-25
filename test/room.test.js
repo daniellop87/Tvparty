@@ -172,3 +172,25 @@ test('tutti frutti, penaltis y orden: reglas', async () => {
   for (const o of ORDER) { assert.equal(o.items.length, 4); o.items.forEach((x, i) => assert.ok(!i || o.items[i - 1][1] < x[1], o.q)); }
   assert.equal(new Set(PICTOS.map((x) => x[1])).size, PICTOS.length);
 });
+
+test('música: melodías, archivos propios, YouTube y pulso', async () => {
+  const fs = await import('node:fs'), os = await import('node:os'), path = await import('node:path');
+  const { MELODIES, HITS } = await import('../server/content/music.js'), { mine, clips } = await import('../server/songs.js'), { pulseOf } = await import('../server/games/music.js');
+  assert.ok(MELODIES.length >= 30 && new Set(MELODIES.map((m) => m.title)).size === MELODIES.length); assert.equal(new Set(HITS.map((x) => x.title)).size, HITS.length);
+  for (const m of MELODIES) assert.ok(m.notes.every(([n, d]) => (n === null || (n > 52 && n < 90)) && d > 0), m.title);
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'canciones-')); fs.writeFileSync(path.join(dir, '01 - Queen - Uno.mp3'), 'x'.repeat(100)); fs.writeFileSync(path.join(dir, 'nota.txt'), 'x');
+  fs.writeFileSync(path.join(dir, 'youtube.txt'), '# lista\nhttps://youtu.be/abcdefghijk | Una | 1999 | 30\nhttps://www.youtube.com/watch?v=ABCDEFGHIJK&t=3 | Dos | 2001\nesto no | X | 1990\nhttps://youtu.be/abcdefghijk | Tres\n');
+  const [s, ...more] = mine(dir); assert.equal(s.title, 'Queen - Uno'); assert.equal(more.length, 0); assert.ok(!/Queen/.test(s.file));
+  assert.deepEqual(clips(dir).map((c) => [c.id, c.year, c.at]), [['abcdefghijk', 1999, 30], ['ABCDEFGHIJK', 2001, 0], ['abcdefghijk', null, 0]]);
+  const http = await import('node:http'), { addClip, dropClip } = await import('../server/songs.js'); let status = 200;
+  const yt = http.createServer((q, res) => res.writeHead(status, { 'content-type': 'application/json' }).end(JSON.stringify({ title: 'Grupo - Tema | nuevo (Official Video)' }))); await new Promise((ok) => yt.listen(0, ok)); const o = { dir, base: `http://127.0.0.1:${yt.address().port}` };
+  assert.deepEqual(await addClip({ url: 'https://youtu.be/zzzzzzzzzzz?t=42', year: '2010' }, o), { id: 'zzzzzzzzzzz', title: 'Grupo - Tema nuevo', year: 2010, at: 42 });
+  assert.match((await addClip({ url: 'https://youtu.be/zzzzzzzzzzz' }, o)).error, /ya está/); assert.match((await addClip({ url: 'https://example.com/a' }, o)).error, /enlace/);
+  status = 401; assert.match((await addClip({ url: 'https://youtu.be/yyyyyyyyyyy' }, o)).error, /no se deja/); yt.close(); assert.equal((await addClip({ url: 'https://youtu.be/yyyyyyyyyyy', title: 'A mano' }, { ...o, base: 'http://127.0.0.1:9' })).title, 'A mano');
+  assert.equal(clips(dir).length, 5); dropClip('zzzzzzzzzzz', dir); assert.equal(clips(dir).length, 4); assert.match(fs.readFileSync(path.join(dir, 'youtube.txt'), 'utf8'), /# lista/);
+  const { port } = await room(1).then((r) => r.s); const u = `http://127.0.0.1:${port}`;
+  const res = await fetch(u + s.file, { headers: { range: 'bytes=10-19' } }); assert.equal(res.status, 206); assert.equal((await res.text()).length, 10);
+  assert.equal((await fetch(`${u}/canciones/youtube.txt`)).status, 404); assert.equal((await fetch(`${u}/canciones/..%2fpackage.json`)).status, 404); fs.rmSync(dir, { recursive: true });
+  const at = (gap, n = 12) => Array.from({ length: n }, (_, i) => i * gap);
+  assert.equal(pulseOf(at(500), 500).err, 0); assert.equal(pulseOf(at(1000), 500).err, 0); assert.ok(pulseOf(at(550), 500).err > 9); assert.equal(pulseOf(at(500, 3), 500), null);
+});

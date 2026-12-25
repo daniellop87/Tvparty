@@ -1,0 +1,62 @@
+// Canciones de la familia: archivos propios en SONGS_DIR y vídeos de YouTube apuntados en youtube.txt.
+// Nada de esto sale de casa: la tele las pide a este servidor.
+import fs from 'node:fs';
+import path from 'node:path';
+import './env.js';
+import { fileURLToPath } from 'node:url';
+import { hash } from './audio.js';
+
+export const SONGS_DIR = process.env.SONGS_DIR || path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'canciones');
+const TYPES = { '.mp3': 'audio/mpeg', '.m4a': 'audio/mp4', '.ogg': 'audio/ogg', '.wav': 'audio/wav' };
+const files = new Map();
+
+/** El nombre del archivo es la respuesta; la dirección que ve la tele no la revela. */
+export function mine(dir = SONGS_DIR) {
+  let names = []; try { names = fs.readdirSync(dir); } catch { return []; }
+  const seen = new Set();
+  return names.filter((n) => n[0] !== '.' && TYPES[path.extname(n).toLowerCase()]).map((n) => {
+    const ext = path.extname(n), title = path.basename(n, ext).replace(/^\d+[\s._-]+/, '').replace(/_/g, ' ').trim().slice(0, 60), id = hash(n) + hash(`${n}*`) + ext.toLowerCase();
+    files.set(id, path.join(dir, n)); return { title, file: `/canciones/${id}` };
+  }).filter((s) => s.title && !seen.has(s.title) && seen.add(s.title));
+}
+/** El identificador de un enlace de YouTube, sea del tipo que sea. */
+export const videoId = (url) => /(?:youtu\.be\/|[?&]v=|\/(?:shorts|embed|live)\/)([\w-]{11})(?![\w-])/.exec(String(url))?.[1];
+const LIST = 'youtube.txt', read = (dir) => { try { return fs.readFileSync(path.join(dir, LIST), 'utf8').split(/\r?\n/); } catch { return []; } };
+function clip(line) {
+  if (line.trim()[0] === '#') return null;
+  const [url, title, year, at] = line.split('|').map((x) => x.trim()), id = videoId(url), y = parseInt(year, 10);
+  return id && title ? { id, title: title.slice(0, 80), year: y > 1900 && y < 2100 ? y : null, at: Math.max(0, parseInt(at, 10) || 0) } : null;
+}
+/** Líneas «enlace | título | año | segundo»; año y segundo son opcionales. Las que no se entienden se saltan. */
+export const clips = (dir = SONGS_DIR) => read(dir).map(clip).filter(Boolean);
+/** Pregunta a YouTube el título y si el vídeo se deja insertar. Sin conexión, devuelve lo que se pueda. */
+export async function lookup(id, base = 'https://www.youtube.com') {
+  let res; try { res = await fetch(`${base}/oembed?format=json&url=${encodeURIComponent(`https://www.youtube.com/watch?v=${id}`)}`, { signal: AbortSignal.timeout(6000) }); } catch { return {}; }
+  if (res.status === 401 || res.status === 403) return { error: 'Ese vídeo no se deja ver fuera de YouTube. Prueba con otro.' };
+  if (res.status === 400 || res.status === 404) return { error: 'YouTube no encuentra ese vídeo.' };
+  try { return { title: (await res.json()).title }; } catch { return {}; }
+}
+/** Apunta un vídeo en la lista. Devuelve { error } si no puede ser. */
+export async function addClip({ url, title, year }, { dir = SONGS_DIR, base } = {}) {
+  const id = videoId(url); if (!id) return { error: 'Eso no parece un enlace de YouTube.' };
+  const now = clips(dir); if (now.some((c) => c.id === id)) return { error: 'Ese vídeo ya está en la lista.' }; if (now.length >= 300) return { error: 'La lista está llena.' };
+  const seen = await lookup(id, base); if (seen.error) return seen;
+  const tidy = (x) => String(x ?? '').replace(/[|\p{C}]/gu, ' ').replace(/\s+/g, ' ').trim(), name = (tidy(title) || tidy(seen.title).replace(/\s*[([][^)\]]*(official|oficial|video|vídeo|lyric|letra|audio|remaster|hd|4k)[^)\]]*[)\]]/gi, '')).slice(0, 80).trim();
+  if (!name) return { error: 'Escribe tú el título: YouTube no contesta.' };
+  const line = `https://youtu.be/${id} | ${name} | ${parseInt(year, 10) || ''} | ${parseInt(/[?&]t=(\d+)/.exec(url)?.[1], 10) || ''}`;
+  try { fs.mkdirSync(dir, { recursive: true }); fs.appendFileSync(path.join(dir, LIST), `${read(dir).at(-1) ? '\n' : ''}${line}\n`); } catch { return { error: 'No se puede escribir en la carpeta canciones.' }; }
+  return clip(line);
+}
+export function dropClip(id, dir = SONGS_DIR) { const l = read(dir), left = l.filter((x) => clip(x)?.id !== id); if (left.length < l.length) try { fs.writeFileSync(path.join(dir, LIST), left.join('\n')); } catch { /* carpeta de solo lectura */ } }
+export function serve(req, res, id) {
+  const file = files.get(id); if (!file) return res.writeHead(404).end();
+  fs.stat(file, (err, st) => {
+    if (err) return res.writeHead(404).end();
+    const n = st.size, m = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range || ''), part = m && (m[1] || m[2]);
+    const from = part ? (m[1] ? +m[1] : Math.max(0, n - +m[2])) : 0, to = part && m[1] && m[2] ? Math.min(+m[2], n - 1) : n - 1;
+    if (from > to) return res.writeHead(416, { 'content-range': `bytes */${n}` }).end();
+    res.writeHead(part ? 206 : 200, { 'content-type': TYPES[path.extname(id)], 'x-content-type-options': 'nosniff', 'accept-ranges': 'bytes', 'cache-control': 'no-cache', 'content-length': to - from + 1, ...(part && { 'content-range': `bytes ${from}-${to}/${n}` }) });
+    if (req.method === 'HEAD') return res.end();
+    const s = fs.createReadStream(file, { start: from, end: to }); s.on('error', () => res.destroy()); res.on('close', () => s.destroy()); s.pipe(res);
+  });
+}

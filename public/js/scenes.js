@@ -595,4 +595,37 @@
     fill(root, wrap); countOver(root, v);
     return { rt: function (m) { if (m.k === 'got') { set(m.id, m.n); SFX.play('flip'); } if (m.k === 'home') SFX.play('goal'); } };
   };
+
+  // ---------- música ----------
+  var MODES = { rev: 'Al revés', fast: 'A toda pastilla', slow: 'A cámara lenta', beat: 'Solo con palmas', deep: 'Con voz de ogro' };
+  S.listen = function (v, root) {
+    var r = v.reveal, bars = [], eq = h('div.eq'), i; for (i = 0; i < 13; i++) { bars.push(h('i')); eq.appendChild(bars[i]); }
+    // Las barras bailan solas: enseñar la altura de las notas sería dar pistas.
+    var t = setInterval(function () { bars.forEach(function (b, k) { b.style.transform = 'scaleY(' + (0.15 + Math.random() * (1 - Math.abs(k - 6) / 9)).toFixed(2) + ')'; }); }, 140);
+    var loud = SFX.sing(v.song, v.mode);
+    fill(root, h('div.zoom', null, h('div.vinyl' + (v.mode ? '.m-' + v.mode : ''), null, h('div.disc', null, h('i')), h('b', null, r ? '' : '?'), eq), h('div.zopts', null, h('p.kicker', null, r ? 'Era…' : v.mode ? MODES[v.mode] : '¿Qué canción es?'), v.options.map(function (o) { var ok = r && r.correct[0] === o.id, p = r && r.picks[o.id]; return h('div.opt' + (r ? ok ? '.ok' : '.off' : '.in'), null, h('em', { style: { backgroundColor: TP.MARKS[o.mark] } }, o.id), h('span.lab', null, o.label), p ? h('span.faces', null, p.map(function (id) { return who(id, ok ? 'happy' : 'sad'); })) : null); }), loud ? null : h('p.kicker', null, 'No hay sonido: pulsad OK en el mando de la tele'))));
+    return { stop: function () { clearInterval(t); SFX.stopSong(); } };
+  };
+  function tube(v) { return h('iframe', { src: 'https://www.youtube-nocookie.com/embed/' + v.id + '?autoplay=1&playsinline=1&rel=0&start=' + v.at + (SFX.ready() && SFX.loud() ? '' : '&mute=1'), allow: 'autoplay; encrypted-media', referrerPolicy: 'strict-origin-when-cross-origin', title: v.title }); }
+  S.karaoke = function (v, root) {
+    var n = h('strong', null, v.claps), clap = h('div.claps' + (v.id ? '.side' : '')), star = who(v.star, 'wow');
+    fill(root, h('div.kara' + (v.id ? '' : '.bare'), null, v.id ? tube(v) : null, h('div.sing', null, star, h('h1' + (v.title.length > 24 ? '.long' : ''), null, v.title), h('p', null, n, ' aplausos')), clap));
+    return { rt: function (m) { if (m.k !== 'clap') return; n.textContent = ++v.claps; if (clap.children.length > 24) return; var e = who(m.id, 'happy'); e.style.left = 4 + Math.random() * 88 + '%'; clap.appendChild(e); setTimeout(function () { if (e.parentNode) clap.removeChild(e); }, 1500); if (!v.id) SFX.play('smack'); } };
+  };
+  S.clip = function (v, root) {
+    var q = h('div.cap2', null, h('p.kicker', null, '¿De qué año es?'), h('h1', null, v.title), v.artist ? h('p', null, v.artist) : null);
+    if (!v.id) return fill(root, h('div.clip.bare', null, ART.icon('hits'), q));
+    fill(root, h('div.clip', null, tube(v), q));
+  };
+  S.pulse = function (v, root) {
+    if (v.state === 'end') {
+      SFX.play('good');
+      return fill(root, h('div.pulsed', null, h('div.scale', null, h('span', null, 'deprisa'), h('span', null, 'clavado'), h('span', null, 'lento')), v.res.length ? v.res.map(function (x, i) { return h('div.pr', { style: { animationDelay: i * 0.07 + 's' } }, h('span.nm', null, P(x.id).name), h('div.trk', null, h('i'), h('span.pin', { style: { left: 50 + x.drift * 160 + '%' } }, who(x.id, i === 0 ? 'happy' : 'smile'))), h('b', null, x.text), h('small', null, '+' + x.pts)); }) : h('p.none', null, 'Nadie ha seguido tocando')));
+    }
+    var core = h('div.core', null, ART.icon('pulse')), txt = h('h1', null, 'Seguid el ritmo'), sub = h('p', null, 'Tocad el móvil con cada golpe'), faces = {}, row = h('div.taps', null, ids().map(function (id) { return faces[id] = who(id); }));
+    function ids() { return Array.prototype.map.call(document.querySelectorAll('#bars [data-p]'), function (e) { return e.getAttribute('data-p'); }); }
+    function hit(e, c) { e.classList.remove(c); void e.offsetWidth; e.classList.add(c); }
+    SFX.beats(v.bpm, 12, function () { hit(core, 'hit'); }); fill(root, h('div.pulse', null, core, txt, sub, row));
+    return { stop: function () { SFX.stopSong(); }, rt: function (m) { if (m.k === 'mute') { SFX.stopSong(); core.className = 'core mute'; txt.textContent = '¡Silencio!'; sub.textContent = 'Seguid tocando al mismo ritmo'; } if (m.k === 'tap' && faces[m.id]) hit(faces[m.id], 'hop'); } };
+  };
 })();

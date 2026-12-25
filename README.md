@@ -1,6 +1,6 @@
 # TV Party
 
-40 minijuegos para jugar en familia en la tele, de 1 a 10 jugadores. Cada móvil es un mando: se entra escaneando un QR, sin instalar nada ni crear cuentas.
+56 minijuegos para jugar en familia en la tele, de 1 a 10 jugadores. Cada móvil es un mando: se entra escaneando un QR, sin instalar nada ni crear cuentas.
 
 ## Ponerlo en marcha
 
@@ -29,6 +29,8 @@ Usa la IP del servidor y no `localhost`: el QR lleva a la misma dirección que h
 
 ### Palabras
 
+### Palabras
+
 | Juego | De qué va | Mando | Mín. |
 |---|---|---|---|
 | Letras en guerra | Une letras para formar palabras y fastidia a los demás con jugarretas | Letras táctiles y jugarretas | 1 |
@@ -38,6 +40,7 @@ Usa la IP del servidor y no `localhost`: el QR lleva a la misma dirección que h
 | El panel | La frase se destapa letra a letra. Resuélvela antes que nadie | Teclado | 1 |
 | Nueve letras | Nueve letras para formar la palabra más larga | Fichas | 1 |
 | Bomba de palabras | Escribe una palabra con esa sílaba antes de que explote | Teclado | 2 |
+| Tutti frutti | Una letra, cuatro categorías y alguien que grita ¡stop! | Cuatro casillas y ¡stop! | 2 |
 
 ### Saber
 
@@ -46,6 +49,8 @@ Usa la IP del servidor y no `localhost`: el QR lleva a la misma dirección que h
 | Trivial relámpago | Cuatro respuestas, una buena. Cuanto antes, más puntos | Respuestas | 1 |
 | A ojo | Nadie se sabe el número. Gana quien más se acerque | Teclado numérico | 1 |
 | Cálculo veloz | Operaciones contrarreloj, cada vez más difíciles | Respuestas | 1 |
+| Ponlo en orden | ¿Qué fue antes? ¿Qué pesa más? Coloca las cuatro cosas en su sitio | Tocar en orden | 1 |
+| Muy de cerca | La lupa se aleja poco a poco. ¿Qué estás viendo? | Respuestas | 1 |
 
 ### Equipos
 
@@ -62,6 +67,7 @@ Usa la IP del servidor y no `localhost`: el QR lleva a la misma dirección que h
 | Trivial por equipos | Dos equipos, una pregunta. Poneos de acuerdo, y rápido | Respuestas | 2 |
 | Fútbol chapas | Dos equipos, un balón y muchos empujones | Joystick | 2 |
 | Tira y afloja | Dos equipos, una cuerda. ¡Tirad todos a la vez! | Dos botones | 2 |
+| Penaltis | Tanda de penaltis: uno tira, otro se lanza y el resto sufre | Portería | 2 |
 
 ### Adivinar
 
@@ -73,6 +79,8 @@ Usa la IP del servidor y no `localhost`: el QR lleva a la misma dirección que h
 | Frase loca | Completa la frase con la mayor tontería. Se vota la mejor | Teclado | 3 |
 | ¿A quién le pega? | ¿Quién de la familia haría eso? Señala sin piedad | Votación | 3 |
 | Garabatos | Dibuja con el dedo en el móvil; sale en directo en la tele | Lienzo táctil | 2 |
+| ¿Quién lo ha dicho? | Confesiones anónimas. Descubre de quién es cada una | Teclado y nombres | 3 |
+| ¿Me conoces? | Una pregunta sobre alguien de la sala. ¿Sabes qué contestará? | Respuestas | 3 |
 
 ### Acción
 
@@ -85,6 +93,8 @@ Usa la IP del servidor y no `localhost`: el QR lleva a la misma dirección que h
 | Lluvia de estrellas | Atrapa lo que brilla y esquiva las bombas | Joystick | 1 |
 | ¡Salta! | Un solo botón: saltar. Los obstáculos van cada vez más rápido | Un botón | 1 |
 | Carrera loca | Alterna los pies a toda velocidad hasta la meta | Dos botones | 1 |
+| Suelo frágil | El suelo se cae a trozos por donde pisas. No te pares | Joystick | 2 |
+| Un, dos, tres | Corre cuando no mira. Si te pilla moviéndote, atrás | Mantener pulsado | 2 |
 
 ### Reflejos
 
@@ -96,6 +106,19 @@ Usa la IP del servidor y no `localhost`: el QR lleva a la misma dirección que h
 | Simón | Memoriza la secuencia de colores y repítela en el móvil | Cuatro colores | 1 |
 | El intruso | Uno de los dibujos es distinto. Encuéntralo el primero | Cuadrícula | 1 |
 | Cuenta ovejas | Cruzan la pantalla a toda pastilla. ¿Cuántas has visto? | Teclado numérico | 1 |
+| La torre | Suelta cada bloque en el momento justo y sube más que nadie | Botón | 1 |
+| Parejas | El memory de toda la vida, pero a la carrera y cada uno con su móvil | Cartas | 1 |
+
+### Música
+
+| Juego | De qué va | Mando | Mín. |
+|---|---|---|---|
+| ¿Qué canción es? | Suena una canción. Reconócela antes que nadie | Respuestas | 1 |
+| Canción estropeada | Al revés, a cámara lenta, solo con palmas… ¿Aún la reconoces? | Respuestas | 1 |
+| Tararea | Tararea, silba o haz la trompeta. La letra está prohibida | Carta secreta | 4 |
+| Karaoke | Uno canta, los demás aplauden y luego ponen nota sin piedad | Carta y aplausos | 2 |
+| ¿De qué año es? | Un éxito, un año. Gana quien más se acerque | Teclado | 1 |
+| Metrónomo humano | La música se calla. Tú sigues el ritmo sin perderlo | Botón | 1 |
 
 - **Maratón**: cinco juegos al azar seguidos, con campeón final.
 - **Modo peques**: preguntas fáciles y ritmo más lento. El maratón evita entonces los juegos que obligan a escribir frases.
@@ -110,21 +133,41 @@ Usa la IP del servidor y no `localhost`: el QR lleva a la misma dirección que h
 - Al acabar hay gala de premios: hasta cuatro medallas, cada una con una estrella extra. Quien gana lleva corona en el siguiente juego y quien queda en último lugar, nariz de payaso (nunca en modo peques).
 - Quien manda elige desde el móvil si la tele suena con música, sin ella o en silencio. La tecla M de la tele hace lo mismo. Los navegadores piden pulsar OK o hacer clic una vez en la tele para activar el sonido.
 
-## Sonido
+## El presentador
 
-De serie, la música (seis canciones originales) y los efectos se sintetizan en la propia tele, sin archivos. Con una clave de [ElevenLabs](https://elevenlabs.io) puedes grabar además un presentador que lee juegos y preguntas, efectos realistas y canciones producidas:
+Un micrófono con pajarita comenta la partida y se mete con vosotros por vuestro nombre: quién entra, quién acierta en solitario, quién tarda, quién falla el penalti, quién gana. Se quita desde el móvil con el interruptor «Presentador», y en modo peques es más amable.
+
+Con una clave de [ElevenLabs](https://elevenlabs.io) habla con voz de verdad:
 
 ```bash
-echo "ELEVENLABS_API_KEY=tu_clave" >> .env
-npm run audio                                  # enseña qué falta y pregunta antes de gastar
-npm run audio -- --solo=efectos,voces          # por partes: efectos, voces, preguntas, musica
-npm run audio -- --rehacer=lobby               # vuelve a grabar una pieza que no guste
-npm run audio -- --voces                       # voces de tu cuenta, para ELEVENLABS_VOICE_ID
+echo "ELEVENLABS_API_KEY=tu_clave" >> .env        # y reinicia el servidor
+npm run audio -- --voces                          # voces de tu cuenta, para ELEVENLABS_VOICE_ID
 ```
 
-Con Docker: `docker compose run --rm tvparty npm run audio`. Las grabaciones quedan en un volumen aparte.
+Cada frase se graba al momento la primera vez y después se reutiliza. Sin clave, habla la voz española del navegador de la tele si tiene alguna; si no, se lee en un bocadillo. El navegador exige un toque para dejar sonar: pulsad OK en el mando de la tele al empezar.
 
-La clave solo la usa ese comando; nunca llega a la tele ni a los móviles. Si se corta a medias, al repetirlo sigue por donde iba. Lo que no esté grabado suena sintetizado, y las voces que falten, simplemente no se oyen. Si cambias una pregunta o una frase, solo se graba esa. Las notas de Simón son siempre sintetizadas, porque tienen que estar afinadas. Los textos y las descripciones están en `server/audio.js`; las canciones de serie, en `public/js/sound.js`.
+**Privacidad y gasto**: con clave, las frases, con los nombres que os pongáis, se envían a ElevenLabs. Hay un tope diario de caracteres nuevos (`ELEVENLABS_DAILY_CHARS`). La clave se queda en el servidor.
+
+## Música y sonido
+
+La música (seis canciones originales) y los efectos se sintetizan en la propia tele. Si quieres, ElevenLabs también los graba, y deja listas de antemano las preguntas:
+
+```bash
+npm run audio                                  # enseña qué falta y pregunta antes de gastar
+npm run audio -- --solo=efectos,preguntas      # por partes: efectos, voces, preguntas, musica
+npm run audio -- --rehacer=lobby               # vuelve a grabar una pieza que no guste
+```
+
+Con Docker: `docker compose run --rm tvparty npm run audio`. Si se corta, al repetirlo sigue por donde iba.
+
+## Vuestras canciones
+
+Los juegos de música traen 31 melodías populares y 41 éxitos para adivinar el año. Para jugar con lo vuestro, en la carpeta `canciones/`:
+
+- **Archivos** `.mp3`, `.m4a`, `.ogg` o `.wav` llamados como la respuesta (`Queen - Bohemian Rhapsody.mp3`). Con cuatro o más, «¿Qué canción es?» y «Canción estropeada» los usan. Suena solo un fragmento.
+- **Vídeos de YouTube** para «Karaoke» y «¿De qué año es?»: pega el enlace en el móvil de quien manda, en «Vídeos de YouTube». Se ven en el reproductor oficial y hace falta internet. Algunos vídeos no permiten verse fuera de YouTube; el juego avisa al añadirlos.
+
+YouTube no permite tapar el vídeo ni usar solo su audio, así que no sirve para adivinar el título. Nada de esa carpeta se sube a Git.
 
 ## Configuración
 
@@ -133,6 +176,11 @@ La clave solo la usa ese comando; nunca llega a la tele ni a los móviles. Si se
 | `PORT` | `3000` | Puerto del servidor |
 | `PUBLIC_URL` | la que abre la tele | Dirección que se pone en el QR |
 | `AUDIO_DIR` | `audio` | Carpeta de las grabaciones |
+| `SONGS_DIR` | `canciones` | Vuestras canciones y la lista de YouTube |
+| `ELEVENLABS_API_KEY` | | Da voz al presentador |
+| `ELEVENLABS_VOICE_ID` | la primera en español | Voz del presentador |
+| `ELEVENLABS_VOICE_MODEL` | `eleven_flash_v2_5` | Modelo de voz |
+| `ELEVENLABS_DAILY_CHARS` | `20000` | Tope diario de caracteres nuevos |
 
 Detrás de un proxy inverso hay que permitir WebSocket en `/ws` y reenviar `X-Forwarded-Proto` y `Host`. No hay contraseñas: quien sepa el código de la sala puede entrar. Las salas viven en memoria y se pierden al reiniciar.
 
@@ -141,11 +189,10 @@ Detrás de un proxy inverso hay que permitir WebSocket en `/ws` y reenviar `X-Fo
 - **Preguntas, palabras y frases**: listas editables en `server/content/`.
 - **Un juego nuevo**: exporta un objeto con `async run(g)` en `server/games/` y añádelo a `server/games/index.js`. `g.ask()` pregunta a los móviles, `g.live()` es el bucle en tiempo real, `g.show()` enseña algo en la tele y `g.award()` da puntos.
 - **Ilustraciones**: vectores dibujados a mano en `public/js/art.js`; el icono de un juego lleva su mismo `id`.
-- **Ilustraciones**: vectores dibujados a mano en `public/js/art.js`; el icono de un juego lleva su mismo `id`.
 - **Pantallas de tele** en `public/js/scenes.js` y **mandos** en `public/js/pads.js`. El código de la tele se mantiene en ES2017 por los navegadores de teles antiguas.
 
 ```bash
-npm test   # juega los 40 juegos enteros con bots, con 10 jugadores y con el mínimo
+npm test   # juega los 56 juegos enteros con bots, con 10 jugadores y con el mínimo
 ```
 
 Fuente Gabarito, con licencia OFL (texto en `public/fonts/`).
