@@ -1,6 +1,10 @@
 import WebSocket from 'ws';
 import { createServer } from '../server/index.js';
 
+import { CROSS, FIVE } from '../server/content/wordplay.js';
+
+const WORDS = CROSS.map((c) => c[0]);
+const r = (n) => Math.floor(Math.random() * n);
 const pick = (l) => l[Math.floor(Math.random() * l.length)];
 
 export async function boot(speed) {
@@ -53,8 +57,15 @@ export class Bot extends Client {
         case 'simon': go(Array.from({ length: v.len }, () => Math.floor(Math.random() * 4))); break;
         case 'odd': go(Math.random() < 0.5 ? v.at : 0); break;
         case 'duo': go(Math.random() < 0.8 ? 'pump' : 'bank'); break;
-        case 'draw': go({ n: 1, c: '#E53935', w: 14, p: Array.from({ length: 20 }, () => Math.random() * 1000) }); break;
+        case 'draw': go({ n: 1, c: '#FF5D5D', w: 14, p: Array.from({ length: 20 }, () => Math.random() * 1000) }); break;
         case 'guess': go(pick(['casa', 'perro', 'sol'])); break;
+        case 'ready': go(1); break;
+        case 'card': go(Math.random() < 0.7 ? 'ok' : 'pass'); break;
+        case 'judge': if (Math.random() < 0.1) go('foul'); break;
+        case 'cross': go({ id: Math.floor(Math.random() * v.words.length), w: pick(WORDS) }); break;
+        case 'soup': go({ a: [r(v.S), r(v.S)], b: [r(v.S), r(v.S)] }); break;
+        case 'hidden': go(pick(FIVE)); break;
+        case 'letters': go(v.tiles.slice(0, 3 + r(3)).join('')); break;
         case 'bomb': go({ typing: 'ca' }); go({ word: pick(['casa', 'perro', 'mapa', 'tomate', 'camino', 'pelota', 'sombrero', 'cantar']) }); break;
       }
     }, ms);

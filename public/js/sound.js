@@ -31,6 +31,7 @@
     win: function () { run([523, 523, 523, 698, 880, 1047], 0.13, 0.35, 'square'); }, goal: function () { run([523, 659, 784, 1047, 784, 1047], 0.09, 0.25, 'square'); },
     simon: function (i) { note([330, 440, 554, 659][i], 0, 0.3, 'triangle', 0.3); },
   };
+  fx.flip = function () { note(520, 0, 0.05, 'triangle', 0.12); };
   window.SFX = {
     play: function (n, a) { var now = Date.now(); if (n !== 'simon' && now - (last[n] || 0) < 60) return; last[n] = now; fx[n](a); },
     unlock: unlock, ready: function () { return !!ctx && ctx.state === 'running'; },

@@ -11,11 +11,11 @@ const editDistance = (a, b) => {
   }
   return prev[b.length];
 };
-const INKS = ['#16132B', '#E53935', '#FB8C00', '#FDD835', '#43A047', '#1E88E5', '#8E24AA', '#8D5A34', '#F48FB1', '#FFFFFF'];
+const INKS = ['#15151F', '#FF5D5D', '#FF9330', '#FFC91F', '#2FBF71', '#4C9BFF', '#A583FF', '#8D5A34', '#FF83C0', '#FFFFFF'];
 const MAX_POINTS = 24000;
 
 export const draw = {
-  id: 'draw', name: 'Garabatos', icon: '🎨', color: '#0B6E61', min: 2, tag: 'Dibujo y palabras',
+  id: 'draw', name: 'Garabatos', min: 2, tag: 'Adivinar',
   pitch: 'Dibuja con el dedo en el móvil; sale en directo en la tele.',
   how: ['A quien le toca, elige palabra y la dibuja con el dedo.', 'Los demás escriben qué creen que es.', 'Cuanto antes se acierte, más puntos para todos.'],
   async run(g) {
@@ -104,7 +104,7 @@ export const SYLLABLES = {
 };
 
 export const bomb = {
-  id: 'bomb', name: 'Bomba de palabras', icon: '💣', color: '#B23A00', min: 2, tag: 'Dibujo y palabras',
+  id: 'bomb', name: 'Bomba de palabras', min: 2, tag: 'Palabras',
   pitch: 'Escribe una palabra con esa sílaba antes de que explote.',
   how: ['La bomba va pasando de móvil en móvil.', 'Escribe una palabra que contenga las letras de la tele.', 'Si te explota, pierdes una vida. Gana quien quede.'],
   async run(g) {

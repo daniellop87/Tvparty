@@ -19,7 +19,7 @@ describe('partidas completas con bots', { concurrency: 12 }, () => {
         const bots = [];
         for (let i = 0; i < n; i++) {
           const b = await new Bot(s.port).open(); const j = b.until((m) => m.t === 'joined');
-          b.send({ t: 'join', code, name: 'Bot' + i, avatar: '🤖' }); await j; b.play(60); bots.push(b);
+          b.send({ t: 'join', code, name: 'Bot' + i, avatar: i % 12 }); await j; b.play(60); bots.push(b);
         }
         const types = new Set(); tv.on = (m) => { if (m.t === 'view') types.add(m.v.type); };
         bots[0].send({ t: 'cmd', c: 'opts', len: 0, kids: n !== 10 });

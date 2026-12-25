@@ -68,5 +68,28 @@
     step();
     return function () { clearInterval(iv); };
   }
-  window.TP = { h: h, fill: fill, store: store, Link: Link, toast: toast, countdown: countdown, MARKS: ['#FF5A5F', '#38BDF8', '#FFD93D', '#7BD651'], TEAM: ['#FF5A5F', '#38BDF8'] };
+  var NS = 'http://www.w3.org/2000/svg';
+  function s(tag, attrs, text) { var e = document.createElementNS(NS, tag); Object.keys(attrs || {}).forEach(function (k) { e.setAttribute(k, attrs[k]); }); if (text != null) e.textContent = text; return e; }
+  /** Sopa de letras en SVG, igual en la tele y en el móvil. `colorOf(id)` da el color de quien marca. */
+  function soup(v, colorOf) {
+    var S = v.S, svg = s('svg', { viewBox: '0 0 ' + S * 10 + ' ' + S * 10, class: 'soup' }), under = s('g'), live = s('line', { class: 'live' });
+    svg.appendChild(under); svg.appendChild(live);
+    v.cells.forEach(function (c, i) { svg.appendChild(s('text', { x: i % S * 10 + 5, y: Math.floor(i / S) * 10 + 5.4 }, c.toUpperCase())); });
+    var place = function (l, a, b) { l.setAttribute('x1', a[0] * 10 + 5); l.setAttribute('y1', a[1] * 10 + 5); l.setAttribute('x2', b[0] * 10 + 5.01); l.setAttribute('y2', b[1] * 10 + 5); };
+    function mark(m) { var l = s('line', { class: m.by ? 'mark' : 'mark lost', stroke: m.by ? colorOf(m.by) : '#C4C8D4' }); place(l, m.a, m.b); under.appendChild(l); }
+    v.marks.forEach(mark);
+    return { el: svg, mark: mark, live: function (a, b) { if (!a) return live.setAttribute('visibility', 'hidden'); live.setAttribute('visibility', 'visible'); place(live, a, b); } };
+  }
+  /** Rueda de cuatro colores de Simón. */
+  function ring(press) {
+    var svg = s('svg', { viewBox: '0 0 200 200', class: 'ring' }), q = [];
+    ['M95 95V5A90 90 0 0 0 5 95z', 'M105 95h90A90 90 0 0 0 105 5z', 'M95 105H5a90 90 0 0 0 90 90z', 'M105 105v90a90 90 0 0 0 90-90z'].forEach(function (d, i) {
+      var p = s('path', { d: d, fill: MARKS[i], class: 'q', stroke: MARKS[i], 'stroke-width': 6, 'stroke-linejoin': 'round' }); q.push(p); svg.appendChild(p);
+      if (press) p.addEventListener('pointerdown', function (e) { e.preventDefault(); press(i); });
+    });
+    svg.appendChild(s('circle', { cx: 100, cy: 100, r: 30, class: 'hub' }));
+    return { el: svg, lit: function (i, on) { q[i].setAttribute('class', on ? 'q lit' : 'q'); } };
+  }
+  var MARKS = ['#FF5D5D', '#4C9BFF', '#FFC91F', '#2FBF71'];
+  window.TP = { h: h, fill: fill, store: store, Link: Link, toast: toast, countdown: countdown, MARKS: MARKS, TEAM: ['#FFC02E', '#15151F'], TEAMS: ['Sol', 'Luna'], soup: soup, ring: ring, svg: s };
 })();

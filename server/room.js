@@ -1,18 +1,18 @@
 import { randomBytes, randomInt } from 'node:crypto';
 import { GAMES, byId } from './games/index.js';
+import { ACCENT, COLORS, SHAPES } from './palette.js';
 import { Stage, Abort } from './stage.js';
 import { pack } from './pack.js';
 
 export const MAX_PLAYERS = 10;
 const MAX_ROOMS = 100;
 const EMPTY_MS = 10 * 60 * 1000;
-const COLORS = ['#FF5A5F', '#38BDF8', '#FFD93D', '#7BD651', '#FF7AC6', '#FF9F1C', '#1FC7A6', '#C77DFF', '#E3D0B4', '#8E9BFF'];
 const LETTERS = 'BCDFGHJKLMNPRSTVXZ';
 const STARS = [5, 3, 2];
 
 const token = () => randomBytes(16).toString('hex');
 const clean = (s, n) => String(s ?? '').replace(/[\p{C}]/gu, '').replace(/\s+/g, ' ').trim().slice(0, n);
-const CATALOG = GAMES.map(({ id, name, icon, color, min, tag, pitch, how, kids }) => ({ id, name, icon, color, min, tag, pitch, how, kids: !!kids }));
+const CATALOG = GAMES.map(({ id, name, min, tag, pitch, how, kids }) => ({ id, name, color: ACCENT[tag], min, tag, pitch, how, kids: !!kids }));
 
 export class Hub {
   constructor({ speed }) { this.rooms = new Map(); this.speed = speed; }
@@ -70,10 +70,10 @@ class Room {
   get vip() { return this.here.find((p) => p.connected) || null; }
 
   // ---------- conexiones ----------
-  async attachTv(conn) {
+  attachTv(conn) {
     if (this.tv && this.tv !== conn) { this.tv.room = null; this.tv.send({ t: 'replaced' }); }
     this.tv = conn; conn.room = this; conn.tv = true;
-    const info = await conn.joinInfo(this.code);
+    const info = conn.joinInfo(this.code);
     conn.send({ t: 'hello', token: this.tvToken, code: this.code, games: CATALOG, max: MAX_PLAYERS, ...info });
     this.sync();
     if (this.tvView) conn.send({ t: 'view', v: pack(this.tvView) });
@@ -83,7 +83,7 @@ class Room {
     let p = m.token && this.players.find((x) => x.token === m.token);
     if (!p && m.resume) return conn.send({ t: 'err', code: 'token', m: 'Tu sesión ha caducado. Vuelve a entrar.' });
     const name = clean(m.name, 12);
-    const avatar = clean(m.avatar, 8) || '🙂';
+    const avatar = Number.isInteger(m.avatar) && m.avatar >= 0 && m.avatar < SHAPES ? m.avatar : randomInt(SHAPES);
     if (!p) {
       if (!name) return conn.send({ t: 'err', m: 'Escribe tu nombre.' });
       if (this.here.length >= MAX_PLAYERS) return conn.send({ t: 'err', m: `La sala está llena (${MAX_PLAYERS} jugadores).` });

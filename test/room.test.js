@@ -4,6 +4,8 @@ import { boot, Client, Bot } from './bot.js';
 import { norm } from '../server/stage.js';
 import { makeSum } from '../server/games/quiz.js';
 import TRIVIA from '../server/content/trivia.js';
+import { layCross, soup, score5 } from '../server/games/wordplay.js';
+import { CROSS, FIVE } from '../server/content/wordplay.js';
 import ESTIMATE from '../server/content/estimate.js';
 
 const open = [];
@@ -20,7 +22,7 @@ async function room(n, speed = 1) {
 }
 async function join(s, code, name, extra) {
   const c = await new Bot(s.port).open(); const j = c.until((m) => m.t === 'joined' || m.t === 'err');
-  c.send({ t: 'join', code, name, avatar: '🦊', ...extra }); c.answer = await j; return c;
+  c.send({ t: 'join', code, name, avatar: 3, ...extra }); c.answer = await j; return c;
 }
 
 test('admite 10 jugadores con colores distintos y rechaza al undécimo', async () => {
@@ -70,7 +72,7 @@ test('quien se desconecta a media partida vuelve con su mando y su puesto', asyn
 test('entradas malformadas no tumban el servidor', async () => {
   const { s, tv, ps } = await room(2, 20);
   const junk = [null, 1, 'x', {}, [], { x: 'a', y: null }, { p: ['a', 1] }, { p: [1] }, { word: {} }, { typing: 5 }];
-  for (const game of ['draw', 'sumo', 'bomb', 'memory', 'balloon', 'tron']) {
+  for (const game of ['crossword', 'search', 'hidden', 'letters', 'draw', 'sumo', 'bomb', 'memory', 'balloon', 'tron']) {
     ps[0].send({ t: 'cmd', c: 'select', game }); ps[0].send({ t: 'cmd', c: 'start' });
     await tv.until((m) => m.t === 'view' && m.v.type !== 'intro' && m.v.game === game);
     for (let a = 0; a < 6; a++) for (const v of junk) for (const p of ps) p.send({ t: 'in', v, a });
@@ -89,6 +91,23 @@ test('el maratón encadena cinco juegos y corona a alguien', { timeout: 120000 }
   ps[0].send({ t: 'cmd', c: 'opts', len: 0 }); ps[0].send({ t: 'cmd', c: 'marathon' });
   const { v } = await end;
   assert.equal(v.champions.length, 4); assert.equal(v.marathon.left, 0);
+});
+
+test('crucigramas bien cruzados, sopas con solución y colores de letras', () => {
+  for (let i = 0; i < 40; i++) {
+    const laid = layCross(CROSS, 12, 17, 11), at = new Map();
+    assert.equal(laid.length, 12);
+    for (const o of laid) [...o.w].forEach((c, k) => { const q = `${o.x + (o.dir ? 0 : k)},${o.y + (o.dir ? k : 0)}`; assert.ok(!at.has(q) || at.get(q) === c); at.set(q, c); });
+    // Ninguna secuencia de letras seguidas puede ser algo que no hayamos colocado.
+    for (const flip of [0, 1]) for (let y = 0; y < 17; y++) {
+      const row = Array.from({ length: 18 }, (_, x) => at.get(flip ? `${y},${x}` : `${x},${y}`) || ' ').join('');
+      for (const s of row.split(/ +/)) if (s.length > 1) assert.ok(laid.some((o) => o.w === s), s);
+    }
+    const { cells, spots } = soup(['perro', 'gato', 'raton'], 8, [[1, 0], [0, 1], [1, 1]]);
+    for (const o of spots) { const n = o.w.length - 1; assert.equal([...o.w].map((_, k) => cells[(o.a[1] + (o.b[1] - o.a[1]) / n * k) * 8 + o.a[0] + (o.b[0] - o.a[0]) / n * k]).join(''), o.w); }
+  }
+  assert.equal(score5('perro', 'carro').join(''), '00222'); assert.equal(score5('oooll', 'lobos').join(''), '12010');
+  assert.ok(FIVE.every((w) => /^[a-zñ]{5}$/.test(w)));
 });
 
 test('contenido y utilidades', () => {

@@ -13,7 +13,7 @@ function stepper() {
 }
 
 export const race = {
-  id: 'race', name: 'Carrera loca', icon: '🏃', color: '#1F6B2B', min: 1, tag: 'Acción', kids: true,
+  id: 'race', name: 'Carrera loca', min: 1, tag: 'Acción', kids: true,
   pitch: 'Alterna los pies a toda velocidad hasta la meta.',
   how: ['Pulsa IZQUIERDA y DERECHA alternando.', 'Repetir el mismo pie no sirve de nada.', 'El primero en cruzar la meta gana la carrera.'],
   async run(g) {
@@ -53,12 +53,12 @@ export const teamsOf = (g) => {
   list.forEach((p, i) => m.set(p.id, i % 2));
   return m;
 };
-export const TEAM = ['Rojos', 'Azules'];
+export const TEAM = ['Sol', 'Luna'];
 
 export const tug = {
-  id: 'tug', name: 'Tira y afloja', icon: '🪢', color: '#7A3B12', min: 2, tag: 'Acción', kids: true,
+  id: 'tug', name: 'Tira y afloja', min: 2, tag: 'Acción', kids: true,
   pitch: 'Dos equipos, una cuerda. ¡Tirad todos a la vez!',
-  how: ['El móvil te dice tu equipo: rojos o azules.', 'Alterna los dos botones para tirar.', 'Gana el equipo que arrastre al otro. Los equipos cambian cada ronda.'],
+  how: ['El móvil te dice tu equipo: Sol o Luna.', 'Alterna los dos botones para tirar.', 'Gana el equipo que arrastre al otro. Los equipos cambian cada ronda.'],
   async run(g) {
     const n = g.len(2, 3, 5);
     for (let r = 0; r < n; r++) {
@@ -89,7 +89,7 @@ export const tug = {
 };
 
 export const jump = {
-  id: 'jump', name: '¡Salta!', icon: '🦘', color: '#0E5E9C', min: 1, tag: 'Acción', kids: true,
+  id: 'jump', name: '¡Salta!', min: 1, tag: 'Acción', kids: true,
   pitch: 'Un solo botón: saltar. Los obstáculos van cada vez más rápido.',
   how: ['Busca tu personaje en la pista.', 'Toca el móvil para saltar los obstáculos.', 'Tienes dos vidas. Gana el último que siga corriendo.'],
   async run(g) {
@@ -101,8 +101,8 @@ export const jump = {
       const st = ps.map((p, i) => ({ p, x: 14 + i * gap, y: 0, vy: 0, lives: 2, safe: 0, d: 0 }));
       const of = new Map(st.map((s) => [s.p.id, s]));
       const view = { type: 'runner', ids: ps.map((p) => p.id), xs: st.map((s) => s.x) };
-      await g.countdown(view, { type: 'tap', label: '¡SALTA!', color: '#38BDF8' });
-      g.pads({ type: 'tap', label: '¡SALTA!', color: '#38BDF8', keep: true }); g.tv(view);
+      await g.countdown(view, { type: 'tap', label: 'Salta', art: 'jump' });
+      g.pads({ type: 'tap', label: 'Salta', art: 'jump' }); g.tv(view);
       let ob = [], next = 1.2, time = 0; const out = [];
       await g.live({
         ms: 100000, hz: 30,

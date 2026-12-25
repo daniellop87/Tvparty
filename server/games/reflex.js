@@ -1,9 +1,10 @@
+import { COLORS } from '../palette.js';
 import { rnd, int, sample, shuffle, rankBy, RANK_POINTS } from '../stage.js';
 
-const TRAPS = [['¡AZUL!', '#1565C0'], ['¡CASI!', '#E08600'], ['¡PATO!', '#8E24AA'], ['¡TODAVÍA NO!', '#B71C1C'], ['¡BERDE!', '#AD1457'], ['¡PERA!', '#5D4037']];
+const TRAPS = [['¡Azul!', '#4C9BFF'], ['¡Casi!', '#FFC91F'], ['¡Pato!', '#FF9330'], ['¡Todavía no!', '#FF5D5D'], ['¡Berde!', '#A583FF'], ['¡Pera!', '#FF83C0']];
 
 export const reflex = {
-  id: 'reflex', name: 'Semáforo', icon: '🚦', color: '#23262E', min: 1, tag: 'Reflejos', kids: true,
+  id: 'reflex', name: 'Semáforo', min: 1, tag: 'Reflejos', kids: true,
   pitch: 'Toca cuando la tele se ponga en verde. Ni antes, ni después.',
   how: ['Todo el móvil es un botón.', 'Tócalo en cuanto la tele se ponga VERDE.', 'Ojo con las trampas: quien toque antes de tiempo queda fuera de la ronda.'],
   async run(g) {
@@ -22,17 +23,17 @@ export const reflex = {
       };
       const all = () => g.online.every((p) => early.has(p.id) || hits.has(p.id));
       const presence = () => { if (go && all()) g.cur?.end(); };
-      g.pads({ type: 'tap', label: 'Espera al verde…', color: '#3A3F4B' });
+      g.pads({ type: 'tap', label: 'Espera al verde', art: 'reflex' });
       const signal = async (label, bg, ms) => { g.tv({ type: 'light', label, bg, early: [...early], hits: [] }); await g.wait(ms, { input, presence }); };
-      await signal('Espera…', '#23262E', rnd(1500, 4000));
+      await signal('Espera…', '#15151F', rnd(1500, 4000));
       const traps = Math.random() < 0.25 ? 0 : int(1, g.kids ? 1 : 3);
       for (const [label, bg] of shuffle(TRAPS).slice(0, traps)) {
         await signal(label, bg, rnd(700, 1300));
-        await signal('Espera…', '#23262E', rnd(800, 3000));
+        await signal('Espera…', '#15151F', rnd(800, 3000));
       }
       if (g.online.some((p) => !early.has(p.id))) {
         go = performance.now();
-        await signal('¡YA!', '#00A651', 3000);
+        await signal('¡Ya!', '#2FBF71', 3000);
       }
       const groups = rankBy(g.active.filter((p) => hits.has(p.id)), (p) => hits.get(p.id));
       g.awardRank(groups);
@@ -42,7 +43,7 @@ export const reflex = {
 };
 
 export const stop = {
-  id: 'stop', name: 'Crono ciego', icon: '⏱️', color: '#8A1538', min: 1, tag: 'Reflejos', kids: true,
+  id: 'stop', name: 'Crono ciego', min: 1, tag: 'Reflejos', kids: true,
   pitch: 'Para el reloj en el segundo exacto… sin ver el reloj.',
   how: ['La tele marca un tiempo objetivo y arranca el crono.', 'A los pocos segundos, el crono se esconde.', 'Toca el móvil justo cuando creas que llega al objetivo.'],
   async run(g) {
@@ -56,7 +57,7 @@ export const stop = {
       const t0 = performance.now();
       const speed = g.room.speed;
       const all = () => { if (hits.size && g.online.every((p) => hits.has(p.id))) g.cur?.end(); };
-      g.pads({ type: 'tap', label: `¡PARA en ${goal} s!`, color: '#FF5A5F' });
+      g.pads({ type: 'tap', label: `Para en ${goal}`, art: 'stop' });
       const view = { type: 'clock', goal, state: 'run', hide: 2.5, need: g.active.map((p) => p.id), done: [] };
       g.tv(view);
       await g.live({
@@ -82,7 +83,7 @@ export const stop = {
 };
 
 export const memory = {
-  id: 'memory', name: 'Simón', icon: '🎵', color: '#003F66', min: 1, tag: 'Reflejos', kids: true,
+  id: 'memory', name: 'Simón', min: 1, tag: 'Reflejos', kids: true,
   pitch: 'Memoriza la secuencia de colores y repítela en el móvil.',
   how: ['La tele enciende los colores en orden.', 'Repite la secuencia en tu móvil.', 'Cada ronda es más larga. Dos fallos y fuera.'],
   async run(g) {
@@ -111,9 +112,14 @@ export const memory = {
   },
 };
 
-const PAIRS = [['😀', '😃'], ['🐶', '🐺'], ['🍎', '🍅'], ['🌕', '🌝'], ['🐸', '🐲'], ['🍊', '🍑'], ['🦁', '🐯'], ['🙂', '🙃'], ['🐥', '🐤'], ['🍩', '🍪'], ['🚗', '🚙'], ['🌲', '🌳'], ['😺', '😸'], ['🐭', '🐹'], ['🧁', '🍰'], ['🕐', '🕑'], ['👍', '👎'], ['🐋', '🐳']];
+// Mismo personaje con un único cambio: m = gesto, l = mirada, r = giro en grados, a = silueta.
+const PAIRS = [
+  [{ m: 'smile' }, { m: 'sad' }], [{ l: -1 }, { l: 1 }], [{ m: 'smile' }, { m: 'wink' }], [{ m: 'sleep' }, { m: 'happy' }],
+  [{ a: 5 }, { a: 0 }], [{ a: 2, r: 0 }, { a: 2, r: 180 }], [{ m: 'wow' }, { m: 'smile' }], [{ a: 3 }, { a: 9 }],
+  [{ m: 'dizzy' }, { m: 'wow' }], [{ a: 11, r: -14 }, { a: 11, r: 14 }], [{ a: 1 }, { a: 4 }], [{ a: 7 }, { a: 10 }],
+];
 export const odd = {
-  id: 'odd', name: 'El intruso', icon: '🔍', color: '#5A4A00', min: 1, tag: 'Reflejos', kids: true,
+  id: 'odd', name: 'El intruso', min: 1, tag: 'Reflejos', kids: true,
   pitch: 'Uno de los dibujos es distinto. Encuéntralo el primero.',
   how: ['En tu móvil aparece una cuadrícula casi igual.', 'Toca el único dibujo diferente.', 'Si fallas, te quedas congelado un segundo.'],
   async run(g) {
@@ -121,7 +127,8 @@ export const odd = {
     const pairs = g.deal('odd', PAIRS, n);
     for (let r = 0; r < n; r++) {
       g.round = [r + 1, n];
-      const [common, rare] = shuffle(pairs[r]);
+      const skin = { a: int(0, 11), c: sample(COLORS) };
+      const [common, rare] = shuffle(pairs[r]).map((v) => ({ ...skin, ...v }));
       const cols = g.kids ? 3 + Math.floor(r / 2) : Math.min(7, 4 + Math.floor(r / 2)), size = cols * (cols + 1);
       const at = new Map(g.players.map((p) => [p.id, int(0, size - 1)]));
       const frozen = new Map(); const found = [];
@@ -149,7 +156,7 @@ export const odd = {
 };
 
 export const balloon = {
-  id: 'balloon', name: 'El globo', icon: '🎈', color: '#A81E6A', min: 1, tag: 'Reflejos', kids: true,
+  id: 'balloon', name: 'El globo', min: 1, tag: 'Reflejos', kids: true,
   pitch: 'Infla para ganar más… pero si explota, te quedas a cero.',
   how: ['Pulsa INFLAR: cada soplido vale más puntos.', 'Pulsa GUARDAR para asegurarlos.', 'Nadie sabe cuándo explota. Si explota, cero en esta ronda.'],
   async run(g) {
@@ -161,7 +168,7 @@ export const balloon = {
       const view = { type: 'balloons', b: {} };
       for (const [id, s] of st) view.b[id] = { n: 0, v: 0, s: s.s };
       g.tv(view, 22000);
-      g.pads({ type: 'duo', v: 0, a: { id: 'pump', label: 'INFLAR', icon: '💨' }, b: { id: 'bank', label: 'GUARDAR', icon: '🔒' } });
+      g.pads({ type: 'duo', v: 0, a: { id: 'pump', label: 'Inflar' }, b: { id: 'bank', label: 'Guardar' } });
       const put = (p) => { const s = st.get(p.id); view.b[p.id] = { n: s.n, v: val(s.n), s: s.s }; g.tvRt({ k: 'balloon', id: p.id, b: view.b[p.id] }); };
       const all = () => { if (g.active.every((p) => !p.connected || st.get(p.id)?.s !== 'up')) g.cur?.end(); };
       const bank = (p) => { const s = st.get(p.id); s.s = 'safe'; g.award(p, val(s.n)); put(p); };

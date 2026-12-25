@@ -44,7 +44,7 @@ const frame = (g, bodies, extra) => g.tvRt({ k: 'f', p: bodies.map((b) => [r1(b.
 const base = (field, bodies, extra) => ({ type: 'arena', field, ents: bodies.map((b) => ({ id: b.p.id, x: b.x, y: b.y, r: b.r, team: b.team })), ...extra });
 
 export const sumo = {
-  id: 'sumo', name: 'Sumo', icon: '🥊', color: '#0B4F8A', min: 2, tag: 'Acción', kids: true,
+  id: 'sumo', name: 'Sumo', min: 2, tag: 'Acción', kids: true,
   pitch: 'Echa a los demás de la isla a empujones. ¡Y se encoge!',
   how: ['El móvil es un joystick: arrastra el dedo.', 'Coge carrerilla y empuja a los demás fuera.', 'La isla se hace pequeña. El último en pie gana.'],
   async run(g) {
@@ -81,7 +81,7 @@ export const sumo = {
 };
 
 export const tag = {
-  id: 'tag', name: 'Patata caliente', icon: '🥔', color: '#8C2A00', min: 2, tag: 'Acción', kids: true,
+  id: 'tag', name: 'Patata caliente', min: 2, tag: 'Acción', kids: true,
   pitch: 'Pilla-pilla con bomba: tócale a otro antes de que explote.',
   how: ['Muévete con el joystick del móvil.', 'Si llevas la patata, toca a alguien para pasársela.', 'Cuando explota, quien la lleve queda fuera.'],
   async run(g) {
@@ -131,7 +131,7 @@ export const tag = {
 };
 
 export const soccer = {
-  id: 'soccer', name: 'Fútbol chapas', icon: '⚽', color: '#17642B', min: 2, tag: 'Acción', kids: true,
+  id: 'soccer', name: 'Fútbol chapas', min: 2, tag: 'Acción', kids: true,
   pitch: 'Dos equipos, un balón y muchos empujones.',
   how: ['El móvil te dice tu equipo y es tu joystick.', 'Choca con el balón para chutar: a más velocidad, más fuerte.', 'Gana el equipo con más goles al acabar el tiempo.'],
   async run(g) {
@@ -183,7 +183,7 @@ export const soccer = {
       });
       const win = score[0] === score[1] ? -1 : score[0] > score[1] ? 0 : 1;
       for (const b of bodies) if (!b.p.gone) g.award(b.p, (win < 0 ? 500 : b.team === win ? 1000 : 200) + 250 * (scorers.get(b.p) || 0));
-      await g.show({ type: 'big', title: win < 0 ? '¡Empate!' : `¡Ganan los ${TEAM[win].toLowerCase()}!`, sub: `${score[0]} – ${score[1]}`, ids: win < 0 ? [] : bodies.filter((b) => b.team === win).map((b) => b.p.id) }, 3800,
+      await g.show({ type: 'big', title: win < 0 ? '¡Empate!' : `¡Gana el equipo ${TEAM[win]}!`, sub: `${score[0]} – ${score[1]}`, ids: win < 0 ? [] : bodies.filter((b) => b.team === win).map((b) => b.p.id) }, 3800,
         (p) => ({ type: 'wait', title: win < 0 ? 'Empate' : team.get(p.id) === win ? '¡Victoria!' : 'Derrota', sub: `${score[0]} – ${score[1]}`, ok: team.get(p.id) === win }));
       await g.board();
     }
@@ -191,7 +191,7 @@ export const soccer = {
 };
 
 export const stars = {
-  id: 'stars', name: 'Lluvia de estrellas', icon: '⭐', color: '#2A2470', min: 1, tag: 'Acción', kids: true,
+  id: 'stars', name: 'Lluvia de estrellas', min: 1, tag: 'Acción', kids: true,
   pitch: 'Atrapa lo que brilla y esquiva las bombas.',
   how: ['Mueve el dedo a izquierda y derecha.', 'Estrella 1 punto, diamante 3.', 'Las bombas te quitan 2 y te dejan mareado un momento.'],
   async run(g) {

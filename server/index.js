@@ -26,6 +26,12 @@ export function lanAddress() {
   return found[0]?.ip || 'localhost';
 }
 
+/** Módulos del QR como texto de ceros y unos; la tele lo dibuja con su propio estilo. */
+function qrCells(url) {
+  const { size, data } = QRCode.create(url, { errorCorrectionLevel: 'M' }).modules;
+  return { size, cells: Array.from(data, (v) => (v ? 1 : 0)).join('') };
+}
+
 /** Dirección que abrirán los móviles, a partir de la que ha usado la tele. */
 function baseUrl(req, port) {
   if (process.env.PUBLIC_URL) return process.env.PUBLIC_URL.replace(/\/+$/, '');
@@ -76,9 +82,9 @@ export function createServer({ speed = 1 } = {}) {
       room: null, player: null, tv: false, budget: 200,
       send: (m) => { if (ws.readyState === 1) ws.send(JSON.stringify(m)); },
       close: () => ws.close(),
-      joinInfo: async (code) => {
+      joinInfo: (code) => {
         const url = `${base}/j/${code}`;
-        return { url, base: base.replace(/^https?:\/\//, ''), qr: await QRCode.toString(url, { type: 'svg', margin: 1 }) };
+        return { url, base: base.replace(/^https?:\/\//, ''), qr: qrCells(url) };
       },
     };
     ws.conn = conn;

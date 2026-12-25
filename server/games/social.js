@@ -11,7 +11,7 @@ const picksOf = (got) => { const m = {}; for (const [pid, a] of got) (m[a.v] ||=
 const playerOpts = (list) => list.map((p) => ({ id: p.id, label: p.name, avatar: p.avatar, color: p.color }));
 
 export const bluff = {
-  id: 'bluff', name: 'Trola', icon: '🤥', color: '#A3201A', min: 2, tag: 'Ingenio',
+  id: 'bluff', name: 'Trola', min: 2, tag: 'Adivinar',
   pitch: 'Inventa una mentira creíble y descubre la verdad.',
   how: ['A un dato real le falta un trozo.', 'Escribe una mentira que parezca verdad.', 'Suma si aciertas la verdad y por cada persona que pique con la tuya.'],
   async run(g) {
@@ -60,7 +60,7 @@ export const bluff = {
 };
 
 export const quip = {
-  id: 'quip', name: 'Frase loca', icon: '💬', color: '#B3125A', min: 3, tag: 'Ingenio',
+  id: 'quip', name: 'Frase loca', min: 3, tag: 'Adivinar',
   pitch: 'Completa la frase con la mayor tontería. Se vota la mejor.',
   how: ['Todos contestáis a la misma frase.', 'Las respuestas salen sin nombre en la tele.', 'Vota la que más gracia te haga (la tuya no vale).'],
   async run(g) {
@@ -93,7 +93,7 @@ export const quip = {
 };
 
 export const likely = {
-  id: 'likely', name: '¿A quién le pega?', icon: '👉', color: '#7B1FA2', min: 3, tag: 'Ingenio',
+  id: 'likely', name: '¿A quién le pega?', min: 3, tag: 'Adivinar',
   pitch: '¿Quién de la familia haría eso? Señala sin piedad.',
   how: ['La tele plantea una situación.', 'Vota a quien más le pegue (puedes votarte).', 'Puntúas si coincides con la mayoría.'],
   async run(g) {
@@ -119,7 +119,7 @@ export const likely = {
 };
 
 export const impostor = {
-  id: 'impostor', name: 'El impostor', icon: '🕵️', color: '#3F1580', min: 3, tag: 'Ingenio',
+  id: 'impostor', name: 'El impostor', min: 3, tag: 'Adivinar',
   pitch: 'Todos saben la palabra secreta… menos uno, que disimula.',
   how: ['Mira tu móvil en secreto: verás la palabra o que eres impostor.', 'Por turnos, decid en voz alta una pista de una palabra.', 'Votad quién disimula. Si le pilláis, aún puede adivinar la palabra.'],
   async run(g) {

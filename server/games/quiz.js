@@ -31,7 +31,7 @@ async function quizRound(g, { kicker, text, big, opts, ms, streaks }) {
 }
 
 export const trivia = {
-  id: 'trivia', name: 'Trivial relámpago', icon: '🧠', color: '#2743E3', min: 1, tag: 'Preguntas', kids: true,
+  id: 'trivia', name: 'Trivial relámpago', min: 1, tag: 'Saber', kids: true,
   pitch: 'Cuatro respuestas, una buena. Cuanto antes, más puntos.',
   how: ['Lee la pregunta en la tele.', 'Toca tu respuesta en el móvil.', 'Contestar rápido y encadenar aciertos da más puntos.'],
   async run(g) {
@@ -69,7 +69,7 @@ export function makeSum(level, kids) {
 }
 
 export const math = {
-  id: 'math', name: 'Cálculo veloz', icon: '🧮', color: '#00695C', min: 1, tag: 'Preguntas', kids: true,
+  id: 'math', name: 'Cálculo veloz', min: 1, tag: 'Saber', kids: true,
   pitch: 'Operaciones contrarreloj, cada vez más difíciles.',
   how: ['Sale una operación en la tele.', 'Toca el resultado en el móvil.', 'El más rápido se lleva más puntos.'],
   async run(g) {
@@ -92,7 +92,7 @@ const fmt = (n) => (n >= 10000 ? n.toLocaleString('es-ES') : String(n));
 
 /** Todos escriben un número; gana quien más se acerca. */
 async function closest(g, { ask, value, unit, ms, reveal }) {
-  const got = await g.ask({ ms, tv: ask, pad: { type: 'number', title: ask.text, unit }, check: numberCheck });
+  const got = await g.ask({ ms, tv: ask, pad: { type: 'number', title: ask.text, unit, art: ask.art }, check: numberCheck });
   const who = g.active.filter((p) => got.has(p.id));
   const groups = rankBy(who, (p) => Math.abs(got.get(p.id).v - value));
   g.awardRank(groups);
@@ -105,7 +105,7 @@ async function closest(g, { ask, value, unit, ms, reveal }) {
 }
 
 export const estimate = {
-  id: 'estimate', name: 'A ojo', icon: '📏', color: '#9A4B00', min: 1, tag: 'Preguntas', kids: true,
+  id: 'estimate', name: 'A ojo', min: 1, tag: 'Saber', kids: true,
   pitch: 'Nadie se sabe el número. Gana quien más se acerque.',
   how: ['La tele pide un número.', 'Escribe el tuyo en el móvil.', 'Ganan los que más se acerquen; clavarlo tiene premio.'],
   async run(g) {
@@ -117,9 +117,15 @@ export const estimate = {
   },
 };
 
-const HERDS = [['🐑', '🐐', '🐄'], ['🐟', '🐠', '🐡'], ['🍓', '🍒', '🍎'], ['🐝', '🐞', '🦋'], ['🎈', '🎁', '🎂'], ['🚗', '🚕', '🚓'], ['🐸', '🐢', '🦎'], ['👻', '🎃', '🦇']];
+const herd = (art, a, b, c) => [['A', a], ['B', b], ['C', c]].map(([k, name]) => ({ art: art + k, name }));
+const HERDS = [
+  herd('sheep', 'ovejas blancas', 'ovejas negras', 'ovejas rosas'), herd('fish', 'peces naranjas lisos', 'peces con rayas', 'peces azules'),
+  herd('shroom', 'setas rojas', 'setas marrones', 'setas moradas'), herd('balloon', 'globos rojos', 'globos amarillos', 'globos azules'),
+  herd('car', 'coches rojos', 'furgonetas', 'coches amarillos'), herd('bloom', 'flores rosas', 'tulipanes', 'flores moradas'),
+  herd('ghost', 'fantasmas despiertos', 'fantasmas dormidos', 'fantasmas que guiñan'),
+];
 export const count = {
-  id: 'count', name: 'Cuenta ovejas', icon: '🐑', color: '#3A6B12', min: 1, tag: 'Reflejos', kids: true,
+  id: 'count', name: 'Cuenta ovejas', min: 1, tag: 'Reflejos', kids: true,
   pitch: 'Cruzan la pantalla a toda pastilla. ¿Cuántas has visto?',
   how: ['La tele dice qué hay que contar.', 'Fíjate bien: todo se mueve.', 'Escribe cuántos has visto en el móvil.'],
   async run(g) {
@@ -131,10 +137,10 @@ export const count = {
       const value = g.kids ? int(3, 7 + i) : int(6 + i, 13 + i * 3);
       const extra = g.kids ? int(2, 5) : int(8, 14 + i * 3);
       const items = shuffle([...Array(value).fill(target), ...Array.from({ length: extra }, () => sample(rest))])
-        .map((e) => ({ e, x: int(4, 92), y: int(6, 84), dx: int(-22, 22), dy: int(-18, 18), s: int(80, 125) / 100 }));
-      await g.show({ type: 'big', title: `Cuenta: ${target}`, sub: 'Solo esos. ¿Listos?' }, 3000, { type: 'wait', title: `Cuenta ${target}`, sub: 'Mira la tele' });
-      await g.show({ type: 'herd', items, target, ms: (g.kids ? 9000 : 7000) / g.room.speed }, g.kids ? 9000 : 7000);
-      await closest(g, { ask: { type: 'quiz', kicker: 'Haz memoria', text: `¿Cuántos ${target} había?` }, reveal: { type: 'numbers', text: `¿Cuántos ${target} había?` }, value, unit: '', ms: 20000 });
+        .map((h) => ({ e: h.art, x: int(4, 92), y: int(6, 84), dx: int(-22, 22), dy: int(-18, 18), s: int(80, 125) / 100 }));
+      await g.show({ type: 'big', title: `Cuenta ${target.name}`, sub: 'Solo cuentan esos dibujos.', art: target.art }, 3000, { type: 'wait', title: `Cuenta ${target.name}`, sub: 'Mira la tele', art: target.art });
+      await g.show({ type: 'herd', items, ms: (g.kids ? 9000 : 7000) / g.room.speed }, g.kids ? 9000 : 7000);
+      await closest(g, { ask: { type: 'quiz', kicker: 'Haz memoria', text: `Número de ${target.name}`, art: target.art }, reveal: { type: 'numbers', text: `Número de ${target.name}`, art: target.art }, value, unit: '', ms: 20000 });
     }
   },
 };

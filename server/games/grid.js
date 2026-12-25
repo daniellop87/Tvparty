@@ -4,7 +4,7 @@ const DIRS = { U: [0, -1], D: [0, 1], L: [-1, 0], R: [1, 0] };
 const BACK = { U: 'D', D: 'U', L: 'R', R: 'L' };
 
 export const tron = {
-  id: 'tron', name: 'Motos de luz', icon: '🏍️', color: '#0C1238', min: 2, tag: 'Acción', kids: true,
+  id: 'tron', name: 'Motos de luz', min: 2, tag: 'Acción', kids: true,
   pitch: 'Tu moto deja un muro de luz. Encierra a los demás.',
   how: ['Gira con las flechas del móvil.', 'No choques con las paredes ni con las estelas.', 'La última moto en pie gana la ronda.'],
   async run(g) {
@@ -58,9 +58,9 @@ export const tron = {
 };
 
 export const paint = {
-  id: 'paint', name: 'Pinta el suelo', icon: '🖌️', color: '#37444C', min: 2, tag: 'Acción', kids: true,
+  id: 'paint', name: 'Pinta el suelo', min: 2, tag: 'Acción', kids: true,
   pitch: 'Cubre de tu color todo lo que puedas. Se puede pisar al rival.',
-  how: ['Muévete con las flechas del móvil.', 'Por donde pasas, pintas. También encima de los demás.', 'Coge los botes 🪣 para soltar un manchurrón.'],
+  how: ['Muévete con las flechas del móvil.', 'Por donde pasas, pintas. También encima de los demás.', 'Coge los botes para soltar un manchurrón.'],
   async run(g) {
     const n = g.len(1, 2, 3), W = 40, H = 20;
     for (let r = 0; r < n; r++) {
