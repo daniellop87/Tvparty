@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>TV Party</title>
+<style>
+@font-face { font-family: Gabarito; src: url(gabarito.woff2) format('woff2'); font-weight: 400 900; }
+* { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+html, body { height: 100%; } body { background: #ECEEF2; color: #15151F; font: 500 19px/1.35 Gabarito, sans-serif; display: flex; align-items: center; justify-content: center; }
+main { width: 100%; max-width: 460px; padding: 24px; text-align: center; } svg { width: 104px; height: 104px; display: block; margin: 0 auto 18px; }
+h1 { font-size: 42px; line-height: 1.05; letter-spacing: -.02em; } #msg { margin: 8px 0 22px; min-height: 2.7em; }
+button, input { font: 700 20px Gabarito, sans-serif; width: 100%; border: 0; border-radius: 18px; padding: 16px 20px; margin-bottom: 10px; color: #15151F; background: #fff; text-align: center; } .main { background: #15151F; color: #fff; }
+button:focus, input:focus { outline: 5px solid #FFC91F; outline-offset: 2px; } .busy svg .b { animation: b 1s infinite alternate ease-in-out; } @keyframes b { to { transform: translateY(-7px); } }
+.tv main { max-width: 620px; font-size: 24px; } .tv button, .tv input { font-size: 25px; }
+</style></head><body><main>
+<svg viewBox="0 0 100 100"><rect width="100" height="100" rx="24" fill="#FFC91F"/><g class="b"><path d="M20 53a30 30 0 0 1 60 0v22a7 7 0 0 1-7 7H27a7 7 0 0 1-7-7z" fill="#15151F"/><ellipse cx="40" cy="50" rx="3.6" ry="5.6" fill="#fff"/><ellipse cx="60" cy="50" rx="3.6" ry="5.6" fill="#fff"/></g></svg>
+<h1>TV Party</h1><p id="msg"></p><div id="list"></div>
+<button id="scan" class="main" hidden>Escanear el QR de la tele</button>
+<form id="f"><input id="a" inputmode="url" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="192.168.1.50:3000" aria-label="Dirección del servidor"><button>Conectar</button></form>
+<button id="again">Buscar otra vez</button>
+</main><script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); }, app = window.TVApp, tv = app.use() === 'tv', failed = location.search === '?fallo', saved = app.saved(), seen = [];
+  if (tv) document.body.className = 'tv'; $('scan').hidden = tv; $('a').value = saved.replace(/^http:\/\//, '');
+  function say(t) { $('msg').textContent = t; }
+  function search() { seen = []; $('list').textContent = ''; document.body.classList.add('busy'); say(failed ? 'El servidor no contesta. ¿Está encendido? Sigo buscando…' : 'Buscando el juego en la red de casa…'); app.search(); }
+  window.found = function (o) {
+    if (seen.indexOf(o) >= 0) return; seen.push(o); var b = document.createElement('button'); b.className = 'main'; b.textContent = 'Entrar en ' + o.replace(/^https?:\/\//, ''); b.onclick = function () { app.open(o); }; $('list').appendChild(b); if (seen.length === 1) b.focus();
+  };
+  window.searched = function () {
+    document.body.classList.remove('busy');
+    // Tras un corte se vuelve solo; si alguien ha venido a cambiar de servidor, decide esa persona.
+    if (seen.length === 1 && (failed || !saved)) return app.open(seen[0]);
+    if (seen.length) return say(seen.length > 1 ? 'He encontrado varios. ¿Cuál es?' : 'Encontrado');
+    say(failed ? 'El servidor no contesta. Lo intento otra vez en unos segundos.' : 'No lo encuentro. Comprueba que el servidor está encendido y en esta misma wifi' + (tv ? ', o escribe su dirección.' : ', o escanea el QR de la tele.')); if (failed) setTimeout(search, 5000); else if (document.activeElement === document.body) $(tv ? 'again' : 'scan').focus();
+  };
+  window.no = say; $('scan').onclick = function () { app.scan(); }; $('again').onclick = search; $('f').onsubmit = function (e) { e.preventDefault(); app.open($('a').value); };
+  search();
+})();
+</script></body></html>

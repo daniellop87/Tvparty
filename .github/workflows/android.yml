@@ -1,0 +1,22 @@
+name: Apps de Android
+on:
+  workflow_dispatch:
+  push:
+    paths: ['android/**', 'public/fonts/**', '.github/workflows/android.yml']
+permissions:
+  contents: read
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '8.11.1' }
+      - run: gradle --no-daemon assembleRelease -Pnumero=${{ github.run_number }}
+        working-directory: android
+      - run: mkdir apk && cp android/app/build/outputs/apk/tv/release/app-tv-release.apk apk/tvparty-tele.apk && cp android/app/build/outputs/apk/mando/release/app-mando-release.apk apk/tvparty-mando.apk && ls -l apk
+      - uses: actions/upload-artifact@v4
+        with: { name: apk, path: apk }

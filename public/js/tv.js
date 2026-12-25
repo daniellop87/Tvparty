@@ -167,6 +167,7 @@
   addEventListener('click', function () { wake(); });
   /** El navegador solo deja sonar tras un toque: al conseguirlo se avisa al servidor para que grabe voces. */
   function wake() { var r = SFX.ready(); SFX.unlock(); if (!r) setTimeout(function () { if (SFX.ready()) link.send({ t: 'audio' }); refresh(); }, 250); return r; }
+  if (/TVPartyTele/.test(navigator.userAgent)) wake(); // la app sí puede sonar sin que nadie toque nada
   function refresh() { if (room && room.phase === 'lobby') drawLobby(); }
   addEventListener('keydown', function (e) {
     var k = e.key, code = e.keyCode, was = wake();

@@ -36,7 +36,7 @@
   function keepAwake() { if (navigator.wakeLock && !document.hidden) navigator.wakeLock.request('screen').catch(function () {}); }
   document.addEventListener('visibilitychange', function () { if (joined) keepAwake(); });
   /** El móvil entero toma el color de su jugador. */
-  function dress(cls) { var c = mine() ? mine().color : '#ECEEF2'; body.className = cls; body.style.setProperty('--me', c); tint.setAttribute('content', c); }
+  function dress(cls) { var c = mine() ? mine().color : '#ECEEF2'; body.className = cls; body.style.setProperty('--me', c); tint.setAttribute('content', c); if (window.TVApp) TVApp.tint(c); }
 
   // ---------- entrada ----------
   function home() {
@@ -48,7 +48,14 @@
       e.preventDefault(); me.name = n.value.trim(); code = c.value.trim().toUpperCase(); TP.store.set('me', me);
       if (code.length !== 4) return TP.toast('El código tiene 4 letras y sale en la tele'); if (!me.name) { n.focus(); return TP.toast('Escribe tu nombre'); }
       if (!link.send({ t: 'join', code: code, name: me.name, avatar: me.avatar })) TP.toast('Sin conexión. Prueba otra vez');
-    } }, h('h1', null, 'TV Party'), h('label', { htmlFor: 'c' }, 'Código de la tele'), c, h('label', { htmlFor: 'n' }, 'Nombre'), n, h('p.lab', null, 'Tu personaje'), f, h('button.main', { type: 'submit' }, 'Entrar')));
+    } }, h('h1', null, 'TV Party'), h('label', { htmlFor: 'c' }, 'Código de la tele'), c, h('label', { htmlFor: 'n' }, 'Nombre'), n, h('p.lab', null, 'Tu personaje'), f, h('button.main', { type: 'submit' }, 'Entrar'), extras()));
+  }
+
+  /** En la app, el lector de QR; en un iPhone, cómo ponerlo en la pantalla de inicio. */
+  function extras() {
+    if (window.TVApp) return h('div.extras', null, h('button.alt', { type: 'button', onclick: function () { TVApp.scan(); } }, 'Escanear el QR de la tele'), h('button.alt', { type: 'button', onclick: function () { TVApp.setup(); } }, 'Cambiar de servidor'));
+    var ios = /iPhone|iPod/.test(navigator.userAgent); if (!ios || navigator.standalone) return null;
+    return h('p.tip', null, h('b', null, 'Tenlo como una app: '), 'pulsa Compartir y luego «Añadir a pantalla de inicio».');
   }
 
   // ---------- cabecera ----------

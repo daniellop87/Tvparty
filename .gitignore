@@ -5,3 +5,7 @@ audio/
 .DS_Store
 canciones/*
 !canciones/LEEME.txt
+android/.gradle
+android/build
+android/app/build
+android/local.properties

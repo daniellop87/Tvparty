@@ -1,0 +1,24 @@
+plugins { id 'com.android.application' version '8.7.3' }
+
+android {
+    namespace 'casa.tvparty'
+    compileSdk 35
+    defaultConfig {
+        targetSdk 34
+        versionCode((findProperty('numero') ?: '1') as int)
+        versionName "1.${findProperty('numero') ?: '0'}"
+    }
+    // La misma app en dos sabores: la pantalla y el mando.
+    flavorDimensions = ['uso']
+    productFlavors {
+        tv { dimension 'uso'; applicationId 'casa.tvparty.tv'; minSdk 21 }
+        mando { dimension 'uso'; applicationId 'casa.tvparty.mando'; minSdk 24 }
+    }
+    // Firma fija y pública: solo sirve para que una versión nueva se instale encima de la anterior.
+    signingConfigs { casa { storeFile file('../casa.p12'); storeType 'PKCS12'; storePassword 'tvparty'; keyAlias 'casa'; keyPassword 'tvparty' } }
+    buildTypes { release { signingConfig signingConfigs.casa; minifyEnabled true; shrinkResources true; proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard.pro' } }
+    sourceSets { main { assets.srcDirs += ['../../public/fonts'] } }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+    lint { checkReleaseBuilds false }
+}
+dependencies { mandoImplementation 'com.journeyapps:zxing-android-embedded:4.3.0' }
