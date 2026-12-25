@@ -390,7 +390,7 @@
     }
     rank(v.rank); v.feed.slice().reverse().forEach(function (x) { ev(x); });
     var box = h('div.bmid' + (v.rush ? '.rush' : ''), null, t.el); fill(root, h('div.bog', null, list, box, h('div.bside', null, h('p.kicker', null, 'En directo'), feed))); countOver(root, v);
-    return { rt: function (m) { if (m.k === 'rank') rank(m.rank); if (m.k === 'spec') { t.mark(m.special); } if (m.k === 'ev') ev(m.e, true); if (m.k === 'rush') { box.className = 'bmid rush'; root.appendChild(h('div.shout', null, h('b', null, 'Hora loca'), h('span', null, 'Todo vale doble'))); SFX.play('go'); } } };
+    return { rt: function (m) { if (m.k === 'rank') rank(m.rank); if (m.k === 'spec') { t.mark(m.special); } if (m.k === 'ev') ev(m.e, true); if (m.k === 'rush') { box.className = 'bmid rush'; root.appendChild(h('div.shout', null, h('b', null, 'Hora loca'), h('span', null, 'Todo vale doble'))); SFX.play('go'); SFX.say('rush'); SFX.hurry(1.15); } } };
   };
   S.boggled = function (v, root) {
     var t = tileGrid(v.cells, v.S); v.path.forEach(function (i) { t.els[i].className = 'on'; }); if (v.path.length) t.el.appendChild(track(v.cells, v.S, v.path, '#2CC98B')); SFX.play('goal');

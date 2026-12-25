@@ -61,7 +61,7 @@ class Room {
     this.hub = hub; this.code = code; this.speed = hub.speed;
     this.tvToken = token(); this.tv = null; this.players = [];
     this.phase = 'lobby'; this.selected = GAMES[0].id;
-    this.opts = { len: 1, kids: false };
+    this.opts = { len: 1, kids: false, sound: 2 }; // sonido: 0 nada, 1 sin música, 2 todo
     this.stage = null; this.tvView = null; this.decks = new Map(); this.marathon = null; this.played = [];
     this.emptyAt = 0; this.seq = 0; this.king = null; this.clown = null;
   }
@@ -153,6 +153,7 @@ class Room {
       case 'select': if (byId[m.game] && this.phase === 'lobby') { this.selected = m.game; this.sync(); } break;
       case 'opts':
         if ([0, 1, 2].includes(m.len)) this.opts.len = m.len;
+        if ([0, 1, 2].includes(m.sound)) this.opts.sound = m.sound;
         if (typeof m.kids === 'boolean') this.opts.kids = m.kids;
         this.sync(); break;
       case 'start': if (this.phase === 'lobby') this.start(this.selected, conn); break;

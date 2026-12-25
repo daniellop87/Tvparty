@@ -5,12 +5,13 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
 import QRCode from 'qrcode';
+import { AUDIO_DIR } from './audio.js';
 import { Hub } from './room.js';
 
 const PUBLIC = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'public');
 const MIME = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
-  '.woff2': 'font/woff2', '.svg': 'image/svg+xml', '.txt': 'text/plain; charset=utf-8', '.webmanifest': 'application/manifest+json',
+  '.woff2': 'font/woff2', '.mp3': 'audio/mpeg', '.json': 'application/json', '.svg': 'image/svg+xml', '.txt': 'text/plain; charset=utf-8', '.webmanifest': 'application/manifest+json',
 };
 
 /** Primera IPv4 de red local; las interfaces virtuales (Docker, VPN…) van al final. */
@@ -53,6 +54,24 @@ function route(req) {
   return p;
 }
 
+/** Grabaciones opcionales. Con trozos (Range), que Safari los exige para reproducir. */
+function audio(req, res, name) {
+  if (!/^[\w-]+\.(mp3|json)$/.test(name)) return res.writeHead(404).end();
+  fs.readFile(path.join(AUDIO_DIR, name), (err, data) => {
+    if (err && name !== 'manifest.json') return res.writeHead(404).end();
+    if (err) data = Buffer.from('{}');
+    const head = { 'content-type': MIME[path.extname(name)], 'x-content-type-options': 'nosniff', 'accept-ranges': 'bytes', 'cache-control': 'no-cache' };
+    const m = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range || ''), n = data.length;
+    if (m && (m[1] || m[2])) {
+      const from = m[1] ? +m[1] : Math.max(0, n - +m[2]), to = m[1] && m[2] ? Math.min(+m[2], n - 1) : n - 1;
+      if (from > to) return res.writeHead(416, { 'content-range': `bytes */${n}` }).end();
+      res.writeHead(206, { ...head, 'content-range': `bytes ${from}-${to}/${n}`, 'content-length': to - from + 1 });
+      return res.end(req.method === 'HEAD' ? undefined : data.subarray(from, to + 1));
+    }
+    res.writeHead(200, { ...head, 'content-length': n }); res.end(req.method === 'HEAD' ? undefined : data);
+  });
+}
+
 export function createServer({ speed = 1 } = {}) {
   const hub = new Hub({ speed });
   const server = http.createServer((req, res) => {
@@ -60,6 +79,7 @@ export function createServer({ speed = 1 } = {}) {
     try { file = path.normalize(path.join(PUBLIC, route(req))); } catch { res.writeHead(400).end(); return; }
     if (route(req) === '/salud') { res.writeHead(200, { 'content-type': 'text/plain' }).end('ok'); return; }
     if (!file.startsWith(PUBLIC + path.sep) || !['GET', 'HEAD'].includes(req.method)) { res.writeHead(404).end(); return; }
+    if (/^\/audio\//.test(route(req))) return audio(req, res, route(req).slice(7));
     fs.readFile(file, (err, data) => {
       if (err) { res.writeHead(404, { 'content-type': MIME['.txt'] }).end('No encontrado'); return; }
       res.writeHead(200, {

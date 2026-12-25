@@ -62,7 +62,8 @@
 
   function onRoom(was) {
     room.players.forEach(function (p) { if (!known[p.id]) { known[p.id] = 1; if (was) SFX.play('join'); } });
-    if (room.phase === 'lobby') { view = null; drawLobby(); } else if (was && was.phase === 'lobby') SFX.play('start');
+    SFX.level(room.opts.sound); if (was && was.opts.sound !== room.opts.sound) TP.toast(['Sonido apagado', 'Sin música', 'Música y efectos'][room.opts.sound]);
+    if (room.phase === 'lobby') { view = null; said = ''; SFX.music('lobby'); SFX.hurry(1); if (was && was.phase !== 'lobby') SFX.hush(); drawLobby(); } else if (was && was.phase === 'lobby') SFX.play('start');
     drawBars();
   }
   function clear() { if (current && current.stop) current.stop(); current = null; if (stopTimer) stopTimer(); stopTimer = null; }
@@ -79,9 +80,20 @@
     if (v.timer) stopTimer = TP.countdown(v.timer, function (f, s, changed) {
       bar.style.transform = 'scaleX(' + f + ')'; clock.textContent = s;
       top.className = s <= 5 ? 'hurry' : '';
+      if (changed && s === 10 && v.timer) SFX.hurry(1.12);
       if (changed && s <= 5 && s > 0) SFX.play('tick');
     }); else top.className = '';
-    drawBars();
+    drawBars(); sound(v);
+  }
+  // ---------- banda sonora ----------
+  var TUNES = { reflex: 'sneaky', stop: null, memory: null, thieves: 'sneaky', impostor: 'sneaky', bluff: 'sneaky', codes: 'think', wave: 'think', duel: 'think', boggle: 'groove', bomb: 'action', splat: 'action', boats: 'action', soccer: 'action', tug: 'action', count: 'think' };
+  var BY_TAG = { Palabras: 'think', Saber: 'think', 'Acción': 'action' }, said = '';
+  function sound(v) {
+    var g = game(v.game), key = v.type === 'final' || v.type === 'awards' ? 'final' : v.type === 'intro' ? 'groove' : g.id in TUNES ? TUNES[g.id] : BY_TAG[g.tag] || 'groove';
+    SFX.music(key); SFX.hurry(1);
+    var line = v.type === 'intro' ? 'intro-' + g.id : v.type === 'awards' ? 'awards' : v.type === 'final' ? 'win' : v.type === 'teams' ? 'teams' : v.type === 'board' ? 'board' : '', q = !line && !v.reveal && !v.over && (v.type === 'survey' ? v.q : v.type === 'quiz' ? v.text : ''), id = v.game + (line || q);
+    if (id === said) return; said = id;
+    if (line) SFX.say(line); else if (q) SFX.ask(q); else if (v.reveal || v.timer) SFX.hush();
   }
   function rounds(r) { var l = []; for (var i = 1; i <= r[1]; i++) l.push(h('i' + (i < r[0] ? '.past' : i === r[0] ? '.now' : ''))); return h('span.rounds', { 'aria-label': 'Ronda ' + r[0] + ' de ' + r[1] }, l); }
 
@@ -145,7 +157,7 @@
   addEventListener('keydown', function (e) {
     var k = e.key, code = e.keyCode, was = SFX.ready(); SFX.unlock();
     if (!room) return;
-    if (k === 'm' || k === 'M') return TP.toast(SFX.toggle() ? 'Sonido activado' : 'Sonido apagado');
+    if (k === 'm' || k === 'M') return cmd('opts', { sound: (room.opts.sound + 2) % 3 });
     var ok = k === 'Enter' || code === 13;
     if (room.phase === 'lobby') {
       if (ok) { e.preventDefault(); if (!was) return setTimeout(refresh, 200); return cmd('start'); }

@@ -5,6 +5,15 @@ services:
     restart: unless-stopped
     ports:
       - "3000:3000"
+    volumes:
+      - audio:/app/audio # lo grabado con ElevenLabs
+    # Clave de ElevenLabs en un archivo .env junto a este; solo hace falta para grabar.
+    env_file:
+      - path: .env
+        required: false
     # Solo si el QR no apunta donde debe (proxy que no reenvía el Host, tele abierta en localhost…):
     # environment:
     #   PUBLIC_URL: "http://192.168.1.50:3000"
+
+volumes:
+  audio:

@@ -106,7 +106,25 @@ Usa la IP del servidor y no `localhost`: el QR lleva a la misma dirección que h
 - Si un móvil se bloquea o pierde la wifi, al volver recupera su sitio y sus puntos. La tele también se puede recargar.
 - Quien llega tarde entra en el siguiente juego.
 - En el menú de quien manda se puede saltar una fase o terminar el juego. Si se desconecta, manda el siguiente.
-- La tecla M en la tele apaga el sonido.
+- Mientras esperas puedes lanzar tomates, tartas, zapatillas, gallinas y besos a quien quieras. Vuelan en la tele y manchan su móvil, salvo que esté jugando en ese momento.
+- Al acabar hay gala de premios: hasta cuatro medallas, cada una con una estrella extra. Quien gana lleva corona en el siguiente juego y quien queda en último lugar, nariz de payaso (nunca en modo peques).
+- Quien manda elige desde el móvil si la tele suena con música, sin ella o en silencio. La tecla M de la tele hace lo mismo. Los navegadores piden pulsar OK o hacer clic una vez en la tele para activar el sonido.
+
+## Sonido
+
+De serie, la música (seis canciones originales) y los efectos se sintetizan en la propia tele, sin archivos. Con una clave de [ElevenLabs](https://elevenlabs.io) puedes grabar además un presentador que lee juegos y preguntas, efectos realistas y canciones producidas:
+
+```bash
+echo "ELEVENLABS_API_KEY=tu_clave" >> .env
+npm run audio                                  # enseña qué falta y pregunta antes de gastar
+npm run audio -- --solo=efectos,voces          # por partes: efectos, voces, preguntas, musica
+npm run audio -- --rehacer=lobby               # vuelve a grabar una pieza que no guste
+npm run audio -- --voces                       # voces de tu cuenta, para ELEVENLABS_VOICE_ID
+```
+
+Con Docker: `docker compose run --rm tvparty npm run audio`. Las grabaciones quedan en un volumen aparte.
+
+La clave solo la usa ese comando; nunca llega a la tele ni a los móviles. Si se corta a medias, al repetirlo sigue por donde iba. Lo que no esté grabado suena sintetizado, y las voces que falten, simplemente no se oyen. Si cambias una pregunta o una frase, solo se graba esa. Las notas de Simón son siempre sintetizadas, porque tienen que estar afinadas. Los textos y las descripciones están en `server/audio.js`; las canciones de serie, en `public/js/sound.js`.
 
 ## Configuración
 
@@ -114,6 +132,7 @@ Usa la IP del servidor y no `localhost`: el QR lleva a la misma dirección que h
 |---|---|---|
 | `PORT` | `3000` | Puerto del servidor |
 | `PUBLIC_URL` | la que abre la tele | Dirección que se pone en el QR |
+| `AUDIO_DIR` | `audio` | Carpeta de las grabaciones |
 
 Detrás de un proxy inverso hay que permitir WebSocket en `/ws` y reenviar `X-Forwarded-Proto` y `Host`. No hay contraseñas: quien sepa el código de la sala puede entrar. Las salas viven en memoria y se pierden al reiniciar.
 
