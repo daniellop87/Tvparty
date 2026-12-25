@@ -1,4 +1,5 @@
 import { int, shuffle } from '../stage.js';
+import { teamsOf } from './crew.js';
 
 const DIRS = { U: [0, -1], D: [0, 1], L: [-1, 0], R: [1, 0] };
 const BACK = { U: 'D', D: 'U', L: 'R', R: 'L' };
@@ -61,25 +62,35 @@ export const paint = {
   id: 'paint', name: 'Pinta el suelo', min: 2, tag: 'Acción', kids: true,
   pitch: 'Cubre de tu color todo lo que puedas. Se puede pisar al rival.',
   how: ['Muévete con las flechas del móvil.', 'Por donde pasas, pintas. También encima de los demás.', 'Coge los botes para soltar un manchurrón.'],
-  async run(g) {
+  run: (g) => runPaint(g, false),
+};
+export const splat = {
+  id: 'splat', name: 'Guerra de pintura', min: 2, tag: 'Equipos', kids: true,
+  pitch: 'Dos equipos, dos pinturas. Que no quede suelo del color rival.',
+  how: ['Muévete con las flechas del móvil. Pintas del color de tu equipo.', 'Tapa la pintura del rival y defiende la tuya.', 'Los botes sueltan un manchurrón enorme.'],
+  run: (g) => runPaint(g, true),
+};
+
+async function runPaint(g, crews) {
+  {
     const n = g.len(1, 2, 3), W = 40, H = 20;
     for (let r = 0; r < n; r++) {
       if (g.active.length < 2) return;
       g.round = [r + 1, n];
-      const cells = new Array(W * H).fill(0); const ps = shuffle(g.active);
+      const cells = new Array(W * H).fill(0); const team = crews ? teamsOf(g) : null, ps = shuffle(g.active), mine = ps.map(() => 0), side = (i) => (team ? team.get(ps[i].id) : i);
       const m = ps.map((p, i) => { const a = (i / ps.length) * Math.PI * 2; return { p, x: Math.round(W / 2 + Math.cos(a) * W * 0.36), y: Math.round(H / 2 + Math.sin(a) * H * 0.34), d: null }; });
       let drops = [];
       const heads = () => m.map((b) => [b.x, b.y, b.p.gone ? 0 : 1]);
-      const view = { type: 'grid', mode: 'paint', W, H, cells, ids: ps.map((p) => p.id), heads: heads(), drops };
-      await g.countdown(view, { type: 'dpad', hint: 'Prepárate…' });
-      g.pads({ type: 'dpad' }); g.tv(view, 45000);
+      const view = { type: 'grid', mode: 'paint', W, H, cells, ids: ps.map((p) => p.id), heads: heads(), drops, teams: team && Object.fromEntries(team) };
+      await g.countdown(view, (p) => ({ type: 'dpad', hint: 'Prepárate…', team: team?.get(p.id) }));
+      g.pads((p) => ({ type: 'dpad', team: team?.get(p.id) })); g.tv(view, 45000);
       let t = 2;
       await g.live({
         ms: 45000, hz: g.kids ? 6 : 8,
         input: (p, v) => { const b = m.find((x) => x.p === p); if (b && DIRS[v]) b.d = v; },
         tick: (dt) => {
           const set = [];
-          const dye = (x, y, i) => { if (x < 0 || y < 0 || x >= W || y >= H) return; const c = y * W + x; if (cells[c] !== i + 1) { cells[c] = i + 1; set.push([c, i + 1]); } };
+          const dye = (x, y, i) => { if (x < 0 || y < 0 || x >= W || y >= H) return; const c = y * W + x; const k = side(i) + 1; if (cells[c] !== k) { cells[c] = k; mine[i]++; set.push([c, k]); } };
           for (const [i, b] of m.entries()) {
             if (b.p.gone) continue;
             if (b.d) { b.x = Math.max(0, Math.min(W - 1, b.x + DIRS[b.d][0])); b.y = Math.max(0, Math.min(H - 1, b.y + DIRS[b.d][1])); }
@@ -91,10 +102,10 @@ export const paint = {
           view.heads = heads(); view.drops = drops; g.tvRt({ k: 'g', set, heads: view.heads, drops });
         },
       });
-      const tot = m.map((_, i) => cells.reduce((s, c) => s + (c === i + 1), 0));
-      m.forEach((b, i) => { if (b.d) g.award(b.p, tot[i] * 8); });
+      const tot = (team ? [0, 1] : m).map((_, i) => cells.reduce((s, c) => s + (c === i + 1), 0));
+      if (team) { const win = tot[0] === tot[1] ? -1 : tot[0] > tot[1] ? 0 : 1; m.forEach((b, i) => { if (b.d) g.award(b.p, mine[i] * 3 + (side(i) === win ? 700 : 0)); }); g.pads((p) => ({ type: 'wait', title: win < 0 ? 'Empate' : team.get(p.id) === win ? '¡Suelo conquistado!' : 'Os han tapado', sub: `${tot[0]} a ${tot[1]} casillas`, ok: team.get(p.id) === win, team: team.get(p.id) })); await g.wait(1500); } else m.forEach((b, i) => { if (b.d) g.award(b.p, tot[i] * 8); });
       await g.wait(1500);
       await g.board();
     }
-  },
-};
+  }
+}

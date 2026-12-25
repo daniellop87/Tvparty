@@ -15,6 +15,7 @@
       else if (m.t === 'room') { room = m; onRoom(); }
       else if (m.t === 'view') { view = m.v; showPad(); }
       else if (m.t === 'rt') { if (current && current.rt) current.rt(m); }
+      else if (m.t === 'splat') splat(m);
       else if (m.t === 'toast') { TP.toast(m.m); }
       else if (m.t === 'err') { if (m.code === 'room' || m.code === 'token') { session = null; TP.store.set('session', null); } joined = false; home(); TP.toast(m.m); }
       else if (m.t === 'left') { leave(); }
@@ -25,10 +26,12 @@
   var find = function (id) { return room && room.players.filter(function (p) { return p.id === id; })[0]; };
   var mine = function () { return session && find(session.id); };
   window.ME = function () { return mine() || { avatar: me.avatar, color: '#FFC91F' }; };
+  window.PLAYER = function (id) { return find(id) || { name: '—', avatar: 0, color: '#C4C8D4' }; };
+  window.MYID = function () { return session && session.id; };
   window.COLOR = function (id) { return (find(id) || { color: '#C4C8D4' }).color; };
   var boss = function () { return room && session && room.vip === session.id; };
   function clear() { if (current && current.stop) current.stop(); current = null; if (stopTimer) stopTimer(); stopTimer = null; }
-  function leave() { session = null; joined = false; room = null; view = null; TP.store.set('session', null); clear(); home(); }
+  function leave() { closeTray(); session = null; joined = false; room = null; view = null; TP.store.set('session', null); clear(); home(); }
   function keepAwake() { if (navigator.wakeLock && !document.hidden) navigator.wakeLock.request('screen').catch(function () {}); }
   document.addEventListener('visibilitychange', function () { if (joined) keepAwake(); });
   /** El móvil entero toma el color de su jugador. */
@@ -64,26 +67,46 @@
     else opened = '';
   }
 
+  // ---------- lanzar cosas ----------
+  var ITEMS = [['tomato', 'Tomate'], ['pie', 'Tarta'], ['slipper', 'Zapatilla'], ['hen', 'Gallina'], ['kiss', 'Beso']], tray = null, thrown = 0;
+  var SAY = { tomato: 'Tomatazo de ', pie: 'Tartazo de ', slipper: 'Zapatillazo de ', hen: 'Gallinazo de ', kiss: 'Un beso de ' };
+  /** Solo se puede enredar cuando no toca jugar. */
+  function idle() { return joined && (!view || view.type === 'wait' || view.type === 'final'); }
+  function strip() { if (!room || room.players.filter(function (p) { return !p.gone; }).length < 2) return null; return h('div.strip', null, h('p', null, '¿Quién se lo merece?'), h('div', null, ITEMS.map(function (x) { return h('button', { 'aria-label': 'Lanzar ' + x[1].toLowerCase(), onclick: function () { openTray(x[0]); } }, ART.icon(x[0])); }))); }
+  function closeTray() { if (tray) { document.body.removeChild(tray); tray = null; } }
+  function openTray(k) {
+    closeTray(); if (!idle()) return;
+    tray = h('div.tray', { onclick: function (e) { if (e.target === tray) closeTray(); } }, h('div.box', null, h('div.pick', null, ITEMS.map(function (x) { return h('button' + (x[0] === k ? '.on' : ''), { 'aria-label': x[1], 'aria-pressed': x[0] === k, onclick: function () { openTray(x[0]); } }, ART.icon(x[0])); })),
+      h('div.aim', null, room.players.filter(function (p) { return !p.gone && p.id !== session.id; }).map(function (p) { var face = ART.who(p, 'wow', 'still'); return h('button', { onclick: function () { var t = Date.now(); if (t - thrown < 480) return; thrown = t; link.send({ t: 'throw', to: p.id, k: k }); buzz(25); face.classList.remove('shake'); void face.offsetWidth; face.classList.add('shake'); } }, face, h('b', null, p.name)); })), h('button.main', { onclick: closeTray }, 'Ya está bien')));
+    document.body.appendChild(tray);
+  }
+  function splat(m) {
+    if (!idle()) return; // a media jugada no se tapa la pantalla: la mancha se ve solo en la tele
+    var e = ART.icon('mess_' + m.k, 'splat'); e.style.left = 8 + Math.random() * 44 + '%'; e.style.top = 16 + Math.random() * 42 + '%'; document.body.appendChild(e); setTimeout(function () { document.body.removeChild(e); }, 2000); buzz([60, 30, 90]); TP.toast(SAY[m.k] + m.from);
+  }
+
   // ---------- mando de cada juego ----------
   function showPad() {
     if (!room) return;
     clear(); menu = false; drawTop(); dress('play p-' + view.type); pad.scrollTop = 0;
+    if (!idle()) { closeTray(); Array.prototype.forEach.call(document.querySelectorAll('.splat'), function (e) { e.style.display = 'none'; }); }
     if (view.type === 'final') return final();
     var ask = view.ask, send = function (v) { return link.send({ t: 'in', v: v, a: ask }); };
     current = (PADS[view.type] || PADS.wait)(view, pad, send) || {};
+    if (view.type === 'wait') TP.add(pad, [strip()]);
     if (view.timer) stopTimer = TP.countdown(view.timer, function (f) { if (bar) { bar.style.transform = 'scaleX(' + f + ')'; } });
   }
   function final() {
     var v = view, next = v.next && room.marathon;
-    fill(pad, h('div.wait', null, ART.who(window.ME(), v.place === 1 ? 'happy' : 'smile'), h('h1', null, v.place ? (v.place === 1 ? 'Has ganado' : v.place + '.º puesto') : 'Partida terminada'), v.place ? h('p', null, v.score + ' puntos, +' + v.stars + (v.stars === 1 ? ' estrella' : ' estrellas')) : null,
-      boss() ? h('div.after', null, h('button.main', { onclick: function () { cmd(next ? 'skip' : 'again'); } }, next ? 'Siguiente juego' : 'Jugar otra vez'), h('button.alt', { onclick: function () { cmd('lobby'); } }, next ? 'Dejar el maratón' : 'Elegir otro juego')) : h('p', null, next ? 'El siguiente juego empieza enseguida.' : 'Esperando el siguiente juego')));
+    fill(pad, h('div.wait', null, ART.who(window.ME(), v.place === 1 ? 'happy' : 'smile'), h('h1', null, v.place ? (v.place === 1 ? (v.score ? 'Has ganado' : 'Empate a cero') : v.place + '.º puesto') : 'Partida terminada'), v.place ? h('p', null, v.score + ' puntos, +' + v.stars + (v.stars === 1 ? ' estrella' : ' estrellas')) : null,
+      boss() ? h('div.after', null, h('button.main', { onclick: function () { cmd(next ? 'skip' : 'again'); } }, next ? 'Siguiente juego' : 'Jugar otra vez'), h('button.alt', { onclick: function () { cmd('lobby'); } }, next ? 'Dejar el maratón' : 'Elegir otro juego')) : h('p', null, next ? 'El siguiente juego empieza enseguida.' : 'Esperando el siguiente juego')), strip());
   }
 
   // ---------- vestíbulo ----------
   function lobby() {
     clear(); dress('lobby');
     var n = room.players.filter(function (p) { return p.on; }).length, v = find(room.vip);
-    if (!boss()) { opened = ''; return fill(pad, h('div.wait', null, ART.who(window.ME(), 'happy'), h('h1', null, 'Estás dentro'), h('p', null, (v ? v.name : 'Alguien') + ' elige el juego. Este móvil será tu mando.'))); }
+    if (!boss()) { opened = ''; return fill(pad, h('div.wait', null, ART.who(window.ME(), 'happy'), h('h1', null, 'Estás dentro'), h('p', null, (v ? v.name : 'Alguien') + ' elige el juego. Este móvil será tu mando.')), strip()); }
     var keep = opened === 'boss' ? pad.scrollTop : 0; opened = 'boss';
     var sel = games.filter(function (g) { return g.id === room.selected; })[0], tags = [];
     games.forEach(function (g) { if (tags.indexOf(g.tag) < 0) tags.push(g.tag); });
@@ -93,7 +116,7 @@
       h('button.opt' + (toggle ? '.on' : ''), { role: 'switch', 'aria-checked': toggle, onclick: function () { cmd('opts', { kids: !toggle }); } }, h('span', null, h('b', null, 'Modo peques'), 'Más fácil y más tranquilo'), h('i.sw')),
       h('button.opt', { onclick: function () { cmd('marathon'); } }, h('span', null, h('b', null, 'Maratón'), 'Cinco juegos al azar y un campeón'), h('i.go')),
       tags.map(function (t) { return h('section', null, h('h2', null, t), h('div.games', null, games.filter(function (g) { return g.tag === t; }).map(function (g) { var on = g.id === sel.id; return h('button' + (on ? '.sel' : '') + (n < g.min ? '.few' : ''), { 'aria-pressed': on, style: { '--a': g.color }, onclick: function () { cmd('select', { game: g.id }); } }, ART.icon(g.id), h('b', null, g.name), n < g.min ? h('small', null, 'Desde ' + g.min) : null); }))); }),
-      others.length ? h('section', null, h('h2', null, 'Jugadores'), others.map(function (p) { return h('div.kick', null, ART.who(p, p.on ? 'idle' : 'sleep'), h('span', null, p.name + (p.on ? '' : ', sin conexión')), h('button', { 'aria-label': 'Quitar a ' + p.name, onclick: function () { cmd('kick', { id: p.id }); } }, 'Quitar')); }), h('button.alt', { onclick: function () { cmd('reset'); } }, 'Poner las estrellas a cero')) : null,
+      others.length ? h('section', null, h('h2', null, 'Jugadores'), others.map(function (p) { return h('div.kick', null, ART.who(p, p.on ? 'idle' : 'sleep'), h('span', null, p.name + (p.on ? '' : ', sin conexión')), h('button', { 'aria-label': 'Quitar a ' + p.name, onclick: function () { cmd('kick', { id: p.id }); } }, 'Quitar')); }), h('button.alt', { onclick: function () { cmd('reset'); } }, 'Poner las estrellas a cero'), strip()) : null,
       h('div.start', null, h('p', null, sel.pitch), h('button.main', { onclick: function () { cmd('start'); } }, 'Jugar a ' + sel.name))));
     pad.scrollTop = keep;
   }

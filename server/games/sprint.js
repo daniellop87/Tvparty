@@ -1,4 +1,5 @@
-import { rnd, shuffle, clamp } from '../stage.js';
+import { rnd, clamp } from '../stage.js';
+import { teamsOf } from './crew.js';
 
 /** Cuenta zancadas válidas: alternando pies y con un ritmo humanamente posible. */
 function stepper() {
@@ -48,15 +49,8 @@ export const race = {
   },
 };
 
-export const teamsOf = (g) => {
-  const list = shuffle(g.active); const m = new Map();
-  list.forEach((p, i) => m.set(p.id, i % 2));
-  return m;
-};
-export const TEAM = ['Sol', 'Luna'];
-
 export const tug = {
-  id: 'tug', name: 'Tira y afloja', min: 2, tag: 'Acción', kids: true,
+  id: 'tug', name: 'Tira y afloja', min: 2, tag: 'Equipos', kids: true,
   pitch: 'Dos equipos, una cuerda. ¡Tirad todos a la vez!',
   how: ['El móvil te dice tu equipo: Sol o Luna.', 'Alterna los dos botones para tirar.', 'Gana el equipo que arrastre al otro. Los equipos cambian cada ronda.'],
   async run(g) {

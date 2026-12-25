@@ -11,8 +11,28 @@ const editDistance = (a, b) => {
   }
   return prev[b.length];
 };
-const INKS = ['#15151F', '#FF5D5D', '#FF9330', '#FFC91F', '#2FBF71', '#4C9BFF', '#A583FF', '#8D5A34', '#FF83C0', '#FFFFFF'];
+export const INKS = ['#15151F', '#FF5D5D', '#FF9330', '#FFC91F', '#2FBF71', '#4C9BFF', '#A583FF', '#8D5A34', '#FF83C0', '#FFFFFF'];
 const MAX_POINTS = 24000;
+
+/** Lienzo de un móvil: valida los trazos, los guarda y los reemite por `emit`. */
+export function sketchpad(emit) {
+  const strokes = []; let points = 0;
+  return {
+    strokes,
+    input(v) {
+      if (v?.clear) { strokes.length = 0; points = 0; return emit({ k: 'clear' }); }
+      if (v?.undo) { const s = strokes.pop(); if (s) points -= s.p.length; return emit({ k: 'undo' }); }
+      const pts = v?.p;
+      if (!Array.isArray(pts) || !pts.length || pts.length > 400 || pts.length % 2 || !pts.every(Number.isFinite) || points + pts.length > MAX_POINTS) return;
+      const clean = pts.map((n) => clamp(Math.round(n), 0, 1000));
+      points += clean.length;
+      if (v.n || !strokes.length) {
+        const s = { c: INKS.includes(v.c) ? v.c : INKS[0], w: [6, 14, 34].includes(v.w) ? v.w : 14, p: clean };
+        strokes.push(s); emit({ k: 'stroke', s: { ...s, p: clean } });
+      } else { strokes.at(-1).p.push(...clean); emit({ k: 'more', p: clean }); }
+    },
+  };
+}
 
 export const draw = {
   id: 'draw', name: 'Garabatos', min: 2, tag: 'Adivinar',
@@ -35,10 +55,10 @@ export const draw = {
       const shown = new Set(letters.map((c, k) => (/[ -]/.test(c) ? k : -1)).filter((k) => k >= 0));
       const mask = () => letters.map((c, k) => (shown.has(k) ? c : '_'));
       const ms = g.len(60000, 75000, 90000);
-      const strokes = [];
+      const sheet = sketchpad((m) => g.tvRt(m)), { strokes } = sheet;
       const view = { type: 'draw', artist: artist.id, strokes, feed: [], mask: mask(), hit: [] };
       const hit = view.hit;
-      let points = 0, time = 0, nextHint = ms / 2000;
+      let time = 0, nextHint = ms / 2000;
       g.tv(view, ms);
       g.pad(artist, { type: 'draw', word, inks: INKS, strokes }, ms);
       const guessers = g.active.filter((p) => p !== artist);
@@ -57,19 +77,7 @@ export const draw = {
           }
         },
         input: (p, v) => {
-          if (p === artist) {
-            if (v?.clear) { strokes.length = 0; points = 0; return g.tvRt({ k: 'clear' }); }
-            if (v?.undo) { const s = strokes.pop(); if (s) points -= s.p.length; return g.tvRt({ k: 'undo' }); }
-            const pts = v?.p;
-            if (!Array.isArray(pts) || !pts.length || pts.length > 400 || pts.length % 2 || !pts.every(Number.isFinite) || points + pts.length > MAX_POINTS) return;
-            const clean = pts.map((n) => clamp(Math.round(n), 0, 1000));
-            points += clean.length;
-            if (v.n || !strokes.length) {
-              const s = { c: INKS.includes(v.c) ? v.c : INKS[0], w: [6, 14, 34].includes(v.w) ? v.w : 14, p: clean };
-              strokes.push(s); g.tvRt({ k: 'stroke', s: { ...s, p: clean } });
-            } else { strokes.at(-1).p.push(...clean); g.tvRt({ k: 'more', p: clean }); }
-            return;
-          }
+          if (p === artist) return sheet.input(v);
           if (hit.includes(p.id) || typeof v !== 'string') return;
           const guess = norm(v.slice(0, 30));
           if (!guess) return;

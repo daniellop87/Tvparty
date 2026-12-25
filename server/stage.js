@@ -27,6 +27,8 @@ export class Stage {
     this.players = shuffle(room.here.filter((p) => p.connected));
     this.scores = new Map(this.players.map((p) => [p.id, 0]));
     this.gains = new Map();
+    this.stats = new Map(this.players.map((p) => [p.id, { n: 0, t: 0, missed: 0, thrown: 0, hit: 0, worst: 0 }]));
+    this.medals = []; this.places = null;
     this.cur = null; this.dead = false; this.askSeq = 0; this.round = null;
   }
 
@@ -40,6 +42,7 @@ export class Stage {
     await this.show({ type: 'intro' }, 7500);
     await this.def.run(this);
     if (this.dead) throw new Abort();
+    await this.gala();
   }
 
   // ---------- vistas ----------
@@ -60,8 +63,9 @@ export class Stage {
     p.conn?.send({ t: 'view', v: pack(view) });
   }
   pads(view, who = this.active) { for (const p of who) this.pad(p, typeof view === 'function' ? view(p) : { ...view }); }
-  tvRt(m) { m.t = 'rt'; this.room.tv?.send(m); }
-  padRt(p, m) { m.t = 'rt'; p.conn?.send(m); }
+  // `t` es el tipo del mensaje: si un juego lo usa como dato, se perdería sin avisar.
+  tvRt(m) { if ('t' in m && m.t !== 'rt') throw new Error(`El mensaje «${m.k}» no puede usar el campo t`); m.t = 'rt'; this.room.tv?.send(m); }
+  padRt(p, m) { if ('t' in m && m.t !== 'rt') throw new Error(`El mensaje «${m.k}» no puede usar el campo t`); m.t = 'rt'; p.conn?.send(m); }
   toast(p, m) { p.conn?.send({ t: 'toast', m }); }
 
   // ---------- esperas ----------
@@ -78,7 +82,8 @@ export class Stage {
         let last = performance.now();
         c.iv = setInterval(() => {
           const now = performance.now();
-          const dt = Math.min(0.1, (now - last) / 1000) * this.room.speed; last = now;
+          // Tope contra parones, siempre por encima del paso normal: si no, el juego iría a cámara lenta.
+          const dt = Math.min(Math.max(0.1, 2 / (h.hz || 20)), (now - last) / 1000) * this.room.speed; last = now;
           try { if (h.tick(dt)) c.end(); } catch (e) { c.fail(e); }
         }, 1000 / (h.hz || 20));
       }
@@ -121,6 +126,7 @@ export class Stage {
       },
       presence: full,
     });
+    for (const p of who) { const s = this.stats.get(p.id), a = got.get(p.id); if (a) { s.n++; s.t += a.t; } else if (p.connected) s.missed++; }
     return got;
   }
 
@@ -156,10 +162,42 @@ export class Stage {
   }
   ranking() { return this.active.map((p) => ({ p, score: this.scores.get(p.id) })).sort((a, b) => b.score - a.score); }
   async board(ms = 4500) {
-    const rows = this.ranking().map((r) => ({ id: r.p.id, score: r.score, gain: this.gains.get(r.p.id) || 0 }));
+    const say = this.gossip(), rows = this.ranking().map((r) => ({ id: r.p.id, score: r.score, gain: this.gains.get(r.p.id) || 0 }));
     this.gains.clear();
     this.room.sync();
-    await this.show({ type: 'board', rows }, ms, { type: 'wait', title: 'Marcador', sub: 'Mira la tele' });
+    await this.show({ type: 'board', rows, say }, ms, { type: 'wait', title: 'Marcador', sub: 'Mira la tele' });
+  }
+
+  // ---------- piques y premios ----------
+  /** Comentario del marcador: quién ha adelantado a quién, y poco cariño. */
+  gossip() {
+    const r = this.ranking(), was = this.places, now = new Map(r.map((x, i) => [x.p.id, i])); this.places = now;
+    for (const [id, i] of now) { const s = this.stats.get(id); s.worst = Math.max(s.worst, i); }
+    if (r.length < 2 || !r[0].score) return '';
+    const a = r[0].p.name, z = r.at(-1).p.name, lines = [];
+    if (was) for (const [i, x] of r.entries()) { const y = r[i + 1]; if (y && was.get(x.p.id) > was.get(y.p.id)) lines.push(`${x.p.name} adelanta a ${y.p.name} sin mirar atrás`, `${y.p.name}, te acaba de pasar ${x.p.name}`); }
+    if (r[0].score > r[1].score * 1.6) lines.push(`¿Alguien piensa parar a ${a}?`, `${a} ya está escribiendo el discurso`);
+    else if (r[0].score - r[1].score < 150) lines.push(`${r[1].p.name} le respira en la nuca a ${a}`);
+    if (r.length > 2 && r.at(-1).score < r.at(-2).score && !this.kids) lines.push(`${z} vigila la retaguardia`, `${z} dice que lo bueno viene ahora`);
+    return lines.length ? sample(lines) : '';
+  }
+  /** Premio con nombre propio; vale una estrella. */
+  medal(p, title, why, art) { if (p && !p.gone) this.medals.push({ id: p.id, title, why, art }); }
+  /** Gala final: hasta cuatro premios, uno por persona. */
+  async gala() {
+    const r = this.ranking().filter((x) => !x.p.gone), st = (x) => this.stats.get(x.p.id); if (r.length < 2) { this.medals = []; return; }
+    const top = (f, min) => { const l = r.map((x) => [x.p, f(st(x))]).sort((a, b) => b[1] - a[1]); return l[0][1] >= min ? l[0] : [null, 0]; };
+    let [p, v] = top((s) => s.thrown, 3); if (p) this.medal(p, 'Puntería', `${v} proyectiles lanzados`, 'tomato');
+    [p, v] = top((s) => s.hit, 3); if (p) this.medal(p, 'Diana humana', `Le han dado ${v} veces`, 'pie');
+    const climb = r.map((x, i) => [x.p, st(x).worst - i, i]).sort((a, b) => b[1] - a[1])[0]; if (climb[1] >= 2) this.medal(climb[0], 'Remontada', `Del puesto ${climb[1] + climb[2] + 1} al ${climb[2] + 1}`, 'rocket');
+    if (r[0].score > r[1].score && r[0].score - r[1].score < r[0].score * 0.05) this.medal(r[1].p, 'Por los pelos', `A ${r[0].score - r[1].score} puntos de ganar`, 'stop');
+    const quick = r.filter((x) => st(x).n > 2).map((x) => [x.p, st(x).t / st(x).n / 1000]).sort((a, b) => a[1] - b[1]); if (quick.length > 1) this.medal(quick[0][0], 'Dedo veloz', `Responde en ${quick[0][1].toFixed(1).replace('.', ',')} s de media`, 'reflex');
+    [p, v] = top((s) => s.missed, 2); if (p) this.medal(p, 'En las nubes', `Se le pasaron ${v} turnos`, 'moon');
+    if (r.length > 2 && !this.kids && r.at(-1).score < r.at(-2).score) this.medal(r.at(-1).p, 'Farolillo rojo', 'Alguien tenía que sujetar la tabla', 'lantern');
+    const seen = new Set(); this.medals = this.medals.filter((m) => !seen.has(m.id) && r.some((x) => x.p.id === m.id) && seen.add(m.id)).slice(0, 4);
+    if (!this.medals.length) return;
+    this.round = null; const mine = (q) => this.medals.find((m) => m.id === q.id);
+    await this.show({ type: 'awards', list: this.medals }, 3200 + this.medals.length * 1500, (q) => (mine(q) ? { type: 'wait', title: mine(q).title, sub: `${mine(q).why}. +1 estrella`, art: mine(q).art, ok: true } : { type: 'wait', title: 'Gala de premios', sub: 'Aplaude, aunque duela' }));
   }
 
   // ---------- contenido ----------

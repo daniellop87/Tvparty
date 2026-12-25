@@ -16,11 +16,11 @@
   };
   PADS.choice = function (v, root, send) {
     fill(root, h('div.choice', null, teamTag(v), title(v.title), h('div.list' + (v.options.length > 5 ? '.two' : ''), null, v.options.map(function (o, i) {
-      return h('button', { style: { animationDelay: i * 0.03 + 's' }, onclick: function () { send(o.id); } }, o.mark != null ? h('em', { style: { backgroundColor: TP.MARKS[o.mark] } }, o.id) : o.color ? ART.who(o) : null, h('span', null, o.label));
+      return h('button', { style: { animationDelay: i * 0.03 + 's' }, onclick: function () { send(o.id); } }, o.mark != null ? h('em', { style: { backgroundColor: TP.MARKS[o.mark] } }, o.id) : o.color ? ART.who(o) : o.art ? ART.icon(o.art) : null, h('span', null, o.label, o.sub ? h('small', null, o.sub) : null));
     }))));
   };
   function form(v, root, input, label, submit) {
-    fill(root, h('form.form', { onsubmit: function (e) { e.preventDefault(); submit(input.value); } }, v.art ? ART.icon(v.art) : null, title(v.title), v.sub ? h('p', null, v.sub) : null, input, h('button.main', { type: 'submit' }, label)));
+    fill(root, h('form.form', { onsubmit: function (e) { e.preventDefault(); submit(input.value); } }, teamTag(v), v.art ? ART.icon(v.art) : null, title(v.title), v.sub ? h('p', null, v.sub) : null, input, h('button.main', { type: 'submit' }, label)));
     setTimeout(function () { input.focus(); }, 50);
   }
   PADS.text = function (v, root, send) {
@@ -35,7 +35,7 @@
     var i = h('input', { maxLength: v.max, autocomplete: 'off', 'aria-label': v.title, enterKeyHint: 'send' }), log = h('p.near');
     form(v, root, i, 'Probar', function (s) { if (s.trim()) { send(s); log.textContent = s; } i.value = ''; i.focus(); });
     root.firstChild.appendChild(log);
-    return { rt: function (m) { if (m.k === 'miss') { log.textContent = m.near ? 'Casi: ' + log.textContent : 'No es «' + log.textContent + '»'; log.className = 'near' + (m.near ? ' hot' : ''); if (m.near) buzz(40); } } };
+    return { rt: function (m) { if (m.k === 'hit') { log.textContent = '¡Está! ' + m.text; log.className = 'near hot'; buzz(30); } if (m.k === 'miss') { log.textContent = m.dup ? 'Esa ya ha salido' : m.near ? 'Casi: ' + log.textContent : 'No es «' + log.textContent + '»'; log.className = 'near' + (m.near ? ' hot' : ''); if (m.near) buzz(40); } } };
   };
   PADS.bomb = function (v, root, send) {
     buzz([60, 40, 60]);
@@ -118,7 +118,8 @@
   // ---------- botones ----------
   PADS.tap = function (v, root, send) {
     var b = h('div.push', null, ART.icon(v.art), h('b', null, v.label)), area = h('div.tap', { role: 'button', 'aria-label': v.label, onpointerdown: press(function () { send('tap'); buzz(15); b.className = 'push hit'; }), onpointerup: up, onpointercancel: up }, b); function up() { b.className = 'push'; }
-    fill(root, area); return { rt: function (m) { if (m.k === 'no') shake(b); } };
+    if (v.team == null) fill(root, area); else { var sync = h('p.sync', null, 'Todos a la vez'); fill(root, h('div.crewtap', null, teamTag(v), area, sync)); }
+    return { rt: function (m) { if (m.k === 'no') shake(b); if (m.k === 'sync' && sync) { sync.textContent = m.q === 1 ? '¡A la vez!' : m.me ? 'Has remado con el ' + Math.round(m.q * 100) + ' %' : 'Te has perdido esa'; sync.className = 'sync' + (m.q === 1 ? ' ok' : ''); if (m.q === 1) buzz(30); } } };
   };
   PADS.run = function (v, root, send) {
     var last = '', mk = function (k) { return h('button.foot', { 'aria-label': k === 'L' ? 'Izquierda' : 'Derecha', onpointerdown: press(function (e) { if (v.wait) return; send(k); e.currentTarget.className = 'foot hit'; if (last !== k) buzz(8); last = k; }), onpointerup: up, onpointercancel: up }, ART.icon(v.team == null ? 'foot' : 'fist', k)); };
@@ -163,7 +164,7 @@
     [['U', 0], ['R', 90], ['D', 180], ['L', 270]].forEach(function (d) { var g = TP.svg('g', { transform: 'rotate(' + d[1] + ' 150 150)' }); g.appendChild(TP.svg('circle', { cx: 150, cy: 50, r: 38 })); g.appendChild(TP.svg('path', { d: 'M134 58l16-17 16 17' })); arrow[d[0]] = g; svg.appendChild(g); });
     // Cuenta la dirección respecto al centro: se puede deslizar el pulgar sin levantarlo.
     function at(e) { var r = svg.getBoundingClientRect(), dx = e.clientX - r.left - r.width / 2, dy = e.clientY - r.top - r.height / 2; if (Math.hypot(dx, dy) < 18) return; var k = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'R' : 'L') : (dy > 0 ? 'D' : 'U'); if (k === last) return; last = k; send(k); buzz(10); Object.keys(arrow).forEach(function (n) { arrow[n].setAttribute('class', n === k ? 'on' : ''); }); }
-    var wrap = h('div.dwrap', null, h('p', null, v.hint || 'Desliza sin levantar el dedo'), svg);
+    var wrap = h('div.dwrap', null, teamTag(v), h('p', null, v.hint || 'Desliza sin levantar el dedo'), svg);
     wrap.addEventListener('pointerdown', press(function (e) { try { wrap.setPointerCapture(e.pointerId); } catch (x) { /* ya soltado */ } last = ''; at(e); }));
     wrap.addEventListener('pointermove', function (e) { if (e.buttons || e.pointerType === 'touch') at(e); });
     fill(root, wrap);
@@ -185,5 +186,81 @@
     }
     all(); bars(); fill(root, h('div.draw', null, h('h2', null, v.word), cv, inks, tools));
     var iv = setInterval(flush, 60); return { stop: function () { clearInterval(iv); } };
+  };
+
+  // ---------- letras en guerra ----------
+  PADS.boggle = function (v, root, send) {
+    var S = v.S, path = [], down = null, tap = false, from = 0, thaw = 0, spin = false, until = 0, rush = v.rush, timers = [], special = v.special, rank = v.rank, powers = v.powers, tiles = [], picking = null;
+    var word = h('button.bword', { onclick: function () { if (path.length > 1) go(); } }), place = h('span'), pts = h('b', null, v.score), bar = h('div.powers'), foes = h('div.foes'), line = TP.svg('polyline', { class: 'path' }), svg = TP.svg('svg', { viewBox: '0 0 100 100' });
+    svg.appendChild(line); var grid = h('div.btiles', { style: { gridTemplateColumns: 'repeat(' + S + ',1fr)' } }, v.cells.map(function (c) { var e = h('b', null, c.toUpperCase()); tiles.push(e); return e; })), veil = h('div.veil'), box = h('div.bbox', null, grid, svg, veil);
+    function marks() { tiles.forEach(function (e, i) { e.className = (special[i] || '') + (path.indexOf(i) >= 0 ? ' on' : ''); }); line.setAttribute('points', path.map(function (i) { return (i % S + 0.5) * 100 / S + ',' + (Math.floor(i / S) + 0.5) * 100 / S; }).join(' ')); }
+    function show(t, cls) { word.textContent = t; word.className = 'bword' + (cls ? ' ' + cls : ''); }
+    function idle() { if (!path.length) show(rush ? 'Todo vale doble' : 'Desliza por las letras', 'dim'); }
+    function draw() { marks(); if (path.length) show(path.map(function (i) { return v.cells[i].toUpperCase(); }).join('')); else idle(); }
+    function go() { if (path.length > 2) send({ w: path }); path = []; tap = false; draw(); }
+    // Solo cuenta el centro de cada letra: así las diagonales salen a la primera.
+    function at(e, all) { var r = grid.getBoundingClientRect(), x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height; if (spin) { x = 1 - x; y = 1 - y; } x *= S; y *= S; var cx = Math.floor(x), cy = Math.floor(y); if (cx < 0 || cy < 0 || cx >= S || cy >= S || (!all && Math.hypot(x - cx - 0.5, y - cy - 0.5) > 0.4)) return -1; return cy * S + cx; }
+    function near(a, b) { return Math.abs(a % S - b % S) <= 1 && Math.abs(Math.floor(a / S) - Math.floor(b / S)) <= 1; }
+    function add(i) { var k = path.indexOf(i); if (i < 0) return; if (k >= 0) { if (k === path.length - 2) path.pop(); else return; } else if (!path.length || near(i, path[path.length - 1])) path.push(i); else return; buzz(7); draw(); }
+    box.addEventListener('pointerdown', press(function (e) {
+      if (until > Date.now()) { send({ melt: 1 }); until -= 300; buzz(12); shake(veil); return; }
+      if (down !== null || Date.now() < thaw) return; var i = at(e, true); if (i < 0) return; down = e.pointerId; try { box.setPointerCapture(down); } catch (x) { /* ya soltado */ }
+      if (tap && path.length) { if (i === path[path.length - 1] && path.length > 2) { down = null; return go(); } if (!near(i, path[path.length - 1]) || path.indexOf(i) >= 0) path = []; } else path = []; tap = false; from = path.length; add(i);
+    }));
+    box.addEventListener('pointermove', function (e) { if (e.pointerId === down) (e.getCoalescedEvents && e.getCoalescedEvents().length ? e.getCoalescedEvents() : [e]).forEach(function (x) { var n = path.length; add(at(x)); if (path.length !== n && tap !== 'drag') { tap = 'drag'; if (from) { path = path.slice(from); draw(); } } }); });
+    ['pointerup', 'pointercancel'].forEach(function (n) { box.addEventListener(n, function (e) { if (e.pointerId !== down) return; down = null; if (tap === 'drag') go(); else { tap = true; } }); });
+    function slots() {
+      var l = []; for (var i = 0; i < 3; i++) l.push(powers[i] ? h('button' + (picking === i ? '.on' : ''), { onclick: (function (i) { return function () { choose(i); }; })(i) }, ART.icon(powers[i]), h('small', null, TP.POWERS[powers[i]])) : h('span', null, ART.icon('gift'))); fill(bar, l);
+    }
+    function choose(i) {
+      var k = powers[i]; if (k === 'mirror' || k === 'turbo') { send({ use: k }); buzz(20); picking = null; return slots(); }
+      picking = picking === i ? null : i; slots(); targets();
+    }
+    function targets() {
+      foes.className = 'foes' + (picking === null ? '' : ' open'); if (picking === null) return; var k = powers[picking];
+      fill(foes, h('p', null, { ice: '¿A quién congelas?', ink: '¿A quién manchas?', spin: '¿A quién pones del revés?', steal: '¿A quién robas?' }[k]), h('div', null, rank.filter(function (r) { return r[0] !== window.MYID(); }).map(function (r) { var p = window.PLAYER(r[0]); return h('button', { onclick: function () { send({ use: k, to: r[0] }); buzz([20, 30, 40]); picking = null; slots(); targets(); } }, ART.who(p, 'idle', 'still'), h('b', null, p.name), h('small', null, r[1])); })));
+    }
+    function seat() { var i = rank.map(function (r) { return r[0]; }).indexOf(window.MYID()); place.textContent = i < 0 || v.solo ? 'Puntos' : i + 1 + '.º'; }
+    function off(ms, fn) { timers.push(setTimeout(fn, ms)); }
+    function fx(m) {
+      var ms = m.s * 1000, from = m.from; box.classList.remove('hit');
+      if (m.p === 'turbo') { root.firstChild.classList.add('turbo'); return off(ms, function () { root.firstChild.classList.remove('turbo'); }); }
+      buzz([120, 60, 120]); path = []; down = null; tap = false; draw();
+      if (m.p === 'ice') { until = Date.now() + ms; fill(veil, ART.icon('ice'), h('b', null, 'Toca para romper el hielo')); veil.className = 'veil ice'; var iv = setInterval(function () { if (Date.now() > until) { clearInterval(iv); until = 0; thaw = Date.now() + 350; veil.className = 'veil'; fill(veil); } }, 80); timers.push(iv); }
+      if (m.p === 'ink') { var b = [], i; for (i = 0; i < 7; i++) b.push(h('i', { style: { left: Math.random() * 80 - 5 + '%', top: Math.random() * 80 - 5 + '%', width: 24 + Math.random() * 20 + '%', height: 24 + Math.random() * 20 + '%' } })); if (!until) { fill(veil, b); veil.className = 'veil ink'; } off(ms, function () { if (veil.className === 'veil ink') { veil.className = 'veil'; fill(veil); } }); }
+      if (m.p === 'spin') { spin = true; grid.parentNode.classList.add('spun'); off(ms, function () { spin = false; path = []; down = null; draw(); grid.parentNode.classList.remove('spun'); }); }
+      TP.toast(from + { ice: ' te ha congelado', ink: ' te ha llenado de tinta', spin: ' te ha puesto del revés', steal: ' te ha robado ' + m.n }[m.p]);
+    }
+    fill(root, h('div.bogpad', null, h('div.bhead', null, place, pts), word, box, h('div.under', null, bar, foes))); draw(); slots(); seat();
+    return { stop: function () { timers.forEach(function (t) { clearTimeout(t); clearInterval(t); }); }, rt: function (m) {
+      if (m.k === 'me') { powers = m.powers; pts.textContent = m.score; if (picking !== null && !powers[picking]) picking = null; slots(); targets(); }
+      if (m.k === 'word') { buzz(m.pts > 300 ? [30, 30, 60] : 25); show(m.word.toUpperCase() + '  +' + m.pts, 'ok'); if (m.won) TP.toast('¡Regalo! ' + TP.POWERS[m.won]); off(900, function () { if (!path.length) idle(); }); }
+      if (m.k === 'no') { show(m.word.toUpperCase() + ': ' + m.why.toLowerCase(), 'bad'); shake(word); off(900, function () { if (!path.length) idle(); }); }
+      if (m.k === 'spec') { special = m.special; marks(); } if (m.k === 'rank') { rank = m.rank; seat(); }
+      if (m.k === 'fx') fx(m); if (m.k === 'saved') { TP.toast('¡Tu espejo se la ha devuelto!'); buzz(60); } if (m.k === 'rush') { rush = true; root.firstChild.classList.add('rush'); if (!path.length) idle(); }
+    } };
+  };
+
+  // ---------- equipos, segunda tanda ----------
+  var cell = function (w, cls) { return 'cw.' + cls + (w.w.length > 8 ? '.long' : ''); };
+  PADS.clue = function (v, root, send) {
+    var n = 1, i = h('input', { maxLength: 18, autocomplete: 'off', placeholder: 'Una sola palabra', 'aria-label': 'Pista', enterKeyHint: 'send' }), num = h('div.seg');
+    function nums() { var l = []; for (var k = 1; k <= v.max; k++) (function (k) { l.push(h('button' + (k === n ? '.on' : ''), { type: 'button', 'aria-pressed': k === n, onclick: function () { n = k; nums(); } }, k)); })(k); num.style.gridTemplateColumns = 'repeat(' + v.max + ',1fr)'; fill(num, l); } nums();
+    fill(root, h('form.form.clue', { onsubmit: function (e) { e.preventDefault(); send({ w: i.value, n: n }); } }, teamTag(v), h('div.cwg', null, v.words.map(function (w, k) { return h('div.' + cell(w, 'k' + v.key[k]) + (w.s != null ? '.gone' : ''), null, w.w); })), h('p', null, 'Las vuestras son las ' + (v.team ? 'negras' : 'amarillas') + '. La roja es la bomba.'), i, h('p.lab', null, '¿Cuántas casillas abarca?'), num, h('button.main', { type: 'submit' }, 'Dar la pista')));
+  };
+  PADS.codes = function (v, root, send) {
+    var mine = null, tally = {}, box = h('div.cwg.big'), stop = v.stop ? h('button.alt', { onclick: function () { mine = 'stop'; send('stop'); draw(); } }, 'Nos plantamos') : null;
+    function draw() { fill(box, v.words.map(function (w, i) { var n = tally[i] || 0; return h('button.' + cell(w, w.s != null ? 's' + w.s : 'u') + (mine === i ? '.on' : ''), { disabled: w.s != null, onclick: function () { mine = i; send(i); buzz(12); draw(); } }, w.w, n ? h('em', null, n) : null); })); if (stop) stop.className = 'alt' + (mine === 'stop' ? ' on' : ''); }
+    draw(); fill(root, h('div.choice', null, teamTag(v), h('h2', null, v.clue.w + ', ' + v.clue.n), box, stop));
+    return { rt: function (m) { if (m.k === 'votes') { tally = {}; Object.keys(m.votes).forEach(function (id) { tally[m.votes[id]] = (tally[m.votes[id]] || 0) + 1; }); draw(); } } };
+  };
+  PADS.wave = function (v, root, send) {
+    var clue = v.mode === 'clue', d = TP.dial(clue ? v.target : null), ends = h('div.ends', null, h('b', null, v.a), h('b', null, v.b)), sent = 0;
+    if (clue) { d.needle(v.target); var i = h('input', { maxLength: 40, autocomplete: 'off', placeholder: 'Tu pista', 'aria-label': 'Pista', enterKeyHint: 'send' }); return fill(root, h('form.form', { onsubmit: function (e) { e.preventDefault(); send(i.value); } }, teamTag(v), h('h2', null, 'Algo que caiga justo aquí'), d.el, ends, i, h('button.main', { type: 'submit' }, 'Dar la pista'))) && undefined; }
+    var x = v.x, ok = h('button.main', { onclick: function () { send({ x: x, ok: 1 }); ok.textContent = 'Clavada. Esperando al resto'; ok.className = 'alt'; } }, 'Clavar la aguja'); d.needle(x);
+    function move(e) { var r = d.el.getBoundingClientRect(), a = Math.atan2(r.top + r.height * 0.91 - e.clientY, e.clientX - r.left - r.width / 2); if (a < 0) a = a < -Math.PI / 2 ? Math.PI : 0; x = Math.round((1 - a / Math.PI) * 1000) / 10; d.needle(x); var now = Date.now(); if (now - sent > 70) { sent = now; send({ x: x }); } }
+    var on = false; d.el.addEventListener('pointerdown', press(function (e) { on = true; try { d.el.setPointerCapture(e.pointerId); } catch (q) { /* ya soltado */ } move(e); })); d.el.addEventListener('pointermove', function (e) { if (on) move(e); }); ['pointerup', 'pointercancel'].forEach(function (n) { d.el.addEventListener(n, function () { if (on) { on = false; send({ x: x }); } }); });
+    fill(root, h('div.choice.tune', null, teamTag(v), h('h2', null, v.clue), d.el, ends, h('p', null, 'Arrastra la aguja. La gris es la media del equipo.'), ok));
+    return { rt: function (m) { if (m.k === 'needle') d.ghost(m.x); } };
   };
 })();

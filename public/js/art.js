@@ -24,18 +24,18 @@
 
   // ---------- personajes: silueta, centro de los ojos y separación ----------
   var BODIES = [
-    { d: C(50, 50, 43), y: 46, g: 13 },                                                     // disco
-    { d: R(9, 9, 82, 82, 25), y: 45, g: 14 },                                               // cuadro
-    { d: poly([[50, 2], [98, 92], [2, 92]], 26), y: 60, g: 12 },                            // pico
-    { d: wavy(8, 40, 4.5), y: 47, g: 12 },                                                  // flor
-    { d: 'M9 50a41 41 0 0 1 82 0v31a10 10 0 0 1-10 10H19a10 10 0 0 1-10-10z', y: 46, g: 14 }, // arco
-    { d: poly(ngon(6, 49), 15), y: 47, g: 13 },                                             // hexágono
-    { d: poly(ngon(5, 53, 0, 50, 53, 33), 13), y: 51, g: 10 },                              // estrella
-    { d: 'M50 4C60 22 88 36 88 60a38 35 0 0 1-76 0C12 36 40 22 50 4z', y: 58, g: 13 },      // gota
-    { d: poly([[50, -1], [101, 50], [50, 101], [-1, 50]], 20), y: 47, g: 12 },              // rombo
-    { d: wavy(4, 37, 8), y: 47, g: 12 },                                                    // trébol
-    { d: 'M50 92C20 72 7 54 7 34A22 22 0 0 1 50 24 22 22 0 0 1 93 34C93 54 80 72 50 92z', y: 42, g: 13 }, // corazón
-    { d: R(18, 5, 64, 90, 32), y: 37, g: 12 },                                              // cápsula
+    { d: C(50, 50, 43), y: 46, g: 13, t: 7 },                                                     // disco
+    { d: R(9, 9, 82, 82, 25), y: 45, g: 14, t: 9 },                                               // cuadro
+    { d: poly([[50, 2], [98, 92], [2, 92]], 26), y: 60, g: 12, t: 14 },                            // pico
+    { d: wavy(8, 40, 4.5), y: 47, g: 12, t: 7 },                                                  // flor
+    { d: 'M9 50a41 41 0 0 1 82 0v31a10 10 0 0 1-10 10H19a10 10 0 0 1-10-10z', y: 46, g: 14, t: 9 }, // arco
+    { d: poly(ngon(6, 49), 15), y: 47, g: 13, t: 3 },                                             // hexágono
+    { d: poly(ngon(5, 53, 0, 50, 53, 33), 13), y: 51, g: 10, t: 7 },                              // estrella
+    { d: 'M50 4C60 22 88 36 88 60a38 35 0 0 1-76 0C12 36 40 22 50 4z', y: 58, g: 13, t: 14 },      // gota
+    { d: poly([[50, -1], [101, 50], [50, 101], [-1, 50]], 20), y: 47, g: 12, t: 4 },              // rombo
+    { d: wavy(4, 37, 8), y: 47, g: 12, t: 6 },                                                    // trébol
+    { d: 'M50 92C20 72 7 54 7 34A22 22 0 0 1 50 24 22 22 0 0 1 93 34C93 54 80 72 50 92z', y: 42, g: 13, t: 20 }, // corazón
+    { d: R(18, 5, 64, 90, 32), y: 37, g: 12, t: 5 },                                              // cápsula
   ];
   var line = function (d, w, f, o) { return { d: d, s: f || 'k', w: w, o: o }; }, fill = function (d, f, o) { return { d: d, f: f, o: o }; };
   /** Capas de la cara según el ánimo. look = [x, y] entre −1 y 1. */
@@ -96,6 +96,39 @@
     foot: [fill(C(50, 34, 20, 28) + C(50, 80, 14, 14), 'k')],
     fist: [fill(R(16, 32, 68, 46, 18), 'k'), line('M34 34v18M50 34v18M66 34v18', 4, 'p')],
 
+    // ---------- juegos y objetos de la tercera tanda ----------
+    boggle: [line('M24 26L50 50 24 76', 15, 'a'), fill(R(8, 8, 32, 32, 9) + R(8, 60, 32, 32, 9) + R(34, 34, 32, 32, 9), 'k'), fill(R(62, 62, 30, 30, 9) + R(62, 8, 30, 30, 9), 'g'), line('M18 32l6-15 6 15M20.500 27h7M45 43h10M45 50h8M45 57h10M45 43v14M30 68q-10-3-10 3t5 5 4 7-10 2', 3.6, 'p')],
+    codes: [fill(R(8, 14, 38, 24, 7) + R(54, 62, 38, 24, 7), 'k'), fill(R(54, 14, 38, 24, 7) + R(8, 62, 38, 24, 7), 'a'), line('M50 38v24M27 38v24M73 38v24', 5), dot(27, 26, 4, 'p'), dot(73, 74, 4, 'p')],
+    survey: [fill(R(8, 12, 84, 21, 8), 'a'), fill(R(8, 40, 84, 21, 8) + R(8, 68, 84, 21, 8), 'k'), line('M20 22.500h34M20 50.500h22M20 78.500h28', 5, 'p'), dot(78, 22.500, 6, 'k'), dot(78, 50.500, 6, 'a'), dot(78, 78.500, 6, 'a')],
+    wave: [fill('M6 74a44 44 0 0 1 88 0z', 'k'), fill('M50 74L62 32a44 44 0 0 1 24 17z', 'a'), line('M50 74L36 40', 6, 'p'), dot(50, 74, 10, 'a')],
+    sketch: [fill(R(6, 34, 40, 52, 8) , 'k'), fill(R(54, 34, 40, 52, 8), 'a'), line('M15 70q6-22 11-8t10-12', 5, 'p'), line('M63 70q6-22 11-8t10-12', 5, 'k'), line('M30 24L40 8', 9, 'a'), line('M70 24L60 8', 9)],
+    splat: [fill('M50 8c10 12 26 4 32 16s10 12 8 24 4 18-6 24-10 18-24 16-20 6-30-2-22-6-22-20 4-18 2-28 10-18 20-18S42 18 50 8z', 'a'), fill('M50 12c10 12 26 0 32 12s10 12 8 24 4 18-6 24-10 18-24 16l-10 1z', 'k'), dot(16, 16, 6, 'a'), dot(90, 90, 6, 'k')],
+    boats: [fill('M6 52h88c-3 18-14 26-26 26H32C20 78 9 70 6 52z', 'a'), dot(34, 38, 12, 'k'), dot(62, 38, 12, 'k'), eyes(37, 36), eyes(65, 36), line('M46 46L30 90M74 46L58 90', 5.5), line('M4 92q8-6 16 0t16 0 16 0 16 0 16 0 12-2', 4, 'g')],
+    oar: [line('M74 12L42 58', 7), fill(poly([[44, 46], [58, 58], [32, 94], [14, 80]], 12), 'k')],
+    thieves: [dot(50, 48, 36, 'a'), fill('M14 40q36-12 72 0l-3 17q-33 10-66 0z', 'k'), fill(C(36, 48, 6) + C(64, 48, 6), 'p'), fill(C(38, 48, 2.6) + C(66, 48, 2.6), 'k'), line('M42 70q8 5 16 0', 4.5), fill('M66 74c12-6 30 2 28 14s-32 10-34 0 2-12 6-14z', 'k')],
+    work: [fill(R(8, 34, 84, 52, 12), 'k'), line('M36 32v-8a8 8 0 0 1 8-8h12a8 8 0 0 1 8 8v8', 7), fill(R(8, 54, 84, 7, 0), 'a'), fill(R(42, 48, 16, 18, 5), 'a')],
+    eye: [fill('M4 50Q26 18 50 18T96 50Q74 82 50 82T4 50z', 'k'), dot(50, 50, 21, 'a'), dot(50, 50, 10, 'k'), dot(56, 44, 4, '#fff')],
+    rocket: [fill('M50 4c18 14 22 36 18 60H32C28 40 32 18 50 4z', 'a'), fill('M31 44L14 68l18 2zM69 44l17 24-18 2z', 'k'), dot(50, 36, 9, 'k'), fill('M38 70h24L50 96z', '#FFC91F')],
+    lantern: [line('M38 14a12 12 0 0 1 24 0', 5), fill(R(28, 18, 44, 10, 5) + R(26, 76, 48, 12, 6), 'k'), fill(R(32, 30, 36, 44, 10), '#FF5D5D'), fill('M50 38c9 11 11 15 11 20a11 11 0 0 1-22 0c0-5 2-9 11-20z', '#FFC91F')],
+    ice: [fill(R(12, 12, 76, 76, 18), '#8FD6FF'), line('M50 26v48M29 38l42 24M71 38L29 62M43 28l7 6 7-6M43 72l7-6 7 6', 6, '#fff')],
+    ink: [fill('M50 6C64 28 82 42 82 62a32 32 0 0 1-64 0C18 42 36 28 50 6z', INK), line('M32 62a18 18 0 0 0 12 17', 6, '#fff')],
+    spin: [line('M80 50a30 30 0 1 1-9-21', 11, '#A583FF'), fill(poly([[60, 34], [88, 36], [84, 8]], 5), '#A583FF')],
+    steal: [fill('M38 24h24l8-14H30zM36 30C14 44 8 62 12 76s70 18 76 0S86 44 64 30z', '#D9A441'), line('M36 27h28', 6), line('M63 53a13 14 0 1 0 0 23M37 61h18M37 69h16', 5)],
+    mirror: [line('M50 66v28', 11, '#C98F4B'), dot(50, 38, 33, '#C98F4B'), dot(50, 38, 25, '#D6F1FF'), line('M38 42l16-18M48 50l14-15', 5, '#fff')],
+    turbo: [fill(poly([[58, 2], [18, 56], [46, 56], [38, 98], [82, 40], [54, 40]], 5), '#FFC91F')],
+    gift: [fill(R(12, 40, 76, 48, 9), '#FF83C0'), fill(R(7, 28, 86, 18, 7), '#FF5DA2'), fill(R(43, 28, 14, 60, 0), '#fff'), line('M50 28C30 28 28 8 40 10s10 18 10 18 0-16 10-18 10 18-10 18z', 6, '#FF5DA2')],
+    tomato: [fill('M50 26c30-10 44 8 44 28S74 94 50 94 6 74 6 54s14-38 44-28z', '#F0483E'), fill(poly(ngon(5, 25, 0, 50, 27, 8), 3), '#2FBF71'), line('M50 26l4-14', 5, '#2FBF71'), line('M20 54q0-10 8-14', 6, '#fff', 0.6)],
+    pie: [fill('M10 56h80L78 86a8 8 0 0 1-7 5H29a8 8 0 0 1-7-5z', '#D98E4A'), line('M34 62l4 24M50 62v24M66 62l-4 24', 4, '#A8622A'), fill('M8 56c-4-14 8-18 14-18 0-14 16-18 28-24 0 12 16 8 18 20 14 0 26 8 24 22z', '#FFF6E8'), dot(52, 14, 9, '#F0483E')],
+    slipper: [fill('M6 66C4 50 16 30 40 34c22 4 28 14 46 16 10 2 12 20 2 24-20 8-80 10-82-8z', '#4C9BFF'), fill('M6 66C2 46 18 28 42 34c10 3 6 26-4 32-10 5-28 4-32 0z', '#2B6CC4'), dot(26, 44, 9, '#fff')],
+    hen: [fill('M18 48c0-6 6-8 10-4 8 10 14 10 20 0 4-22 12-32 26-32 12 0 16 12 14 24-2 34-12 48-38 48C28 84 18 68 18 48z', '#fff'), line('M18 48c0-6 6-8 10-4 8 10 14 10 20 0 4-22 12-32 26-32 12 0 16 12 14 24-2 34-12 48-38 48C28 84 18 68 18 48z', 3), fill('M62 13c-4-10 6-12 8-6 4-6 12-2 8 6z', '#F0483E'), fill(poly([[87, 22], [100, 29], [87, 34]], 3), '#FF9330'), dot(77, 24, 3.6, INK), line('M44 84v12M56 84v12', 4.5, '#FF9330')],
+    kiss: [fill('M50 34C58 18 72 22 94 46 80 66 66 80 50 80S20 66 6 46C28 22 42 18 50 34z', '#FF3D7F'), line('M12 47q19 4 38 0t38 0', 5, '#A3124A')],
+    crown: [fill(poly([[8, 84], [2, 26], [28, 50], [50, 10], [72, 50], [98, 26], [92, 84]], 7), '#FFC91F'), line(poly([[8, 84], [2, 26], [28, 50], [50, 10], [72, 50], [98, 26], [92, 84]], 7), 5, INK), dot(50, 62, 7, '#FF5D5D')],
+    mess_tomato: [fill('M50 8c8 12 20-2 28 8s0 18 12 24 4 18 0 26-14 4-20 14-16 0-24 8-18-6-26-8-4-16-12-22 2-18 0-28 14-6 20-12S44 0 50 8z', '#F0483E'), dot(38, 40, 5, '#FFC0A8'), dot(60, 54, 5, '#FFC0A8'), line('M30 84v12M66 82v16', 9, '#F0483E')],
+    mess_pie: [fill(wavy(8, 40, 6), '#FFF6E8'), fill(wavy(6, 20, 4, 46, 44), '#FFE2B8'), dot(64, 30, 7, '#F0483E'), line('M34 84v12M62 86v10', 10, '#FFF6E8')],
+    mess_slipper: [fill(poly(ngon(9, 48, 0, 50, 50, 28), 4), '#FFC91F'), line('M32 38l36 24M68 38L32 62', 9, INK)],
+    mess_hen: [fill('M20 20q18-6 22 14-18 6-22-14zM80 26q-20 0-20 18 18 2 20-18zM24 74q4-20 24-14-4 20-24 14zM74 82q-20-2-18-20 18 2 18 20z', '#fff'), line('M20 20q18-6 22 14-18 6-22-14zM80 26q-20 0-20 18 18 2 20-18zM24 74q4-20 24-14-4 20-24 14zM74 82q-20-2-18-20 18 2 18 20z', 3)],
+    mess_kiss: [fill('M50 34C58 18 72 22 94 46 80 66 66 80 50 80S20 66 6 46C28 22 42 18 50 34z', '#FF3D7F', 0.85), line('M12 47q19 4 38 0t38 0', 6, '#fff')],
+
     // ---------- objetos de las partidas ----------
     potato: [fill('M12 58C8 36 26 14 50 18c12 2 20-2 30 6 18 14 14 46-4 58S16 82 12 58z', '#D98E4A'), fill(C(38, 38, 4, 3) + C(66, 34, 3) + C(72, 60, 4, 3) + C(34, 68, 3), '#A8622A'), line('M62 20c0-10 6-14 14-15', 6)],
     spark: [fill(poly(ngon(8, 48, 0, 50, 50, 24), 3), '#FFC02E'), fill(poly(ngon(8, 27, 0.39, 50, 50, 14), 2), '#fff')],
@@ -136,7 +169,25 @@
   var body = function (i) { return BODIES[i] || BODIES[0]; }, safe = function (c) { return /^#[0-9A-Fa-f]{6}$/.test(c) ? c : '#C4C6D0'; };
   function icon(name, cls) { return wrap('art ' + (cls || ''), markup(D[name] || [])); }
   /** Personaje de un jugador: { avatar, color }. */
-  function who(p, mood, cls, look) { var b = body(p.avatar); return wrap('who ' + (mood || 'idle') + ' ' + (cls || ''), '<path class="bd" d="' + b.d + '" fill="' + safe(p.color) + '"/><g class="fc">' + markup(faceLayers(b, mood, look)) + '</g>'); }
+  /** El mismo color, más hondo: es el canto que da volumen a cada personaje. */
+  var deeps = {};
+  function deep(c) { if (!deeps[c]) { var v = parseInt(safe(c).slice(1), 16), f = function (s) { return Math.round(((v >> s) & 255) * 0.76); }; deeps[c] = 'rgb(' + f(16) + ',' + f(8) + ',' + f(0) + ')'; } return deeps[c]; }
+  var LID = 'translate(3.5 0) scale(.93)';
+  function blush(b, x, y) { return fill(C(n(x - b.g - 10), n(y + 11), 5.500, 3.600) + C(n(x + b.g + 10), n(y + 11), 5.500, 3.600), '#FF5D7A', 0.32); }
+  function hat(p, b) {
+    if (p.hat === 'crown') return '<g class="hat" transform="translate(27 ' + (b.t - 33) + ') scale(.46)">' + markup(D.crown) + '</g>';
+    if (p.hat === 'nose') return '<circle class="hat" cx="50" cy="' + (b.y + 8) + '" r="7.5" fill="#F0483E" stroke="#15151F" stroke-width="2"/>';
+    return '';
+  }
+  function who(p, mood, cls, look) {
+    var b = body(p.avatar), soft = mood === 'happy' || mood === 'smile' || mood === 'wow' ? [blush(b, 50, b.y)] : [];
+    return wrap('who ' + (mood || 'idle') + ' ' + (cls || ''), '<path class="bs" d="' + b.d + '" fill="' + deep(p.color) + '"/><path class="bd" d="' + b.d + '" transform="' + LID + '" fill="' + safe(p.color) + '"/><g class="fc">' + markup(soft.concat(faceLayers(b, mood, look))) + '</g>' + hat(p, b));
+  }
+
+  /** Rayos de fiesta para las pantallas a todo color. */
+  function rays() { var d = ''; for (var i = 0; i < 14; i++) { var a = i / 14 * Math.PI * 2, b = a + Math.PI / 14; d += 'M50 50L' + n(50 + Math.cos(a) * 75) + ' ' + n(50 + Math.sin(a) * 75) + 'L' + n(50 + Math.cos(b) * 75) + ' ' + n(50 + Math.sin(b) * 75) + 'z'; } return wrap('rays', '<path d="' + d + '" fill="#fff"/>'); }
+  /** Silueta suelta de un personaje, para los fondos. */
+  function shape(i, cls) { return wrap('shape ' + cls, '<path d="' + body(i).d + '"/>'); }
 
   // ---------- salida canvas ----------
   var cache = {}, path = function (d) { return cache[d] || (cache[d] = new Path2D(d)); };
@@ -154,11 +205,13 @@
     o = o || {}; var b = body(p.avatar);
     at(c, x, y, size, o.rot, o.squash, function () {
       if (o.ring) { c.strokeStyle = o.ring; c.lineWidth = 16; c.lineJoin = 'round'; c.stroke(path(b.d)); }
-      c.fillStyle = p.color; c.fill(path(b.d));
+      c.fillStyle = deep(p.color); c.fill(path(b.d));
+      c.save(); c.translate(3.5, 0); c.scale(0.93, 0.93); c.fillStyle = p.color; c.fill(path(b.d)); c.restore();
       // La mirada se redondea para no crear infinitas rutas en caché.
       var lx = o.look ? Math.round(o.look[0] * 3) / 3 : 0, ly = o.look ? Math.round(o.look[1] * 3) / 3 : 0, k = p.avatar + (o.mood || '') + lx + ',' + ly;
       lay(c, FACES[k] || (FACES[k] = faceLayers(b, o.mood, [lx, ly])));
+      if (p.hat === 'crown') { c.save(); c.translate(27, b.t - 33); c.scale(0.46, 0.46); lay(c, D.crown); c.restore(); } else if (p.hat === 'nose') { c.fillStyle = '#F0483E'; c.beginPath(); c.arc(50 + lx * 6, b.y + 8 + ly * 5, 7.5, 0, 7); c.fill(); }
     });
   }
-  window.ART = { INK: INK, SHAPES: BODIES.length, icon: icon, who: who, paint: paint, paintWho: paintWho, names: Object.keys(D), path: path, body: body };
+  window.ART = { INK: INK, SHAPES: BODIES.length, icon: icon, who: who, paint: paint, paintWho: paintWho, rays: rays, shape: shape, names: Object.keys(D), path: path, body: body };
 })();

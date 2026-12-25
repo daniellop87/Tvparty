@@ -15,7 +15,8 @@
       if (m.t === 'hello') { info = m; TP.store.set('tv', m.token); }
       else if (m.t === 'room') { var was = room; room = m; onRoom(was); }
       else if (m.t === 'view') show(m.v);
-      else if (m.t === 'rt') { if (m.k === 'done') { done = m.ids; SFX.play('done'); drawBars(); } else if (current && current.rt) current.rt(m); }
+      else if (m.t === 'rt') { if (m.k === 'done') { done = m.ids; SFX.play('done'); drawBars(); if (current && current.done) current.done(done); } else if (current && current.rt) current.rt(m); }
+      else if (m.t === 'throw') toss(m);
       else if (m.t === 'toast' || m.t === 'err') TP.toast(m.m);
       else if (m.t === 'replaced') { link.stop(); clear(); flood(null); fill(top); fill(bars); fill(scene, h('div.big', null, h('h1', null, 'La sala se ha abierto en otra pantalla'), h('p', null, 'Recarga esta página para traerla aquí.'))); }
     },
@@ -30,7 +31,32 @@
   function flood(color, now) {
     floodEl.className = (color ? 'on' : '') + (now ? ' now' : '');
     if (color) floodEl.style.backgroundColor = color;
-    app.classList.toggle('dark', color === ART.INK);
+    app.classList.toggle('dark', color === ART.INK); app.classList.toggle('full', !!color);
+  }
+  // Siluetas enormes y casi transparentes: dan profundidad sin distraer.
+  var deco = $('deco'); [3, 8, 0, 6, 9].forEach(function (s, i) { deco.appendChild(ART.shape(s, 's' + i)); });
+
+  // ---------- lanzamientos entre jugadores ----------
+  var flying = 0, HIT = { tomato: 'splat', pie: 'splat', slipper: 'smack', hen: 'cluck', kiss: 'kiss' };
+  /** El dibujo más grande y visible de ese jugador en la pantalla. */
+  function spot(id) {
+    var best = null, area = 0;
+    Array.prototype.forEach.call(document.querySelectorAll('[data-p="' + id + '"]'), function (e) { var b = e.getBoundingClientRect(), a = b.width * b.height; if (a > area && b.right > 0 && b.left < innerWidth && b.top < innerHeight && b.bottom > 0) { best = e; area = a; } });
+    return best;
+  }
+  function toss(m) {
+    if (flying > 14) return;
+    var a = spot(m.from), b = spot(m.to), ar = a && a.getBoundingClientRect(), br = b && b.getBoundingClientRect(), rem = parseFloat(document.documentElement.style.fontSize), z = 5 * rem;
+    var x0 = ar ? ar.left + ar.width / 2 : innerWidth * Math.random(), y0 = ar ? ar.top + ar.height / 2 : innerHeight, x1 = br ? br.left + br.width / 2 : innerWidth / 2, y1 = br ? br.top + br.height / 2 : innerHeight * 0.4;
+    var e = ART.icon(m.k, 'toss'), t0 = null, up = 9 * rem + Math.abs(x1 - x0) * 0.25; e.style.width = e.style.height = z + 'px'; document.body.appendChild(e); flying++; SFX.play('whoosh');
+    requestAnimationFrame(function step(t) {
+      t0 = t0 || t; var f = Math.min(1, (t - t0) / 620);
+      e.style.transform = 'translate(' + (x0 + (x1 - x0) * f - z / 2) + 'px,' + (y0 + (y1 - y0) * f - Math.sin(f * Math.PI) * up - z / 2) + 'px) rotate(' + f * 540 + 'deg)';
+      if (f < 1) return requestAnimationFrame(step);
+      document.body.removeChild(e); flying--; SFX.play(HIT[m.k]);
+      var w = Math.max(4.4 * rem, br ? br.width * 1.05 : 0), s = ART.icon('mess_' + m.k, 'mess ' + m.k); s.style.width = s.style.height = w + 'px'; s.style.left = x1 - w / 2 + 'px'; s.style.top = y1 - w / 2 + 'px'; document.body.appendChild(s); setTimeout(function () { document.body.removeChild(s); }, 2300);
+      if (b) { b.classList.remove('ouch'); void b.offsetWidth; b.classList.add('ouch'); }
+    });
   }
   window.TV = { P: P, game: game, flood: flood };
 
@@ -59,6 +85,7 @@
   }
   function rounds(r) { var l = []; for (var i = 1; i <= r[1]; i++) l.push(h('i' + (i < r[0] ? '.past' : i === r[0] ? '.now' : ''))); return h('span.rounds', { 'aria-label': 'Ronda ' + r[0] + ' de ' + r[1] }, l); }
 
+  function tag(id, e) { e.setAttribute('data-p', id); return e; }
   // ---------- la fila de jugadores ----------
   function drawBars() {
     if (!room || !info) return;
@@ -68,7 +95,7 @@
       if (up) risen[p.id] = 1;
       var note = !p.on ? 'sin conexión' : lobby || room.phase === 'final' ? (p.stars ? p.stars + (p.stars === 1 ? ' estrella' : ' estrellas') : p.id === room.vip ? 'elige el juego' : 'dentro') : String(p.score);
       return h('div.pl' + (up ? '.up' : '') + (fresh ? '.fresh' : '') + (wait ? '.wait' : '') + (p.on ? '' : '.off') + (lobby && p.id === room.vip ? '.vip' : ''), null,
-        ART.who(p, !p.on ? 'sleep' : up ? 'happy' : lobby ? 'smile' : 'idle', '', wait ? [0, -1] : null), h('b', null, p.name), h('small', null, note));
+        tag(p.id, ART.who(p, !p.on ? 'sleep' : up ? 'happy' : lobby ? 'smile' : 'idle', '', wait ? [0, -1] : null)), h('b', null, p.name), h('small', null, note));
     });
     if (lobby) for (var i = list.length; i < info.max; i++) out.push(h('div.pl.free', null, h('i')));
     fill(bars, out);
@@ -122,7 +149,7 @@
     var ok = k === 'Enter' || code === 13;
     if (room.phase === 'lobby') {
       if (ok) { e.preventDefault(); if (!was) return setTimeout(refresh, 200); return cmd('start'); }
-      var step = { 37: -1, 38: -8, 39: 1, 40: 8 }[code]; if (!step) return;
+      var step = { 37: -1, 38: -10, 39: 1, 40: 10 }[code]; if (!step) return;
       e.preventDefault();
       var i = info.games.indexOf(game(room.selected)) + step;
       if (i >= 0 && i < info.games.length) { SFX.play('move'); cmd('select', { game: info.games[i].id }); }

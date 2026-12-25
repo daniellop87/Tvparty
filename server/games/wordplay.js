@@ -3,7 +3,7 @@ import { IMPOSTOR } from '../content/words.js';
 import TRIVIA from '../content/trivia.js';
 import { shuffle, sample, int, norm } from '../stage.js';
 import { loadWords } from './words.js';
-import { teamsOf, TEAM } from './sprint.js';
+import { openTeams, closeTeams, TEAM } from './crew.js';
 
 // ---------- crucigrama ----------
 /** Cruza tantas palabras como pueda en una rejilla de W × H. Devuelve [{ w, clue, x, y, dir }]. */
@@ -258,11 +258,9 @@ export const letters = {
 
 // ---------- adivinar por equipos ----------
 const guessing = (o) => ({
-  ...o, min: 4, tag: 'Adivinar',
+  ...o, min: 4, tag: 'Equipos',
   async run(g) {
-    const team = teamsOf(g), crew = [0, 1].map((t) => g.players.filter((p) => team.get(p.id) === t)), score = [0, 0], next = [0, 0];
-    const turns = 2 * g.len(1, 2, 3), teams = Object.fromEntries(team);
-    await g.show({ type: 'teams', teams }, 5000, (p) => ({ type: 'wait', title: `Equipo ${TEAM[team.get(p.id)]}`, sub: 'Sentaos juntos', team: team.get(p.id) }));
+    const T = await openTeams(g), { team, teams, crew } = T, score = [0, 0], next = [0, 0], turns = 2 * g.len(1, 2, 3);
     for (let i = 0; i < turns; i++) {
       const t = i % 2; g.round = [i + 1, turns];
       const on = crew[t].filter((p) => p.connected); if (!on.length) continue;
@@ -289,10 +287,7 @@ const guessing = (o) => ({
       });
       await g.show({ ...view, over: true, title: `+${log.filter((e) => e.kind === 'ok').length}` }, 5000, { type: 'wait', title: '¡Tiempo!', sub: 'Mira la tele' });
     }
-    const win = score[0] === score[1] ? -1 : score[0] > score[1] ? 0 : 1;
-    if (win >= 0) for (const p of crew[win]) g.award(p, 500);
-    g.round = null;
-    await g.show({ type: 'teams', teams, score, win }, 5000, (p) => ({ type: 'wait', title: win < 0 ? 'Empate' : team.get(p.id) === win ? '¡Victoria!' : 'Derrota', sub: `${score[0]} – ${score[1]}`, ok: team.get(p.id) === win }));
+    await closeTeams(g, T, score);
   },
 });
 export const taboo = guessing({
@@ -308,12 +303,11 @@ export const mime = guessing({
 
 // ---------- trivial por equipos ----------
 export const duel = {
-  id: 'duel', name: 'Trivial por equipos', min: 2, tag: 'Saber', kids: true,
+  id: 'duel', name: 'Trivial por equipos', min: 2, tag: 'Equipos', kids: true,
   pitch: 'Dos equipos, una pregunta. Poneos de acuerdo, y rápido.',
   how: ['El móvil te dice tu equipo.', 'Hablad y votad: cuenta la respuesta más votada del equipo.', 'Punto para cada equipo que acierte. Gana quien sume más.'],
   async run(g) {
-    const team = teamsOf(g), teams = Object.fromEntries(team), score = [0, 0], qs = g.deal('trivia', g.kids ? TRIVIA.filter((q) => q[5]) : TRIVIA, g.len(5, 8, 12));
-    await g.show({ type: 'teams', teams }, 5000, (p) => ({ type: 'wait', title: `Equipo ${TEAM[team.get(p.id)]}`, sub: 'Hablad entre vosotros antes de votar', team: team.get(p.id) }));
+    const T = await openTeams(g, 'Hablad entre vosotros antes de votar'), { team } = T, score = [0, 0], qs = g.deal('trivia', g.kids ? TRIVIA.filter((q) => q[5]) : TRIVIA, g.len(5, 8, 12));
     for (const [i, q] of qs.entries()) {
       g.round = [i + 1, qs.length];
       const opts = shuffle(q.slice(1, 5)).map((label, k) => ({ id: 'ABCD'[k], mark: k, label })), right = opts.find((o) => o.label === q[1]).id;
@@ -329,9 +323,6 @@ export const duel = {
         const ok = pick[team.get(p.id)] === right; return { type: 'wait', title: ok ? '¡Punto!' : 'Sin punto', sub: ok ? 'Tu equipo ha acertado' : `Era: ${q[1]}`, ok, team: team.get(p.id) };
       });
     }
-    const win = score[0] === score[1] ? -1 : score[0] > score[1] ? 0 : 1;
-    if (win >= 0) for (const p of g.active) if (team.get(p.id) === win) g.award(p, 800);
-    g.round = null;
-    await g.show({ type: 'teams', teams, score, win }, 5000, (p) => ({ type: 'wait', title: win < 0 ? 'Empate' : team.get(p.id) === win ? '¡Victoria!' : 'Derrota', sub: `${score[0]} – ${score[1]}`, ok: team.get(p.id) === win }));
+    await closeTeams(g, T, score, { bonus: 800 });
   },
 };

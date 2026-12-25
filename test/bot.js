@@ -1,6 +1,7 @@
 import WebSocket from 'ws';
 import { createServer } from '../server/index.js';
 
+import { solve } from '../server/games/boggle.js';
 import { CROSS, FIVE } from '../server/content/wordplay.js';
 
 const WORDS = CROSS.map((c) => c[0]);
@@ -44,6 +45,7 @@ export class Bot extends Client {
   play(ms = 60) {
     this.iv = setInterval(() => {
       const v = this.view; if (!v) return;
+      if (Math.random() < 0.02 && this.room) this.send({ t: 'throw', to: pick(this.room.players).id, k: pick(['tomato', 'pie', 'slipper', 'hen', 'kiss']) });
       const go = (x) => this.send({ t: 'in', v: x, a: v.ask });
       switch (v.type) {
         case 'choice': go(pick(v.options).id); break;
@@ -66,6 +68,13 @@ export class Bot extends Client {
         case 'soup': go({ a: [r(v.S), r(v.S)], b: [r(v.S), r(v.S)] }); break;
         case 'hidden': go(pick(FIVE)); break;
         case 'letters': go(v.tiles.slice(0, 3 + r(3)).join('')); break;
+        case 'boggle': {
+          if (this.cells !== v.cells) { this.cells = v.cells; this.paths = [...solve(v.cells, v.S).values()].filter((p) => p.length < 7); }
+          if (v.powers.length && Math.random() < 0.3) go({ use: pick(v.powers), to: pick(v.rank)[0] }); else if (Math.random() < 0.25) go({ w: Math.random() < 0.8 ? pick(this.paths) : [0, 1, 2] }); break;
+        }
+        case 'clue': go({ w: pick(['cosa', 'verano', 'grande', 'cocina']), n: 1 + r(v.max) }); break;
+        case 'codes': { const free = v.words.map((w, i) => i).filter((i) => !v.words[i].s); go(v.stop && Math.random() < 0.1 ? 'stop' : pick(free)); break; }
+        case 'wave': go(v.mode === 'clue' ? 'café' : { x: r(100), ok: Math.random() < 0.1 }); break;
         case 'bomb': go({ typing: 'ca' }); go({ word: pick(['casa', 'perro', 'mapa', 'tomate', 'camino', 'pelota', 'sombrero', 'cantar']) }); break;
       }
     }, ms);

@@ -4,7 +4,7 @@
   var h = TP.h, fill = TP.fill, INK = ART.INK, GOLD = TP.TEAM[0];
   var S = window.SCENES = {};
   var P = function (id) { return TV.P(id); };
-  var who = function (id, mood, cls) { return ART.who(P(id), mood, cls); };
+  var who = function (id, mood, cls) { var e = ART.who(P(id), mood, cls); e.setAttribute('data-p', id); return e; };
   var keys = function (o) { return Object.keys(o); };
   /** Jugador en línea: personaje, nombre y un dato. */
   var chip = function (id, note, mood) { return h('span.chip', null, who(id, mood), P(id).name, note != null ? h('b', null, note) : null); };
@@ -45,7 +45,7 @@
   // ---------- pantallas de texto ----------
   S.intro = function (v, root) {
     var g = TV.game(v.game); TV.flood(g.color);
-    fill(root, h('div.intro', null, ART.icon(g.id), h('div', null, h('h1', null, g.name), h('ol', null, g.how.map(function (t, i) { return h('li', { style: { animationDelay: 0.25 + i * 0.14 + 's' } }, h('b', null, i + 1), h('span', null, t)); })))));
+    fill(root, ART.rays(), h('div.intro', null, ART.icon(g.id), h('div', null, h('h1', null, g.name), h('ol', null, g.how.map(function (t, i) { return h('li', { style: { animationDelay: 0.25 + i * 0.14 + 's' } }, h('b', null, i + 1), h('span', null, t)); })))));
   };
   S.big = function (v, root) { fill(root, h('div.big', null, v.art ? ART.icon(v.art) : v.ids ? h('div.trio', null, v.ids.slice(0, 5).map(function (i) { return who(i, 'happy'); })) : null, h('h1', null, v.title), v.sub ? h('p', null, v.sub) : null)); };
   S.order = function (v, root) { fill(root, h('div.big', null, h('h1', null, v.title), h('p', null, v.sub), h('ol.turns', null, v.ids.map(function (i, k) { return h('li', null, h('em', null, k + 1), who(i), P(i).name); })))); };
@@ -81,14 +81,14 @@
 
   /** Marcador: arranca con el orden anterior y las filas se recolocan a la vista. */
   S.board = function (v, root) {
-    var n = v.rows.length, hgt = Math.min(5.4, 37 / n), max = Math.max.apply(null, [1].concat(v.rows.map(function (r) { return r.score; })));
+    var n = v.rows.length, hgt = Math.min(5.2, (v.say ? 33 : 37) / n), max = Math.max.apply(null, [1].concat(v.rows.map(function (r) { return r.score; })));
     var old = v.rows.slice().sort(function (a, b) { return (b.score - b.gain) - (a.score - a.gain); }), els = [], raf, t0, tm;
     var list = h('div.rows', { style: { height: n * hgt + 'rem' } }, v.rows.map(function (r, i) {
       var before = r.score - r.gain, fillEl = h('i', { style: { backgroundColor: P(r.id).color, transform: 'scaleX(' + before / max + ')' } }), num = h('b', null, before);
       var el = h('div.row', { style: { height: hgt - 0.7 + 'rem', transform: 'translateY(' + old.indexOf(r) * hgt + 'rem)' } }, h('em', null, i + 1), who(r.id, i ? 'idle' : 'happy'), h('span.nm', null, P(r.id).name), h('span.track', null, fillEl), num, h('small', null, r.gain ? '+' + r.gain : ''));
       els.push({ el: el, bar: fillEl, num: num, a: before, b: r.score, y: i * hgt }); return el;
     }));
-    fill(root, h('div.board', null, list));
+    fill(root, h('div.board', null, v.say ? h('p.say', null, v.say) : null, list));
     tm = setTimeout(function () {
       SFX.play('board'); els.forEach(function (e) { e.el.style.transform = 'translateY(' + e.y + 'rem)'; e.bar.style.transform = 'scaleX(' + e.b / max + ')'; });
       (function f(t) { raf = requestAnimationFrame(f); if (!t) return; t0 = t0 || t; var k = Math.min(1, (t - t0) / 900), q = 1 - Math.pow(1 - k, 3); els.forEach(function (e) { e.num.textContent = Math.round(e.a + (e.b - e.a) * q); }); if (k === 1) cancelAnimationFrame(raf); })();
@@ -103,9 +103,9 @@
     var win = list.filter(function (x) { return x.place === 1; }), rest = list.filter(function (x) { return x.place !== 1; }), names = win.slice(0, 3).map(function (x) { return P(x.id).name; });
     TV.flood(win.length === 1 ? P(win[0].id).color : '#FFC91F');
     var note = function (r) { return champ ? r.stars + ' estrellas' : r.score + ' puntos'; };
-    fill(root, h('div.final' + (rest.length ? '' : '.alone'), null,
-      h('div.hero', null, h('div.trio.w' + Math.min(3, win.length), null, win.slice(0, 3).map(function (x) { return ART.who(Object.assign({}, P(x.id), { color: win.length === 1 ? '#FFFFFF' : P(x.id).color }), 'happy'); })),
-        h('small', null, champ ? 'Gana el maratón' : win.length > 1 ? 'Ganan' : 'Gana'), h('h1' + (win.length > 1 ? '.long' : ''), null, names.join(', ') || 'Nadie'), win[0] ? h('p', null, note(win[0]) + (champ ? '' : '  ·  +' + win[0].stars + ' estrellas')) : null),
+    fill(root, ART.rays(), h('div.final' + (rest.length ? '' : '.alone'), null,
+      h('div.hero', null, h('div.trio.w' + Math.min(3, win.length), null, win.slice(0, 3).map(function (x) { var e = ART.who(Object.assign({}, P(x.id), { hat: 'crown', color: win.length === 1 ? '#FFFFFF' : P(x.id).color }), 'happy'); e.setAttribute('data-p', x.id); return e; })),
+        h('small', null, champ ? 'Gana el maratón' : win[0] && !win[0].score ? 'Nadie ha puntuado' : win.length > 1 ? 'Ganan' : 'Gana'), h('h1' + (win.length > 1 ? '.long' : ''), null, (!champ && win[0] && !win[0].score ? 'Empate a cero' : names.join(', ')) || 'Nadie'), win[0] ? h('p', null, note(win[0]) + (champ ? '' : '  ·  +' + win[0].stars + ' estrellas')) : null),
       rest.length ? h('ol', null, rest.map(function (r, i) { return h('li', { style: { animationDelay: 0.5 + i * 0.07 + 's' } }, h('em', null, r.place), who(r.id, 'smile'), h('span', null, P(r.id).name), h('b', null, champ ? r.stars : r.score)); })) : null));
     root.appendChild(h('p.after', null, v.marathon && v.marathon.left ? 'Maratón: ' + (v.marathon.left === 1 ? 'queda un juego' : 'quedan ' + v.marathon.left + ' juegos') + '. El siguiente empieza enseguida' : 'Repetid o cambiad de juego desde el móvil'));
     var w = h('div.confetti'); root.appendChild(w);
@@ -175,19 +175,27 @@
     draw(); fill(root, h('div.panel', null, h('p.kicker', null, 'La palabra más larga'), h('div.tiles.nine', null, v.tiles.map(function (c, i) { return h('b', { style: { animationDelay: i * 0.06 + 's' } }, c.toUpperCase()); })), row));
     return { rt: function (m) { if (m.k === 'len') { len[m.id] = m.n; draw(); SFX.play('done'); } } };
   };
-  S.draw = function (v, root) {
-    var cv = h('canvas', { width: 1000, height: 1000 }), c = cv.getContext('2d'), strokes = v.strokes, feed = h('div.feed'), mask = h('div.mask');
+  /** Papel que repite los trazos que llegan de un móvil. */
+  function paper(strokes) {
+    var cv = h('canvas', { width: 1000, height: 1000 }), c = cv.getContext('2d');
     function line(s, from) { var p = s.p; c.strokeStyle = c.fillStyle = s.c; c.lineWidth = s.w; c.lineCap = c.lineJoin = 'round'; c.beginPath(); if (p.length === 2) { c.arc(p[0], p[1], s.w / 2, 0, 7); c.fill(); return; } c.moveTo(p[from], p[from + 1]); for (var i = from + 2; i < p.length; i += 2) c.lineTo(p[i], p[i + 1]); c.stroke(); }
     function all() { c.fillStyle = '#fff'; c.fillRect(0, 0, 1000, 1000); strokes.forEach(function (s) { line(s, 0); }); }
-    function say(m) { feed.insertBefore(h('div.msg' + (m.ok ? '.ok' : ''), null, who(m.id, m.ok ? 'happy' : 'idle'), h('span', null, m.ok ? P(m.id).name + ' lo ha acertado' : m.text)), feed.firstChild); }
-    function word(l) { fill(mask, l.map(function (x) { return x === ' ' ? h('i.sp') : h('i' + (x === '_' ? '' : '.on'), null, x === '_' ? '' : x); })); }
-    all(); v.feed.forEach(say); word(v.mask);
-    fill(root, h('div.draw', null, h('div.paper', null, cv), h('div.side', null, h('div.artist', null, who(v.artist, v.over && v.hit.length ? 'happy' : 'smile'), h('span', null, v.over ? 'La palabra era' : P(v.artist).name + ' dibuja')), mask, feed)));
-    if (v.over) SFX.play(v.hit.length ? 'good' : 'bad');
-    return { rt: function (m) {
+    all();
+    return { el: h('div.paper', null, cv), rt: function (m) {
       if (m.k === 'stroke') { strokes.push(m.s); line(m.s, 0); }
       else if (m.k === 'more') { var s = strokes[strokes.length - 1]; if (!s) return; var f = Math.max(0, s.p.length - 2); s.p = s.p.concat(m.p); line(s, f); }
       else if (m.k === 'undo') { strokes.pop(); all(); } else if (m.k === 'clear') { strokes = []; all(); }
+    } };
+  }
+  S.draw = function (v, root) {
+    var sheet = paper(v.strokes), feed = h('div.feed'), mask = h('div.mask');
+    function say(m) { feed.insertBefore(h('div.msg' + (m.ok ? '.ok' : ''), null, who(m.id, m.ok ? 'happy' : 'idle'), h('span', null, m.ok ? P(m.id).name + ' lo ha acertado' : m.text)), feed.firstChild); }
+    function word(l) { fill(mask, l.map(function (x) { return x === ' ' ? h('i.sp') : h('i' + (x === '_' ? '' : '.on'), null, x === '_' ? '' : x); })); }
+    v.feed.forEach(say); word(v.mask);
+    fill(root, h('div.draw', null, sheet.el, h('div.side', null, h('div.artist', null, who(v.artist, v.over && v.hit.length ? 'happy' : 'smile'), h('span', null, v.over ? 'La palabra era' : P(v.artist).name + ' dibuja')), mask, feed)));
+    if (v.over) SFX.play(v.hit.length ? 'good' : 'bad');
+    return { rt: function (m) {
+      if (/^(stroke|more|undo|clear)$/.test(m.k)) sheet.rt(m);
       else if (m.k === 'feed') { say(m.m); SFX.play(m.m.ok ? 'good' : 'move'); } else if (m.k === 'mask') word(m.mask);
     } };
   };
@@ -209,7 +217,7 @@
     var list = h('div.chips'); TV.flood(v.bg, true);
     fill(root, h('div.light', null, h('h1', null, v.label), list)); v.early.forEach(function (i) { list.appendChild(chip(i, 'fuera', 'dizzy')); });
     if (v.label === '¡Ya!') SFX.play('go'); else if (v.label !== 'Espera…') SFX.play('move');
-    return { rt: function (m) { if (m.k === 'early') { list.appendChild(chip(m.id, 'fuera', 'dizzy')); SFX.play('bad'); } if (m.k === 'hit') { list.appendChild(chip(m.id, m.t + ' ms', 'happy')); SFX.play('done'); } } };
+    return { rt: function (m) { if (m.k === 'early') { list.appendChild(chip(m.id, 'fuera', 'dizzy')); SFX.play('bad'); } if (m.k === 'hit') { list.appendChild(chip(m.id, m.ms + ' ms', 'happy')); SFX.play('done'); } } };
   };
   S.clock = function (v, root) {
     var marks = []; for (var i = 0; i < 60; i++) marks.push('M100 ' + (i % 5 ? 11 : 11) + 'V' + (i % 5 ? 16 : 22)); // cada raya se gira en su propio grupo
@@ -294,13 +302,13 @@
       if (v.field === 'island') {
         c.fillStyle = '#CFE0FF'; c.fillRect(0, 0, 160, 90);
         for (var i = 1; i < 6; i++) ring(c, 80, 45, R + i * 11 + Math.sin(now * 1.2 + i) * 0.8, 0.5, 'rgba(255,255,255,' + (0.95 - i * 0.15) + ')');
-        oval(c, 80, 47.2, R, R, '#9DBAF0'); disc(c, 80, 45, R, '#fff'); ring(c, 80, 45, R - 1.6, 0.5, '#E1E4EC'); ring(c, 80, 45, Math.min(12, R * 0.5), 0.5, '#E1E4EC');
+        disc(c, 80, 45.6, R + 2.4 + Math.sin(now * 1.6) * 0.5, 'rgba(255,255,255,.75)'); oval(c, 80, 47.4, R, R, '#E0BE86'); disc(c, 80, 45, R, '#FFEFCB'); ring(c, 80, 45, R - 1.6, 0.6, '#F3DCA8'); ring(c, 80, 45, Math.min(12, R * 0.5), 0.6, '#F3DCA8'); [[30, 0.7], [140, 0.55], [250, 0.8], [320, 0.45]].forEach(function (q) { disc(c, 80 + Math.cos(q[0]) * R * q[1], 45 + Math.sin(q[0]) * R * q[1], 0.7, '#EFD49A'); });
       } else if (v.field === 'yard') { c.fillStyle = '#fff'; c.fillRect(0, 0, 160, 90); c.fillStyle = '#DDE0E9'; for (var x = 5; x < 160; x += 10) for (var y = 5; y < 90; y += 10) { c.beginPath(); c.arc(x, y, 0.45, 0, 7); c.fill(); } }
       else if (v.field === 'pitch') {
         c.fillStyle = '#CDEED9'; c.fillRect(0, 0, 160, 90); c.fillStyle = '#C1E8CF'; for (var s = 0; s < 8; s += 2) c.fillRect(s * 20, 0, 20, 90);
         c.strokeStyle = '#fff'; c.lineWidth = 0.8; c.strokeRect(2, 2, 156, 86); c.beginPath(); c.moveTo(80, 2); c.lineTo(80, 88); c.moveTo(93, 45); c.arc(80, 45, 13, 0, 7); c.stroke(); c.strokeRect(2, 23, 18, 44); c.strokeRect(140, 23, 18, 44); disc(c, 80, 45, 1, '#fff');
         c.lineCap = 'round'; c.lineWidth = 2; [0, 1].forEach(function (t) { c.strokeStyle = TP.TEAM[t]; c.beginPath(); c.moveTo(t ? 158 : 2, 31); c.lineTo(t ? 158 : 2, 59); c.stroke(); }); c.lineCap = 'butt';
-      } else { c.fillStyle = INK; c.fillRect(0, 0, 160, 90); stars.forEach(function (q, i) { c.globalAlpha = 0.35 + 0.3 * Math.sin(now * 1.5 + i); disc(c, q[0], q[1], q[2], '#fff'); }); c.globalAlpha = 1; c.fillStyle = '#2A2A3A'; c.fillRect(0, 86.4, 160, 4); }
+      } else { c.fillStyle = INK; c.fillRect(0, 0, 160, 90); stars.forEach(function (q, i) { c.globalAlpha = 0.35 + 0.3 * Math.sin(now * 1.5 + i); disc(c, q[0], q[1], q[2], '#fff'); }); c.globalAlpha = 1; disc(c, 132, 18, 10, '#F4EFD9'); disc(c, 128, 15, 9.4, INK); oval(c, 30, 92, 46, 13, '#20202E'); oval(c, 122, 94, 58, 17, '#20202E'); c.fillStyle = '#2E2E42'; c.fillRect(0, 86.4, 160, 4); }
     }
     var b = board(root, 160, 90, function (c, dt, now) {
       var k = Math.min(1, dt * 22); if (v.field === 'island') R += (r - R) * k; ground(c, now);
@@ -339,11 +347,11 @@
   S.grid = function (v, root) {
     var cells = v.cells.slice(), heads = v.heads, drops = v.drops || [], W = v.W, H = v.H, tron = v.mode === 'tron', fx = sparks(), off = document.createElement('canvas'), q = tron ? 14 : 28, share = tron ? null : h('div.share');
     var soft = heads.map(function (p) { return [p[0], p[1], 0, 0]; });
-    off.width = W * q; off.height = H * q; var o = off.getContext('2d'), color = v.ids.map(function (i) { return P(i).color; }), tot = v.ids.map(function () { return 0; });
+    off.width = W * q; off.height = H * q; var o = off.getContext('2d'), color = v.teams ? TP.TEAM : v.ids.map(function (i) { return P(i).color; }), tot = color.map(function () { return 0; });
     // En «Pinta el suelo» cada casilla es una tesela con su junta; en las motos el trazo es continuo.
     function cell(i, val) { if (!tron) { if (cells[i]) tot[cells[i] - 1]--; if (val) tot[val - 1]++; } cells[i] = val; var x = i % W * q, y = Math.floor(i / W) * q; o.clearRect(x, y, q, q); if (!val) return; o.fillStyle = color[val - 1]; if (tron) o.fillRect(x, y, q, q); else { var g = 1.5, r = 6, s = q - g * 2; x += g; y += g; o.beginPath(); o.moveTo(x + r, y); o.arcTo(x + s, y, x + s, y + s, r); o.arcTo(x + s, y + s, x, y + s, r); o.arcTo(x, y + s, x, y, r); o.arcTo(x, y, x + s, y, r); o.fill(); } }
     var init = cells.slice(); cells = cells.map(function () { return 0; }); init.forEach(function (c, i) { if (c) cell(i, c); });
-    var shares = v.ids.map(function (id, i) { return h('i', { style: { backgroundColor: color[i] } }); }); if (share) root.appendChild(fill(share, shares));
+    var shares = color.map(function (id, i) { return h('i', { style: { backgroundColor: color[i] } }); }); if (share) root.appendChild(fill(share, shares));
     function bar() { if (share) shares.forEach(function (e, i) { e.style.width = tot[i] / (W * H) * 100 + '%'; }); }
     bar();
     var b = board(root, W, H, function (c, dt, now) {
@@ -355,7 +363,7 @@
         var s = soft[i], k = Math.min(1, dt * (tron ? 30 : 14)); if (Math.abs(p[0] - s[0]) + Math.abs(p[1] - s[1]) > 5) { s[0] = p[0]; s[1] = p[1]; } s[2] += ((p[0] - s[0]) * 2 - s[2]) * 0.3; s[3] += ((p[1] - s[1]) * 2 - s[3]) * 0.3; s[0] += (p[0] - s[0]) * k; s[1] += (p[1] - s[1]) * k; if (!p[2]) return;
         var pl = P(v.ids[i]), X = s[0] + 0.5, Y = s[1] + 0.5, look = [Math.max(-1, Math.min(1, s[2])), Math.max(-1, Math.min(1, s[3]))];
         if (tron) { c.globalAlpha = 0.22; disc(c, X, Y, 2.6, pl.color); c.globalAlpha = 1; } else oval(c, X, Y + 0.85, 0.7, 0.22, 'rgba(21,21,31,.25)');
-        ART.paintWho(c, pl, X, Y, tron ? 3.2 : 2.1, { look: look, ring: tron ? INK : '#fff' }); if (v.count) text(c, pl.name, X, Y - (tron ? 3 : 1.9), tron ? 2 : 1, tron ? '#fff' : INK, 700, tron ? INK : '#fff');
+        ART.paintWho(c, pl, X, Y, tron ? 3.2 : 2.1, { look: look, ring: tron ? INK : v.teams ? TP.TEAM[v.teams[v.ids[i]]] : '#fff' }); if (v.count) text(c, pl.name, X, Y - (tron ? 3 : 1.9), tron ? 2 : 1, tron ? '#fff' : INK, 700, tron ? INK : '#fff');
       });
       fx.draw(c, dt);
     });
@@ -366,5 +374,107 @@
       m.heads.forEach(function (p, i) { if (!p[2] && heads[i][2]) { fx.add(heads[i][0], heads[i][1], { art: 'bang', z: 9, d: 0.8 }); SFX.play('boom'); } });
       heads = m.heads; if (m.drops) drops = m.drops; bar();
     } };
+  };
+
+  // ---------- letras en guerra ----------
+  function tileGrid(cells, S, special) { var els = []; return { els: els, el: h('div.bgrid.s' + S, null, cells.map(function (c, i) { var e = h('b', { style: { animationDelay: i * 0.025 + 's' } }, h('i', null, c.toUpperCase())); els.push(e); return e; })), mark: function (sp) { els.forEach(function (e, i) { e.className = sp[i] || ''; }); } }; }
+  function track(cells, S, path, color) { var u = 100 / S, svg = TP.svg('svg', { viewBox: '0 0 100 100', class: 'trail' }); svg.appendChild(TP.svg('polyline', { points: path.map(function (i) { return (i % S + 0.5) * u + ',' + (Math.floor(i / S) + 0.5) * u; }).join(' '), stroke: color, pathLength: 1 })); return svg; }
+  S.boggle = function (v, root) {
+    var t = tileGrid(v.cells, v.S), rows = {}, list = h('div.wars'), feed = h('div.bfeed'), n = v.rank.length, hgt = Math.min(5.4, 41 / n);
+    t.mark(v.special || {});
+    v.rank.forEach(function (r) { var e = rows[r[0]] = { pts: h('b', null, 0), fx: h('span.fx'), nw: h('small') }; e.el = h('div.war', { style: { height: hgt - 0.6 + 'rem' } }, who(r[0]), h('span.nm', null, P(r[0]).name, e.nw), e.fx, e.pts); list.appendChild(e.el); });
+    function rank(l) { l.forEach(function (r, i) { var e = rows[r[0]]; if (!e) return; e.el.style.transform = 'translateY(' + i * hgt + 'rem)'; e.pts.textContent = r[1]; e.nw.textContent = r[2] + (r[2] === 1 ? ' palabra' : ' palabras'); e.el.className = 'war' + (i === 0 && r[1] ? '.top'.replace('.', ' ') : '') + r[3].map(function (k) { return ' x-' + k; }).join(''); var key = r[3].join(); if (e.key !== key) { e.key = key; fill(e.fx, r[3].map(function (k) { return ART.icon(k); })); } }); }
+    function ev(x, live) {
+      var word = x.p === 'word', el = h('div.ev' + (word ? '.w' : '.jab'), null, who(x.a, word ? 'happy' : 'wink'), h('span', null, word ? h('b', null, '+' + x.pts) : null, x.text), word ? null : ART.icon(x.p)); feed.insertBefore(el, feed.firstChild); while (feed.children.length > 6) feed.removeChild(feed.lastChild);
+      if (live) SFX.play(word ? 'done' : { ice: 'freeze', ink: 'splat', steal: 'evil', mirror: 'star', turbo: 'go', spin: 'evil' }[x.p]);
+    }
+    rank(v.rank); v.feed.slice().reverse().forEach(function (x) { ev(x); });
+    var box = h('div.bmid' + (v.rush ? '.rush' : ''), null, t.el); fill(root, h('div.bog', null, list, box, h('div.bside', null, h('p.kicker', null, 'En directo'), feed))); countOver(root, v);
+    return { rt: function (m) { if (m.k === 'rank') rank(m.rank); if (m.k === 'spec') { t.mark(m.special); } if (m.k === 'ev') ev(m.e, true); if (m.k === 'rush') { box.className = 'bmid rush'; root.appendChild(h('div.shout', null, h('b', null, 'Hora loca'), h('span', null, 'Todo vale doble'))); SFX.play('go'); } } };
+  };
+  S.boggled = function (v, root) {
+    var t = tileGrid(v.cells, v.S); v.path.forEach(function (i) { t.els[i].className = 'on'; }); if (v.path.length) t.el.appendChild(track(v.cells, v.S, v.path, '#2CC98B')); SFX.play('goal');
+    fill(root, h('div.bog.end', null, h('div.bmid', null, t.el), h('div.found', null, h('p.kicker', null, 'Había ' + v.count + ' palabras. Nadie vio…'), h('h1', null, v.word.toUpperCase() || 'Ninguna: las visteis todas'),
+      h('ol', null, v.tops.map(function (x, i) { return h('li', { style: { animationDelay: 0.2 + i * 0.07 + 's' } }, who(x.id, i ? 'smile' : 'happy'), h('span', null, P(x.id).name), h('em', null, x.word), h('small', null, x.n), h('b', null, x.score)); })))));
+  };
+
+  // ---------- equipos, segunda tanda ----------
+  S.codes = function (v, root) {
+    var votes = [], who2 = h('div.cl', null, who(v.id || keys({})[0], v.boom ? 'dizzy' : 'smile'), v.clue ? [h('b', null, v.clue.w), h('em', null, v.clue.n)] : h('span', null, P(v.id).name + ' ' + (v.say || '')));
+    var tiles = v.words.map(function (w, i) { var s = w.s != null ? w.s : v.key ? 'k' + v.key[i] : 'u', box = h('span.vt'); votes.push(box); return h('div.cd.c' + s + (v.last === i ? '.flip' : ''), null, w.s === 'x' ? ART.icon('bang') : null, h('b' + (w.w.length > 9 ? '.long' : ''), null, w.w), box); });
+    var side = function (t) { return h('div.cside' + (v.team === t && !v.over ? '.lit' : ''), null, ART.icon(t ? 'moon' : 'sun'), h('strong', null, v.left[t]), h('small', null, 'por encontrar')); };
+    function put(o) { votes.forEach(function (b, i) { fill(b, keys(o).filter(function (id) { return o[id] === i; }).map(function (id) { return who(id, 'smile'); })); }); }
+    if (v.votes) put(v.votes); if (v.last != null) SFX.play(v.boom ? 'boom' : v.words[v.last].s === String(v.team) ? 'good' : 'bad'); if (v.boom) TV.flood('#FF5D5D', true);
+    fill(root, v.over ? h('p.kicker.mid', null, 'Esto era lo que sabían los capitanes') : who2, h('div.codes', { style: { '--a': GOLD } }, side(0), h('div.cgrid', null, tiles), side(1)));
+    return { rt: function (m) { if (m.k === 'votes') { put(m.votes); SFX.play('move'); } } };
+  };
+  S.survey = function (v, root) {
+    var pot = h('b', null, v.pot), slabs = [], strikes = h('div.xs'), top = versus(v.score, v.team);
+    function slab(i, x, live) { var e = slabs[i]; e.className = 'slab' + (x ? ' on' + (x.by ? '' : ' late') : '') + (live ? ' flip' : ''); fill(e, x ? [x.by ? who(x.by, 'happy') : null, h('span', null, x.label), h('b', null, x.pts)] : h('i', null, i + 1)); }
+    function xs(n) { fill(strikes, [1, 2, 3].map(function (k) { return h('i' + (k <= n ? '.on' : '')); })); }
+    v.rows.forEach(function (x, i) { slabs.push(h('div')); slab(i, x); }); xs(v.strikes);
+    fill(root, top, h('div.survey', null, h('h1' + (v.q.length > 34 ? '.long' : ''), null, v.q), h('div.slabs', null, slabs), h('div.pot', null, v.steal && !v.over ? h('span.st', null, '¡A robar! Un solo intento') : v.steal ? null : strikes, h('span', null, 'Bote'), pot))); if (v.over) SFX.play('goal'); if (v.steal && !v.over) SFX.play('evil');
+    return { rt: function (m) {
+      if (m.k === 'open') { slab(m.i, m.row, true); pot.textContent = m.pot; SFX.play('good'); }
+      if (m.k === 'strike') { xs(m.n); SFX.play('bad'); var x = [], i; for (i = 0; i < m.n; i++) x.push(h('i')); var o = h('div.nope', null, h('div', null, x), h('span', null, who(m.by, 'sad'), '«' + m.text + '»')); root.appendChild(o); setTimeout(function () { if (o.parentNode) root.removeChild(o); }, 1500); }
+    } };
+  };
+  S.wave = function (v, root) {
+    var d = TP.dial(v.over ? v.target : null); d.needle(v.x); if (!v.clue) d.hide(); if (v.over) SFX.play(v.pts === 4 ? 'win' : v.pts ? 'good' : 'bad');
+    fill(root, versus(v.score, v.team), h('div.wave' + (v.over ? '.over' : ''), null, h('div.wq', null, who(v.id, v.over ? (v.pts > 2 ? 'happy' : v.pts ? 'smile' : 'dizzy') : 'smile'), v.clue ? h('h1', null, v.clue) : h('h1.dim', null, P(v.id).name + ' busca una pista')), d.el, h('div.ends', null, h('b', null, v.a), v.over ? h('em', null, v.pts ? '+' + v.pts : 'Nada', v.steal ? h('small', null, '+1 para el rival') : null) : v.bet ? h('span', null, '¿Más a la izquierda o a la derecha?') : null, h('b', null, v.b))));
+    return { rt: function (m) { if (m.k === 'needle') d.needle(m.x); } };
+  };
+  S.sketch = function (v, root) {
+    var sheets = v.strokes.map(paper), feed = h('div.feed'); function say(m) { feed.insertBefore(h('div.msg', null, who(m.id), h('span', null, m.text)), feed.firstChild); while (feed.children.length > 12) feed.removeChild(feed.lastChild); }
+    v.feed.forEach(say); if (v.over) SFX.play(v.win >= 0 ? 'win' : 'bad');
+    var side = function (t) { return h('div.sk' + (v.win === t ? '.won' : v.over ? '.lost' : ''), null, h('div.artist', null, ART.icon(t ? 'moon' : 'sun'), who(v.artists[t], v.win === t ? 'happy' : 'smile'), h('span', null, P(v.artists[t]).name), h('b', null, v.score[t])), sheets[t].el); };
+    fill(root, h('div.sketch', { style: { '--a': GOLD } }, side(0), h('div.side', null, h('p.kicker', null, v.over ? (v.by ? 'Lo adivinó ' + P(v.by).name : 'Nadie lo vio') : v.size + ' letras'), v.over ? h('h1', null, v.word) : null, feed), side(1)));
+    return { rt: function (m) { if (m.b != null) sheets[m.b].rt(m); else if (m.k === 'feed') { say(m.m); SFX.play('move'); } } };
+  };
+  S.boats = function (v, root) {
+    var crew = [0, 1].map(function (t) { return keys(v.teams).filter(function (id) { return v.teams[id] === t; }); }), pos = v.x.slice(), at = v.x.slice(), swing = [0, 0], who1 = [[], []], fx = sparks(), wake = [];
+    var b = board(root, 160, 74, function (c, dt, now) {
+      c.fillStyle = '#BFE3FF'; c.fillRect(0, 0, 160, 74); c.fillStyle = '#CFEBFF'; c.fillRect(0, 0, 160, 37); c.strokeStyle = 'rgba(255,255,255,.75)'; c.lineWidth = 0.7; c.lineCap = 'round';
+      for (var i = 0; i < 26; i++) { var wx = (i * 37 + Math.sin(now + i) * 2) % 160, wy = 5 + i * 17 % 68; c.beginPath(); c.moveTo(wx, wy); c.quadraticCurveTo(wx + 2, wy - 1.2, wx + 4, wy); c.quadraticCurveTo(wx + 6, wy + 1.2, wx + 8, wy); c.stroke(); }
+      c.setLineDash([2, 2]); c.beginPath(); c.moveTo(0, 37); c.lineTo(160, 37); c.stroke(); c.setLineDash([]);
+      for (i = 0; i < 24; i++) for (var j = 0; j < 2; j++) { c.fillStyle = (i + j) % 2 ? INK : '#fff'; c.fillRect(148 + j * 3, i * 3.1, 3, 3.1); }
+      wake = wake.filter(function (w) { w.t += dt; if (w.t > 1.2) return false; c.globalAlpha = 0.6 * (1 - w.t / 1.2); disc(c, w.x, w.y, 1 + w.t * 2.6, '#fff'); c.globalAlpha = 1; return true; });
+      [0, 1].forEach(function (t) {
+        at[t] += (pos[t] - at[t]) * Math.min(1, dt * 7); swing[t] = Math.max(0, swing[t] - dt * 3); var n = crew[t].length, len = Math.max(20, n * 8 + 8), nose = 57 + at[t] / v.goal * 91, y = (t ? 56 : 20) + Math.sin(now * 2 + t * 2) * 0.6, x0 = nose - len, col = TP.TEAM[t];
+        oval(c, nose - len / 2, y + 9, len / 2, 2.4, 'rgba(21,60,110,.16)');
+        crew[t].forEach(function (id, k) { var x = x0 + 7 + k * 8, up = who1[t].indexOf(id) >= 0 ? swing[t] : 0; ART.paintWho(c, P(id), x - up * 1.6, y - 2.4, 9.4, { look: [1, 0], mood: v.win === t ? 'happy' : v.win >= 0 && v.win !== t ? 'dizzy' : up > 0.5 ? 'wow' : '', rot: -up * 0.3 }); });
+        c.fillStyle = col; c.beginPath(); c.moveTo(x0 - 1, y + 1); c.lineTo(nose + 1, y + 1); c.quadraticCurveTo(nose - 3, y + 9.4, nose - 10, y + 9.4); c.lineTo(x0 + 6, y + 9.4); c.quadraticCurveTo(x0, y + 8, x0 - 1, y + 1); c.fill(); c.fillStyle = t ? '#fff' : INK; c.globalAlpha = 0.85; c.fillRect(x0 + 1, y + 3, len - 4, 0.8); c.globalAlpha = 1;
+        crew[t].forEach(function (id, k) { var x = x0 + 9 + k * 8, up = who1[t].indexOf(id) >= 0 ? swing[t] : 0, a = 0.5 - up * 1.1; c.strokeStyle = '#8D5A34'; c.lineWidth = 1; c.beginPath(); c.moveTo(x, y + 2); c.lineTo(x - Math.sin(a) * 12, y + 2 + Math.cos(a) * 11); c.stroke(); disc(c, x - Math.sin(a) * 12, y + 2 + Math.cos(a) * 11, 1.5, '#8D5A34'); });
+        ART.paint(c, t ? 'moon' : 'sun', x0 - 7, y + 3, 7, 0, t ? null : { a: '#F0A800' });
+      });
+      fx.draw(c, dt);
+    });
+    countOver(root, v); if (v.win >= 0) { SFX.play('win'); root.appendChild(h('div.shout', null, h('b', null, 'Gana ' + TP.TEAMS[v.win]))); }
+    return { stop: b.stop, rt: function (m) { if (m.k !== 'row') return; pos[m.b] = m.x; swing[m.b] = 1; who1[m.b] = m.ids; var n = 57 + m.x / v.goal * 91, y = m.b ? 56 : 20; for (var i = 0; i < 4; i++) wake.push({ x: n - 14 - i * 7, y: y + 10 + Math.random() * 3, t: 0 }); if (crew[m.b].length > 1) fx.add(n + 14, y + 3, { s: m.q === 1 ? '¡A la vez!' : Math.round(m.q * 100) + ' %', z: m.q === 1 ? 5 : 3.4, d: 0.8, c: m.q === 1 ? INK : '#E03E3E' }); SFX.play(m.q === 1 ? 'hit' : 'move'); } };
+  };
+
+  // ---------- manos largas ----------
+  S.heist = function (v, root) {
+    var el = {}, timers = [], cap = h('h1', null, v.title), wrap = h('div.houses' + (v.ids.length > 5 ? '.two' : ''));
+    v.ids.forEach(function (id) { var e = el[id] = { face: h('span'), cash: h('b', null, (v.was || v.money)[id]) }; fill(e.face, who(id, v.over ? 'idle' : 'smile')); e.el = h('div.house', null, h('div.home', null, e.face), h('span.nm', null, P(id).name), e.cash); wrap.appendChild(e.el); });
+    var half = Math.ceil(v.ids.length / 2), rows = v.ids.length > 5 ? [v.ids.slice(0, half), v.ids.slice(half)] : [v.ids, []], pack = function (l) { return h('div.hrow', null, l.map(function (id) { return el[id].el; })); };
+    fill(root, h('div.heist', null, pack(rows[0]), h('div.cap', null, cap), pack(rows[1])));
+    var mood = function (id, m) { if (el[id]) { fill(el[id].face, who(id, m)); el[id].el.className = 'house act'; } }, calm = function () { v.ids.forEach(function (id) { el[id].el.className = 'house'; }); };
+    if (v.over) {
+      (v.plays || []).forEach(function (p, i) { timers.push(setTimeout(function () {
+        calm(); cap.textContent = p.text; cap.className = ''; void cap.offsetWidth; cap.className = 'pop' + (p.text.length > 46 ? ' long' : '');
+        if (p.kind === 'steal') { mood(p.a, 'happy'); mood(p.b, 'sad'); SFX.play('evil'); hop(p.b, p.a, 'steal'); } else if (p.kind === 'trap') { mood(p.a, 'dizzy'); mood(p.b, 'happy'); SFX.play('smack'); hop(p.b, p.a, 'slipper'); } else { mood(p.a, p.kind === 'asleep' ? 'sleep' : 'sad'); SFX.play('move'); }
+      }, 700 + i * 1300)); });
+      timers.push(setTimeout(function () { calm(); v.ids.forEach(function (id) { var d = v.money[id] - v.was[id]; el[id].cash.textContent = v.money[id]; el[id].el.className = 'house ' + (d > 0 ? 'up' : d < 0 ? 'down' : ''); if (d) el[id].el.appendChild(h('small.delta', null, (d > 0 ? '+' : '−') + Math.abs(d))); }); cap.textContent = 'Amanece y salen las cuentas'; cap.className = 'pop'; SFX.play('board'); }, 900 + (v.plays || []).length * 1300));
+    } else SFX.play('evil');
+    function hop(a, b, art) { var x = el[a].el.getBoundingClientRect(), y = el[b].el.getBoundingClientRect(), e = ART.icon(art, 'hop'); e.style.left = x.left + x.width / 2 + 'px'; e.style.top = x.top + x.height / 3 + 'px'; root.appendChild(e); void e.offsetWidth; e.style.transform = 'translate(' + (y.left + y.width / 2 - x.left - x.width / 2) + 'px,' + (y.top + y.height / 3 - x.top - x.height / 3) + 'px) rotate(360deg)'; timers.push(setTimeout(function () { if (e.parentNode) root.removeChild(e); }, 800)); }
+    return { stop: function () { timers.forEach(clearTimeout); }, done: function (ids) { ids.forEach(function (id) { if (el[id]) el[id].el.className = 'house ready'; }); } };
+  };
+
+  // ---------- gala de premios ----------
+  S.awards = function (v, root) {
+    TV.flood('#FFC91F'); var timers = [];
+    fill(root, ART.rays(), h('h1.gala', null, 'Gala de premios'), h('div.awards', null, v.list.map(function (m, i) { timers.push(setTimeout(function () { SFX.play('goal'); }, 500 + i * 1500)); return h('div.aw', { style: { animationDelay: 0.5 + i * 1.5 + 's' } }, h('div.medal', null, ART.icon(m.art)), h('h2', null, m.title), who(m.id, 'happy'), h('b', null, P(m.id).name), h('p', null, m.why), h('small', null, '+1 estrella')); })));
+    SFX.play('drum'); return { stop: function () { timers.forEach(clearTimeout); } };
   };
 })();

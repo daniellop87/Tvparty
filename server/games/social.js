@@ -172,3 +172,48 @@ export const impostor = {
     }
   },
 };
+
+// ---------- manos largas ----------
+const HEIST = {
+  steal: ['{a} vacía la hucha de {b}: +{n}', '{b} dormía. {a} no: +{n}', '{a} se lleva {n} de casa de {b} silbando', '{b} pregunta quién ha sido. {a} mira al techo: +{n}'],
+  trap: ['{b} esperaba a {a} con la zapatilla: −{n}', '{a} tropieza con la alarma de {b}: −{n}', '{b} pilla a {a} con las manos en la masa: −{n}'],
+  bored: ['{a} vigiló toda la noche para nada', 'Nadie quiso robar a {a}. Qué humillante'],
+  asleep: ['{a} se ha quedado frito y no hace nada'],
+};
+export const thieves = {
+  id: 'thieves', name: 'Manos largas', min: 3, tag: 'Adivinar', kids: true,
+  pitch: 'Roba, vigila o trabaja. Todos eligen a la vez y nadie es de fiar.',
+  how: ['Cada noche eliges en secreto: trabajar, vigilar tu casa o robar a alguien.', 'Trabajar da 100 seguros. Robar da hasta 250.', 'Si robas a quien vigila, le pagas la multa. La última noche vale doble.'],
+  async run(g) {
+    const n = g.len(4, 6, 9), stat = new Map(g.players.map((p) => [p.id, { loot: 0, caught: 0, robbed: 0 }]));
+    for (const p of g.active) g.award(p, 500);
+    for (let r = 0; r < n; r++) {
+      if (g.active.length < 2) return;
+      g.round = [r + 1, n]; const x = r === n - 1 ? 2 : 1, ps = g.active, money = () => Object.fromEntries(ps.map((p) => [p.id, g.scores.get(p.id)]));
+      const got = await g.ask({
+        ms: 25000, tv: { type: 'heist', ids: ps.map((p) => p.id), money: money(), title: x > 1 ? 'Última noche: todo vale doble' : `Noche ${r + 1}` },
+        pad: (p) => ({ type: 'choice', title: `Tienes ${g.scores.get(p.id)}. ¿Qué haces esta noche?`, options: [{ id: 'work', label: 'Trabajar', sub: `+${100 * x} seguros`, art: 'work' }, { id: 'guard', label: 'Vigilar', sub: 'Multa a quien venga', art: 'eye' }, ...ps.filter((q) => q !== p).map((q) => ({ id: q.id, label: q.name, sub: `Robarle: tiene ${g.scores.get(q.id)}`, avatar: q.avatar, color: q.color }))] }),
+        check: (p, v) => (v === 'work' || v === 'guard' || (v !== p.id && ps.some((q) => q.id === v))) && { v }, sent: 'Plan secreto en marcha',
+      });
+      const plays = [], add = (kind, a, b, amt) => plays.push({ kind, a: a.id, b: b?.id, n: amt, text: sample(HEIST[kind] || ['']).replace('{a}', a.name).replace('{b}', b?.name).replace('{n}', amt) });
+      const had = money(), gain = new Map(ps.map((p) => [p, 0])), act = (p) => got.get(p.id)?.v;
+      for (const b of ps) {
+        const gang = ps.filter((p) => act(p) === b.id);
+        if (act(b) === 'guard') { for (const a of gang) { const f = Math.min(150 * x, had[a.id]); gain.set(a, gain.get(a) - f); gain.set(b, gain.get(b) + f); stat.get(a.id).caught++; add('trap', a, b, f); } if (!gang.length) add('bored', b); } else if (gang.length) {
+          const each = Math.floor(Math.min(250 * x, had[b.id]) / gang.length); stat.get(b.id).robbed += gang.length;
+          for (const a of gang) { gain.set(a, gain.get(a) + each); gain.set(b, gain.get(b) - each); stat.get(a.id).loot += each; add('steal', a, b, each); }
+        }
+        if (act(b) === 'work') gain.set(b, gain.get(b) + 100 * x);
+        if (!act(b) && b.connected) add('asleep', b);
+      }
+      for (const [p, v] of gain) g.award(p, v);
+      const order = { trap: 0, steal: 1, asleep: 2, bored: 3 }; plays.sort((a, b) => order[a.kind] - order[b.kind]);
+      const work = ps.filter((p) => act(p) === 'work').map((p) => p.id);
+      await g.show({ type: 'heist', ids: ps.map((p) => p.id), money: money(), was: had, plays: plays.slice(0, 6), work, over: true, title: 'Al amanecer…' }, 3500 + Math.min(6, plays.length) * 1300, (p) => { const v = gain.get(p) || 0; return { type: 'wait', title: v > 0 ? `+${v}` : v < 0 ? `−${-v}` : 'Ni frío ni calor', sub: plays.filter((q) => q.a === p.id || q.b === p.id).slice(0, 2).map((q) => q.text).join('. ') || (act(p) === 'work' ? 'Un sueldo honrado' : 'Noche tranquila'), ok: v > 0, bad: v < 0 }; });
+      g.gains.clear();
+    }
+    const top = (k) => g.active.map((p) => [p, stat.get(p.id)[k]]).sort((a, b) => b[1] - a[1])[0];
+    let [p, v] = top('loot'); if (v) g.medal(p, 'Manos de seda', `${v} puntos robados`, 'thieves');
+    [p, v] = top('caught'); if (v > 1) g.medal(p, 'Carne de presidio', `Pillado ${v} veces`, 'eye'); [p, v] = top('robbed'); if (v > 1) g.medal(p, 'Puertas abiertas', `Le han robado ${v} veces`, 'pie');
+  },
+};

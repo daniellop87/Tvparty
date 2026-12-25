@@ -1,5 +1,5 @@
 import { rnd, int, clamp, sample } from '../stage.js';
-import { teamsOf, TEAM } from './sprint.js';
+import { teamsOf, TEAM } from './crew.js';
 
 export const W = 160, H = 90;
 const r1 = (n) => Math.round(n * 10) / 10;
@@ -131,7 +131,7 @@ export const tag = {
 };
 
 export const soccer = {
-  id: 'soccer', name: 'Fútbol chapas', min: 2, tag: 'Acción', kids: true,
+  id: 'soccer', name: 'Fútbol chapas', min: 2, tag: 'Equipos', kids: true,
   pitch: 'Dos equipos, un balón y muchos empujones.',
   how: ['El móvil te dice tu equipo y es tu joystick.', 'Choca con el balón para chutar: a más velocidad, más fuerte.', 'Gana el equipo con más goles al acabar el tiempo.'],
   async run(g) {

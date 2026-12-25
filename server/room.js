@@ -1,6 +1,6 @@
 import { randomBytes, randomInt } from 'node:crypto';
 import { GAMES, byId } from './games/index.js';
-import { ACCENT, COLORS, SHAPES } from './palette.js';
+import { ACCENT, COLORS, SHAPES, THROWS } from './palette.js';
 import { Stage, Abort } from './stage.js';
 import { pack } from './pack.js';
 
@@ -63,7 +63,7 @@ class Room {
     this.phase = 'lobby'; this.selected = GAMES[0].id;
     this.opts = { len: 1, kids: false };
     this.stage = null; this.tvView = null; this.decks = new Map(); this.marathon = null; this.played = [];
-    this.emptyAt = 0; this.seq = 0;
+    this.emptyAt = 0; this.seq = 0; this.king = null; this.clown = null;
   }
 
   get here() { return this.players.filter((p) => !p.gone); }
@@ -133,8 +133,19 @@ class Room {
   message(conn, m) {
     const p = conn.player;
     if (m.t === 'in' && p) return this.stage?.input(p, m.v, m.a);
+    if (m.t === 'throw' && p) return this.throwAt(p, m);
     if (m.t === 'leave' && p) return this.remove(p);
     if (m.t === 'cmd' && (conn.tv || p === this.vip)) this.command(m, conn);
+  }
+
+  /** Tomatazo: sale en la tele y mancha el móvil de quien lo recibe. */
+  throwAt(p, m) {
+    const to = this.here.find((q) => q.id === m.to), now = Date.now();
+    if (!to || to === p || !THROWS.includes(m.k) || now - (p.threw || 0) < 450) return;
+    p.threw = now;
+    this.tv?.send({ t: 'throw', from: p.id, to: to.id, k: m.k });
+    to.conn?.send({ t: 'splat', from: p.name, k: m.k });
+    const a = this.stage?.stats.get(p.id), b = this.stage?.stats.get(to.id); if (a && b) { a.thrown++; b.hit++; }
   }
 
   command(m, conn) {
@@ -183,10 +194,12 @@ class Room {
     let place = 0;
     const ranking = rows.map((r, i) => {
       if (i === 0 || r.score < rows[i - 1].score) place = i + 1;
-      const stars = r.score > 0 ? (STARS[place - 1] ?? 1) : 0;
+      const medal = stage.medals.some((q) => q.id === r.p.id) ? 1 : 0, stars = (r.score > 0 ? (STARS[place - 1] ?? 1) : 0) + medal;
       r.p.stars += stars;
       return { id: r.p.id, score: r.score, place, stars };
     });
+    this.king = ranking[0]?.score > 0 && ranking.length > 1 ? ranking[0].id : null;
+    this.clown = ranking.length > 2 && !this.opts.kids && ranking.at(-1).place > 1 ? ranking.at(-1).id : null;
     const mar = this.marathon;
     if (mar) mar.left--;
     const champion = mar && mar.left === 0;
@@ -238,6 +251,7 @@ class Room {
       playing: this.stage ? this.stage.players.map((p) => p.id) : null,
       players: this.players.map((p) => ({
         id: p.id, name: p.name, avatar: p.avatar, color: p.color, on: !!p.connected, gone: p.gone, stars: p.stars,
+        hat: p.id === this.king ? 'crown' : p.id === this.clown ? 'nose' : undefined,
         score: this.stage?.scores.get(p.id) ?? 0,
       })),
     };

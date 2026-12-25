@@ -17,7 +17,7 @@ export const reflex = {
         if (v !== 'tap' || early.has(p.id) || hits.has(p.id)) return;
         if (!go) { early.add(p.id); g.tvRt({ k: 'early', id: p.id }); return g.pad(p, { type: 'wait', title: '¡Demasiado pronto!', sub: 'Fuera de esta ronda', bad: true, buzz: true }); }
         const t = Math.round(performance.now() - go);
-        hits.set(p.id, t); g.tvRt({ k: 'hit', id: p.id, t });
+        hits.set(p.id, t); g.tvRt({ k: 'hit', id: p.id, ms: t });
         g.pad(p, { type: 'wait', title: `${t} ms`, sub: '¡Buen dedo!', ok: true });
         if (all()) g.cur?.end();
       };

@@ -6,6 +6,9 @@ import { makeSum } from '../server/games/quiz.js';
 import TRIVIA from '../server/content/trivia.js';
 import { layCross, soup, score5 } from '../server/games/wordplay.js';
 import { CROSS, FIVE } from '../server/content/wordplay.js';
+import { solve, makeBoard, near } from '../server/games/boggle.js';
+import { matchAnswer, waveScore } from '../server/games/teams.js';
+import { SURVEY } from '../server/content/teams.js';
 import ESTIMATE from '../server/content/estimate.js';
 
 const open = [];
@@ -110,6 +113,28 @@ test('crucigramas bien cruzados, sopas con solución y colores de letras', () =>
   assert.ok(FIVE.every((w) => /^[a-zñ]{5}$/.test(w)));
 });
 
+test('letras en guerra: caminos válidos y tableros con palabras de sobra', () => {
+  assert.ok(solve([...'casatrepo'], 3).has('casa') === false && solve([...'cosarnpel'], 3).size > 5);
+  for (let i = 0; i < 6; i++) {
+    const { cells, words } = makeBoard(5); assert.ok(words.size >= 80, String(words.size));
+    for (const [w, path] of words) { assert.equal(path.map((c) => cells[c]).join(''), w); assert.equal(new Set(path).size, path.length); assert.ok(path.every((c, k) => !k || near(c, path[k - 1], 5))); }
+  }
+});
+
+test('lo más típico entiende variantes y no confunde respuestas', () => {
+  for (const [q, a] of SURVEY) { assert.equal(a.length, 6, q); assert.equal(a.reduce((s, x) => s + x[1], 0), 100, q); a.forEach((x, i) => { assert.equal(matchAnswer(x[0], a), i, x[0]); x.slice(2).forEach((y) => assert.equal(matchAnswer(y, a), i, `${q}: ${y}`)); }); }
+  const keys = SURVEY[0][1]; assert.equal(matchAnswer('LLAVE', keys), 0); assert.equal(matchAnswer('mi teléfono', keys), 1); assert.equal(matchAnswer('elefante', keys), -1);
+  assert.deepEqual([0, 4, 8, 15, 40].map(waveScore), [4, 4, 3, 2, 0]);
+});
+
+test('los tomatazos llegan a la tele y al móvil, sin ráfagas ni a uno mismo', async () => {
+  const { tv, ps } = await room(2); await settle();
+  const got = []; tv.on = (m) => m.t === 'throw' && got.push(m); const hit = ps[1].until((m) => m.t === 'splat');
+  ps[0].send({ t: 'throw', to: ps[1].id, k: 'tomato' }); ps[0].send({ t: 'throw', to: ps[1].id, k: 'pie' });
+  ps[1].send({ t: 'throw', to: ps[1].id, k: 'pie' }); ps[1].send({ t: 'throw', to: ps[0].id, k: 'piano' });
+  assert.equal((await hit).from, 'J0'); await settle(); assert.deepEqual(got.map((m) => m.k), ['tomato']);
+});
+
 test('contenido y utilidades', () => {
   assert.equal(norm('  ¡Camión, ÑU! '), 'camion ñu');
   for (const q of TRIVIA) assert.equal(new Set(q.slice(1, 5)).size, 4, q[0]);
@@ -120,5 +145,15 @@ test('contenido y utilidades', () => {
     assert.equal(m.wrong.length, 3); assert.ok(!m.wrong.includes(m.res) && m.res >= 0);
     // eslint-disable-next-line no-eval
     assert.equal(eval(m.text.replace('−', '-').replace('×', '*').replace('÷', '/')), m.res);
+  }
+});
+
+test('el reloj de los juegos en directo va a tiempo real, sea cual sea su ritmo', async () => {
+  const { Stage } = await import('../server/stage.js');
+  for (const hz of [2, 5, 30]) {
+    let t = 0; const g = Object.create(Stage.prototype); g.room = { speed: 1 };
+    const t0 = performance.now(); await g.live({ ms: 1300, hz, tick: (dt) => { t += dt; } });
+    const real = (performance.now() - t0) / 1000;
+    assert.ok(real - t < 1.4 / hz + 0.1, `${hz} pasos por segundo: ${t.toFixed(2)} de ${real.toFixed(2)} s`);
   }
 });

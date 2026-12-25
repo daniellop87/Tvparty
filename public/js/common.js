@@ -90,6 +90,20 @@
     svg.appendChild(s('circle', { cx: 100, cy: 100, r: 30, class: 'hub' }));
     return { el: svg, lit: function (i, on) { q[i].setAttribute('class', on ? 'q lit' : 'q'); } };
   }
+  /** Dial de «En la misma onda»: 0 a la izquierda, 100 a la derecha. */
+  function dial(target) {
+    var svg = s('svg', { viewBox: '0 0 200 112', class: 'wdial' }), pt = function (x, r) { var a = Math.PI * (1 - x / 100); return (100 + Math.cos(a) * r).toFixed(2) + ' ' + (102 - Math.sin(a) * r).toFixed(2); }, zone = s('g', { class: 'zone' }), ticks = '';
+    var slice = function (a, b, c) { a = Math.max(0, a); b = Math.min(100, b); return s('path', { d: 'M100 102L' + pt(a, 92) + 'A92 92 0 0 1 ' + pt(b, 92) + 'z', fill: c }); };
+    svg.appendChild(s('path', { d: 'M4 102a96 96 0 0 1 192 0z', class: 'rim' })); svg.appendChild(s('path', { d: 'M8 102a92 92 0 0 1 184 0z', class: 'face' })); svg.appendChild(zone);
+    for (var i = 5; i < 100; i += 5) ticks += 'M' + pt(i, 90) + 'L' + pt(i, i % 25 ? 85 : 80);
+    svg.appendChild(s('path', { d: ticks, class: 'ticks' }));
+    function reveal(t) { [[17, '#FFC91F'], [10, '#FF9330'], [4, '#FF5D5D']].forEach(function (z) { zone.appendChild(slice(t - z[0], t + z[0], z[1])); }); }
+    if (target != null) reveal(target);
+    var ghost = s('path', { d: 'M100 102V24', class: 'ghost' }), hand = s('path', { d: 'M100 102V18', class: 'whand' }), turn = function (e, x) { e.style.transform = 'rotate(' + (x - 50) * 1.8 + 'deg)'; };
+    svg.appendChild(ghost); svg.appendChild(hand); svg.appendChild(s('circle', { cx: 100, cy: 102, r: 11, class: 'pin' }));
+    return { el: svg, reveal: reveal, needle: function (x) { turn(hand, x); }, ghost: function (x) { ghost.style.opacity = 1; turn(ghost, x); }, hide: function () { hand.style.opacity = 0; } };
+  }
+  var POWERS = { ice: 'Hielo', ink: 'Tinta', spin: 'Del revés', steal: 'Ladrón', mirror: 'Espejo', turbo: 'Turbo' };
   var MARKS = ['#FF5D5D', '#4C9BFF', '#FFC91F', '#2FBF71'];
-  window.TP = { h: h, fill: fill, store: store, Link: Link, toast: toast, countdown: countdown, MARKS: MARKS, TEAM: ['#FFC02E', '#15151F'], TEAMS: ['Sol', 'Luna'], soup: soup, ring: ring, svg: s };
+  window.TP = { h: h, fill: fill, add: add, store: store, Link: Link, toast: toast, countdown: countdown, MARKS: MARKS, TEAM: ['#FFC02E', '#15151F'], TEAMS: ['Sol', 'Luna'], soup: soup, ring: ring, dial: dial, POWERS: POWERS, svg: s };
 })();

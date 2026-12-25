@@ -1,6 +1,6 @@
 # TV Party
 
-32 minijuegos para jugar en familia en la tele, de 1 a 10 jugadores. Cada móvil es un mando: se entra escaneando un QR, sin instalar nada ni crear cuentas.
+40 minijuegos para jugar en familia en la tele, de 1 a 10 jugadores. Cada móvil es un mando: se entra escaneando un QR, sin instalar nada ni crear cuentas.
 
 ## Ponerlo en marcha
 
@@ -27,8 +27,11 @@ Usa la IP del servidor y no `localhost`: el QR lleva a la misma dirección que h
 
 ### Palabras
 
+### Palabras
+
 | Juego | De qué va | Mando | Mín. |
 |---|---|---|---|
+| Letras en guerra | Une letras para formar palabras y fastidia a los demás con jugarretas | Letras táctiles y jugarretas | 1 |
 | Crucigrama | Un crucigrama para todos: cada palabra es de quien la resuelva | Lista de definiciones | 1 |
 | Sopa de letras | La misma sopa para todos. Quien ve la palabra, se la queda | Sopa táctil | 1 |
 | Palabra oculta | Cinco letras, seis intentos y todos a la vez | Teclado propio | 1 |
@@ -41,35 +44,47 @@ Usa la IP del servidor y no `localhost`: el QR lleva a la misma dirección que h
 | Juego | De qué va | Mando | Mín. |
 |---|---|---|---|
 | Trivial relámpago | Cuatro respuestas, una buena. Cuanto antes, más puntos | Respuestas | 1 |
-| Trivial por equipos | Dos equipos, una pregunta. Poneos de acuerdo, y rápido | Respuestas | 2 |
 | A ojo | Nadie se sabe el número. Gana quien más se acerque | Teclado numérico | 1 |
 | Cálculo veloz | Operaciones contrarreloj, cada vez más difíciles | Respuestas | 1 |
+
+### Equipos
+
+| Juego | De qué va | Mando | Mín. |
+|---|---|---|---|
+| Palabras en clave | Una pista para muchas palabras. Y una casilla que lo revienta todo | Mapa secreto o casillas | 4 |
+| Lo más típico | Di lo que diría todo el mundo. Tres fallos y el rival te lo roba | Teclado | 2 |
+| En la misma onda | ¿Pensáis igual? Acertad en qué punto del dial está tu compañero | Dial táctil | 4 |
+| Duelo de pinceles | Dos dibujan lo mismo a la vez. Gana el equipo que antes lo adivine | Lienzo o teclado | 4 |
+| Guerra de pintura | Dos equipos, dos pinturas. Que no quede suelo del color rival | Cruceta | 2 |
+| Regata | Remad a la vez o daréis vueltas. Se permite gritar | Botón | 2 |
+| Palabra prohibida | Haz que tu equipo adivine la palabra sin decir las vetadas | Carta secreta | 4 |
+| Mímica | Sin hablar: solo gestos. Tu equipo tiene que adivinarlo | Carta secreta | 4 |
+| Trivial por equipos | Dos equipos, una pregunta. Poneos de acuerdo, y rápido | Respuestas | 2 |
+| Fútbol chapas | Dos equipos, un balón y muchos empujones | Joystick | 2 |
+| Tira y afloja | Dos equipos, una cuerda. ¡Tirad todos a la vez! | Dos botones | 2 |
 
 ### Adivinar
 
 | Juego | De qué va | Mando | Mín. |
 |---|---|---|---|
-| Palabra prohibida | Haz que tu equipo adivine la palabra sin decir las vetadas | Carta secreta | 4 |
-| Mímica | Sin hablar: solo gestos. Tu equipo tiene que adivinarlo | Carta secreta | 4 |
-| Garabatos | Dibuja con el dedo en el móvil; sale en directo en la tele | Lienzo táctil | 2 |
+| Manos largas | Roba, vigila o trabaja. Todos eligen a la vez y nadie es de fiar | Objetivos | 3 |
 | Trola | Inventa una mentira creíble y descubre la verdad | Teclado | 2 |
 | El impostor | Todos saben la palabra secreta… menos uno, que disimula | Carta secreta | 3 |
 | Frase loca | Completa la frase con la mayor tontería. Se vota la mejor | Teclado | 3 |
 | ¿A quién le pega? | ¿Quién de la familia haría eso? Señala sin piedad | Votación | 3 |
+| Garabatos | Dibuja con el dedo en el móvil; sale en directo en la tele | Lienzo táctil | 2 |
 
 ### Acción
 
 | Juego | De qué va | Mando | Mín. |
 |---|---|---|---|
 | Sumo | Echa a los demás de la isla a empujones. ¡Y se encoge! | Joystick | 2 |
-| Fútbol chapas | Dos equipos, un balón y muchos empujones | Joystick | 2 |
 | Patata caliente | Pilla-pilla con bomba: tócale a otro antes de que explote | Joystick | 2 |
 | Motos de luz | Tu moto deja un muro de luz. Encierra a los demás | Cruceta | 2 |
 | Pinta el suelo | Cubre de tu color todo lo que puedas. Se puede pisar al rival | Cruceta | 2 |
 | Lluvia de estrellas | Atrapa lo que brilla y esquiva las bombas | Joystick | 1 |
 | ¡Salta! | Un solo botón: saltar. Los obstáculos van cada vez más rápido | Un botón | 1 |
 | Carrera loca | Alterna los pies a toda velocidad hasta la meta | Dos botones | 1 |
-| Tira y afloja | Dos equipos, una cuerda. ¡Tirad todos a la vez! | Dos botones | 2 |
 
 ### Reflejos
 
@@ -107,10 +122,11 @@ Detrás de un proxy inverso hay que permitir WebSocket en `/ws` y reenviar `X-Fo
 - **Preguntas, palabras y frases**: listas editables en `server/content/`.
 - **Un juego nuevo**: exporta un objeto con `async run(g)` en `server/games/` y añádelo a `server/games/index.js`. `g.ask()` pregunta a los móviles, `g.live()` es el bucle en tiempo real, `g.show()` enseña algo en la tele y `g.award()` da puntos.
 - **Ilustraciones**: vectores dibujados a mano en `public/js/art.js`; el icono de un juego lleva su mismo `id`.
+- **Ilustraciones**: vectores dibujados a mano en `public/js/art.js`; el icono de un juego lleva su mismo `id`.
 - **Pantallas de tele** en `public/js/scenes.js` y **mandos** en `public/js/pads.js`. El código de la tele se mantiene en ES2017 por los navegadores de teles antiguas.
 
 ```bash
-npm test   # juega los 32 juegos enteros con bots, con 10 jugadores y con el mínimo
+npm test   # juega los 40 juegos enteros con bots, con 10 jugadores y con el mínimo
 ```
 
 Fuente Gabarito, con licencia OFL (texto en `public/fonts/`).
