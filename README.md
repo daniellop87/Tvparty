@@ -23,6 +23,13 @@ npm start
 
 Usa la IP del servidor y no `localhost`: el QR lleva a la misma dirección que has abierto en la tele.
 
+### En una tele LG (webOS), Samsung o cualquier otra con navegador
+
+1. Abre el navegador de la tele y escribe `IP-DEL-SERVIDOR:3000`. Reconoce que es una tele y muestra la pantalla del juego; si no, añade `/tv`.
+2. Pulsa OK para que haya sonido y guárdala en favoritos.
+
+Hace falta un navegador equivalente a Chrome 68 o posterior: en LG, los modelos de 2020 en adelante. En teles anteriores, usa un aparato con Google TV o un ordenador por HDMI.
+
 ## Juegos
 
 ### Palabras
