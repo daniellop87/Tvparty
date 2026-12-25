@@ -4,7 +4,7 @@ on:
   push:
     paths: ['android/**', 'public/fonts/**', '.github/workflows/android.yml']
 permissions:
-  contents: read
+  contents: write # para dejar los APK en la página de descargas
 jobs:
   apk:
     runs-on: ubuntu-latest
@@ -20,3 +20,8 @@ jobs:
       - run: mkdir apk && cp android/app/build/outputs/apk/tv/release/app-tv-release.apk apk/tvparty-tele.apk && cp android/app/build/outputs/apk/mando/release/app-mando-release.apk apk/tvparty-mando.apk && ls -l apk
       - uses: actions/upload-artifact@v4
         with: { name: apk, path: apk }
+      - name: Dejar los APK en Releases, siempre en la misma página
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          gh release view apps >/dev/null 2>&1 || gh release create apps --target "$GITHUB_SHA" --title 'Apps de Android' --notes 'La última versión de las apps. tvparty-tele.apk: Android TV y Google TV. tvparty-mando.apk: móviles Android.'
+          gh release upload apps apk/*.apk --clobber

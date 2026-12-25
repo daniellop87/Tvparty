@@ -181,7 +181,7 @@ Hacen lo mismo que el navegador, con más comodidad. El servidor tiene que segui
 | `tvparty-tele.apk` | Android TV y Google TV (Android 5 o más) | Pantalla completa, icono en el inicio y sonido sin pulsar OK antes |
 | `tvparty-mando.apk` | Móviles Android 7 o más | Icono, lector de QR y recuerda el servidor |
 
-**Descargar**: en GitHub, pestaña *Actions* → *Apps de Android* → la última ejecución → `apk`. Se compilan solas al cambiar la carpeta `android/`.
+**Descargar**: en la página [Apps de Android](https://github.com/daniellop87/Tvparty/releases/tag/apps), con tu sesión de GitHub iniciada. Se compilan solas al cambiar la carpeta `android/`.
 
 **Instalar en el móvil**: abre el archivo y acepta instalar apps de ese origen. **En la tele**: pásalo con un USB y un explorador de archivos, o con `adb install tvparty-tele.apk`. No sirven para teles Samsung ni LG; ahí, el navegador.
 
