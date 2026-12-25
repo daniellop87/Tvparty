@@ -1,0 +1,10 @@
+services:
+  tvparty:
+    build: .
+    container_name: tvparty
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    # Solo si el QR no apunta donde debe (proxy que no reenvía el Host, tele abierta en localhost…):
+    # environment:
+    #   PUBLIC_URL: "http://192.168.1.50:3000"

@@ -1,0 +1,105 @@
+import test, { afterEach } from 'node:test';
+import assert from 'node:assert/strict';
+import { boot, Client, Bot } from './bot.js';
+import { norm } from '../server/stage.js';
+import { makeSum } from '../server/games/quiz.js';
+import TRIVIA from '../server/content/trivia.js';
+import ESTIMATE from '../server/content/estimate.js';
+
+const open = [];
+afterEach(async () => { for (const s of open.splice(0)) await s.close(); });
+const settle = () => new Promise((r) => setTimeout(r, 80));
+
+async function room(n, speed = 1) {
+  const s = await boot(speed); open.push(s);
+  const tv = await new Client(s.port).open({ t: 'tv' });
+  const hello = await tv.until((m) => m.t === 'hello');
+  const ps = [];
+  for (let i = 0; i < n; i++) ps.push(await join(s, hello.code, 'J' + i));
+  return { s, tv, ps, code: hello.code, hello };
+}
+async function join(s, code, name, extra) {
+  const c = await new Bot(s.port).open(); const j = c.until((m) => m.t === 'joined' || m.t === 'err');
+  c.send({ t: 'join', code, name, avatar: '🦊', ...extra }); c.answer = await j; return c;
+}
+
+test('admite 10 jugadores con colores distintos y rechaza al undécimo', async () => {
+  const { s, tv, ps, code } = await room(10);
+  assert.ok(ps.every((p) => p.answer.t === 'joined'));
+  await settle();
+  assert.equal(new Set(tv.room.players.map((p) => p.color)).size, 10);
+  assert.equal((await join(s, code, 'Once')).answer.t, 'err');
+});
+
+test('rechaza códigos inexistentes y evita nombres repetidos', async () => {
+  const { s, tv, code } = await room(0);
+  assert.equal((await join(s, 'ZZZZ', 'A')).answer.code, 'room');
+  await join(s, code, 'Ana'); await join(s, code, 'ana');
+  await settle();
+  assert.deepEqual(tv.room.players.map((p) => p.name), ['Ana', 'ana 2']);
+});
+
+test('solo manda el anfitrión, y el relevo es automático', async () => {
+  const { s, tv, ps } = await room(3);
+  ps[1].send({ t: 'cmd', c: 'select', game: 'trivia' });
+  let up = tv.until((m) => m.t === 'room' && m.selected === 'math');
+  ps[0].send({ t: 'cmd', c: 'select', game: 'math' });
+  await up;
+  up = tv.until((m) => m.t === 'room' && m.vip === ps[1].id);
+  ps[0].close(); await up;
+  up = tv.until((m) => m.t === 'room' && m.selected === 'trivia');
+  ps[1].send({ t: 'cmd', c: 'select', game: 'trivia' }); await up;
+});
+
+test('quien se desconecta a media partida vuelve con su mando y su puesto', async () => {
+  const { s, tv, ps, code } = await room(2, 20);
+  ps[0].send({ t: 'cmd', c: 'select', game: 'estimate' }); ps[0].send({ t: 'cmd', c: 'start' });
+  await ps[1].until((m) => m.t === 'view' && m.v.type === 'number');
+  const { token, id } = ps[1]; ps[1].close();
+  const back = await new Client(s.port).open();
+  const view = back.until((m) => m.t === 'view');
+  back.send({ t: 'join', code, token, resume: true });
+  assert.equal((await view).v.type, 'number'); assert.equal(back.id, id);
+  assert.equal(tv.room.players.length, 2);
+  // La tele también puede recargarse sin perder la sala.
+  const tv2 = await new Client(s.port).open(); const h = tv2.until((m) => m.t === 'hello');
+  tv2.send({ t: 'tv', token: tv.msgs.find((m) => m.t === 'hello').token });
+  assert.equal((await h).code, code);
+});
+
+test('entradas malformadas no tumban el servidor', async () => {
+  const { s, tv, ps } = await room(2, 20);
+  const junk = [null, 1, 'x', {}, [], { x: 'a', y: null }, { p: ['a', 1] }, { p: [1] }, { word: {} }, { typing: 5 }];
+  for (const game of ['draw', 'sumo', 'bomb', 'memory', 'balloon', 'tron']) {
+    ps[0].send({ t: 'cmd', c: 'select', game }); ps[0].send({ t: 'cmd', c: 'start' });
+    await tv.until((m) => m.t === 'view' && m.v.type !== 'intro' && m.v.game === game);
+    for (let a = 0; a < 6; a++) for (const v of junk) for (const p of ps) p.send({ t: 'in', v, a });
+    const up = tv.until((m) => m.t === 'room' && m.phase === 'lobby');
+    await new Promise((r) => setTimeout(r, 150));
+    assert.equal(tv.room.phase, 'game', game);
+    ps[0].send({ t: 'cmd', c: 'lobby' }); await up;
+    await new Promise((r) => setTimeout(r, 1100));
+  }
+});
+
+test('el maratón encadena cinco juegos y corona a alguien', { timeout: 120000 }, async () => {
+  const { s, tv, ps } = await room(4, 40);
+  for (const p of ps) p.play(50);
+  const end = tv.until((m) => m.t === 'view' && m.v.champions, 110000);
+  ps[0].send({ t: 'cmd', c: 'opts', len: 0 }); ps[0].send({ t: 'cmd', c: 'marathon' });
+  const { v } = await end;
+  assert.equal(v.champions.length, 4); assert.equal(v.marathon.left, 0);
+});
+
+test('contenido y utilidades', () => {
+  assert.equal(norm('  ¡Camión, ÑU! '), 'camion ñu');
+  for (const q of TRIVIA) assert.equal(new Set(q.slice(1, 5)).size, 4, q[0]);
+  assert.equal(new Set(TRIVIA.map((q) => q[0])).size, TRIVIA.length);
+  for (const q of ESTIMATE) assert.ok(Number.isInteger(q[1]), q[0]);
+  for (let i = 0; i < 3000; i++) {
+    const m = makeSum(i % 14, i % 2 === 0);
+    assert.equal(m.wrong.length, 3); assert.ok(!m.wrong.includes(m.res) && m.res >= 0);
+    // eslint-disable-next-line no-eval
+    assert.equal(eval(m.text.replace('−', '-').replace('×', '*').replace('÷', '/')), m.res);
+  }
+});

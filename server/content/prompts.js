@@ -1,0 +1,27 @@
+export const QUIP = [
+  'La peor frase para empezar un discurso de boda', 'Lo que piensa el perro cuando nos vamos de casa', 'Un superpoder totalmente inútil',
+  'El peor nombre para un restaurante', 'Lo que NO hay que decir en una entrevista de trabajo', 'Un invento que nadie ha pedido',
+  'El título de la película de esta familia', 'Una excusa terrible para no hacer los deberes', 'Lo que hay de verdad en el Triángulo de las Bermudas',
+  'El peor regalo para llevar a una cena', 'La norma número uno de esta casa', 'Un sabor de helado que debería estar prohibido',
+  'Lo que gritaría un pirata moderno', 'El peor sitio para quedarse dormido', 'Lo primero que harías si fueras invisible',
+  'Un mal eslogan para una marca de papel higiénico', 'El lema de unas vacaciones desastrosas', 'Lo que dice la nevera cuando la abres por quinta vez',
+  'Una nueva prueba para los Juegos Olímpicos', 'El mensaje que nunca querrías leer en el grupo de la familia', 'Lo que hacen los juguetes cuando no miras',
+  'El peor consejo para un astronauta', 'El nombre de tu grupo de música si fuera malísimo', 'Algo que no deberías decirle a un policía',
+  'Lo que contiene realmente la croqueta', 'El motivo por el que los dinosaurios se extinguieron de verdad', 'Una frase para vender un coche sin ruedas',
+  'Lo que piensa un gato cuando le hablas', 'La peor manera de despertar a alguien', 'Un nuevo día festivo que hace mucha falta',
+  'Lo que diría la tele si pudiera hablar', 'Una pregunta absurda para hacerle a un extraterrestre', 'El peor disfraz de Halloween',
+  'El secreto mejor guardado de los Reyes Magos', 'Lo que nunca debería llevar una pizza', 'El verdadero trabajo del Ratoncito Pérez',
+  'Lo peor que puede sonar en un ascensor', 'El titular del periódico de mañana sobre nosotros', 'Un hechizo de Harry Potter muy poco útil',
+  'Lo que pondría en la lápida de un calcetín perdido', 'La frase típica de un vampiro en la playa', 'Una mala idea para una app',
+];
+export const LIKELY = [
+  'llegar tarde a su propia boda', 'quedarse dormido viendo una peli', 'hablar con las plantas', 'sobrevivir a un apocalipsis zombi',
+  'comerse el último trozo sin preguntar', 'hacerse famoso en internet', 'perder el móvil teniéndolo en la mano', 'llorar con un anuncio',
+  'adoptar diez gatos', 'ganar un concurso de baile', 'quemar una ensalada', 'perderse con el GPS puesto', 'viajar a la Luna',
+  'hacer trampas en un juego de mesa', 'reírse en el peor momento', 'olvidar un cumpleaños', 'dar el mejor abrazo', 'ser espía en secreto',
+  'gastarse todo en chuches', 'contar el mismo chiste mil veces', 'cantar más alto en la ducha', 'salir de casa en zapatillas',
+  'hacerse amigo de un desconocido en cinco minutos', 'asustarse con su propia sombra', 'ganar «MasterChef»', 'pedir postre estando lleno',
+  'tener un armario lleno de «por si acaso»', 'mandar un audio de diez minutos', 'decir «cinco minutos más»', 'arreglarlo todo con cinta adhesiva',
+  'ganar una carrera de sacos', 'escribir un libro', 'encontrar un tesoro', 'domesticar un dragón', 'saberse todas las canciones de Disney',
+  'discutir con la tele', 'llevar una maleta enorme para dos días', 'despertarse de buen humor', 'inventar una palabra nueva', 'ser presidente del Gobierno',
+];

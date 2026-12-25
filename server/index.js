@@ -1,0 +1,116 @@
+import http from 'node:http';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { WebSocketServer } from 'ws';
+import QRCode from 'qrcode';
+import { Hub } from './room.js';
+
+const PUBLIC = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'public');
+const MIME = {
+  '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
+  '.woff2': 'font/woff2', '.svg': 'image/svg+xml', '.txt': 'text/plain; charset=utf-8', '.webmanifest': 'application/manifest+json',
+};
+
+/** Primera IPv4 de red local; las interfaces virtuales (Docker, VPN…) van al final. */
+export function lanAddress() {
+  const found = [];
+  for (const [name, list] of Object.entries(os.networkInterfaces())) {
+    for (const a of list || []) {
+      if (a.family !== 'IPv4' || a.internal) continue;
+      found.push({ ip: a.address, virtual: /^(docker|br-|veth|virbr|vmnet|vbox|tun|tap|utun|zt|tailscale)/i.test(name) });
+    }
+  }
+  found.sort((a, b) => a.virtual - b.virtual);
+  return found[0]?.ip || 'localhost';
+}
+
+/** Dirección que abrirán los móviles, a partir de la que ha usado la tele. */
+function baseUrl(req, port) {
+  if (process.env.PUBLIC_URL) return process.env.PUBLIC_URL.replace(/\/+$/, '');
+  const host = String(req.headers['x-forwarded-host'] || req.headers.host || '').split(',')[0].trim();
+  const proto = String(req.headers['x-forwarded-proto'] || 'http').split(',')[0].trim() === 'https' ? 'https' : 'http';
+  if (!/^[\w.\-:[\]]+$/.test(host) || /^(localhost|127\.|\[::1\])/.test(host)) return `http://${lanAddress()}:${port}`;
+  return `${proto}://${host}`;
+}
+
+function route(req) {
+  const p = decodeURIComponent(new URL(req.url, 'http://x').pathname);
+  if (p === '/') {
+    const ua = req.headers['user-agent'] || '';
+    const phone = /Mobi/i.test(ua) && !/TV|Tizen|Web0S|webOS/i.test(ua);
+    return phone ? '/mando.html' : '/tv.html';
+  }
+  if (p === '/tv') return '/tv.html';
+  if (p === '/jugar' || /^\/j\/[A-Za-z]{4}$/.test(p)) return '/mando.html';
+  return p;
+}
+
+export function createServer({ speed = 1 } = {}) {
+  const hub = new Hub({ speed });
+  const server = http.createServer((req, res) => {
+    let file;
+    try { file = path.normalize(path.join(PUBLIC, route(req))); } catch { res.writeHead(400).end(); return; }
+    if (route(req) === '/salud') { res.writeHead(200, { 'content-type': 'text/plain' }).end('ok'); return; }
+    if (!file.startsWith(PUBLIC + path.sep) || !['GET', 'HEAD'].includes(req.method)) { res.writeHead(404).end(); return; }
+    fs.readFile(file, (err, data) => {
+      if (err) { res.writeHead(404, { 'content-type': MIME['.txt'] }).end('No encontrado'); return; }
+      res.writeHead(200, {
+        'content-type': MIME[path.extname(file)] || 'application/octet-stream',
+        'cache-control': file.endsWith('.woff2') ? 'public, max-age=604800' : 'no-cache',
+        'x-content-type-options': 'nosniff',
+        'content-security-policy': "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'self' ws: wss:",
+      });
+      res.end(req.method === 'HEAD' ? undefined : data);
+    });
+  });
+
+  const wss = new WebSocketServer({ server, path: '/ws', maxPayload: 32 * 1024 });
+  wss.on('connection', (ws, req) => {
+    ws.alive = true;
+    ws.on('pong', () => { ws.alive = true; });
+    ws.on('error', () => {});
+    const base = baseUrl(req, server.address()?.port);
+    const conn = {
+      room: null, player: null, tv: false, budget: 200,
+      send: (m) => { if (ws.readyState === 1) ws.send(JSON.stringify(m)); },
+      close: () => ws.close(),
+      joinInfo: async (code) => {
+        const url = `${base}/j/${code}`;
+        return { url, base: base.replace(/^https?:\/\//, ''), qr: await QRCode.toString(url, { type: 'svg', margin: 1 }) };
+      },
+    };
+    ws.conn = conn;
+    ws.on('message', (raw) => {
+      if (--conn.budget < 0) return; // antiinundación: unas 100 acciones por segundo de media
+      let m;
+      try { m = JSON.parse(raw); } catch { return; }
+      if (!m || typeof m !== 'object') return;
+      try { hub.message(conn, m); } catch (e) { console.error('Error al procesar un mensaje:', e); }
+    });
+    ws.on('close', () => hub.closed(conn));
+  });
+
+  const budget = setInterval(() => { for (const ws of wss.clients) if (ws.conn) ws.conn.budget = Math.min(200, ws.conn.budget + 100); }, 1000);
+  const beat = setInterval(() => {
+    for (const ws of wss.clients) {
+      if (!ws.alive) { ws.terminate(); continue; }
+      ws.alive = false; ws.ping();
+    }
+    hub.sweep();
+  }, 10000);
+  server.on('close', () => { clearInterval(beat); clearInterval(budget); });
+  return { server, wss, hub };
+}
+
+if (process.argv[1] && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const port = Number(process.env.PORT) || 3000;
+  const { server, wss } = createServer();
+  server.listen(port, () => {
+    const url = process.env.PUBLIC_URL || `http://${lanAddress()}:${port}`;
+    console.log(`\n  TV Party en marcha\n\n  Abre esto en la tele:  ${url}\n  Los móviles entran escaneando el QR que aparece en pantalla.\n`);
+  });
+  const stop = () => { for (const c of wss.clients) c.terminate(); server.close(() => process.exit(0)); };
+  process.on('SIGTERM', stop); process.on('SIGINT', stop);
+}

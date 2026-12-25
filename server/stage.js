@@ -1,0 +1,185 @@
+import { randomInt } from 'node:crypto';
+import { pack } from './pack.js';
+
+export class Abort extends Error {}
+
+export const RANK_POINTS = [1000, 800, 650, 500, 400, 300, 250, 200, 150, 100];
+export const rnd = (a, b) => a + Math.random() * (b - a);
+export const int = (a, b) => randomInt(a, b + 1);
+export const sample = (list) => list[randomInt(list.length)];
+export const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+export const shuffle = (list) => {
+  const a = [...list];
+  for (let i = a.length - 1; i > 0; i--) { const j = randomInt(i + 1); [a[i], a[j]] = [a[j], a[i]]; }
+  return a;
+};
+/** Minúsculas, sin tildes ni signos (la ñ se conserva). */
+export const norm = (s) => String(s).toLowerCase().replace(/ñ/g, '\u0001').normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+  .replace(/\u0001/g, 'ñ').replace(/[^a-z0-9ñ ]/g, '').replace(/\s+/g, ' ').trim();
+
+/**
+ * Lo que ve un juego. Un juego es `async run(g)` y encadena esperas (`ask`, `show`, `live`).
+ * Si se cancela la partida, la espera pendiente se rechaza con Abort y el juego termina solo.
+ */
+export class Stage {
+  constructor(room, def, opts) {
+    this.room = room; this.def = def; this.opts = opts; this.kids = opts.kids;
+    this.players = shuffle(room.here.filter((p) => p.connected));
+    this.scores = new Map(this.players.map((p) => [p.id, 0]));
+    this.gains = new Map();
+    this.cur = null; this.dead = false; this.askSeq = 0; this.round = null;
+  }
+
+  get active() { return this.players.filter((p) => !p.gone); }
+  get online() { return this.players.filter((p) => p.connected); }
+  /** Valor según la duración elegida: corta, normal o larga. */
+  len(s, n, l) { return [s, n, l][this.opts.len]; }
+
+  async play() {
+    this.pads({ type: 'wait', title: this.def.name, sub: 'Mira la tele: ahí van las reglas.' });
+    await this.show({ type: 'intro' }, 7500);
+    await this.def.run(this);
+    if (this.dead) throw new Abort();
+  }
+
+  // ---------- vistas ----------
+  tv(view, ms) {
+    view.game = this.def.id;
+    if (this.round) view.round = this.round;
+    if (ms) view.timer = this.room.timer(ms); else delete view.timer;
+    this.room.tvView = view;
+    // Los puntos nuevos salen en las barras cuando se destapa el resultado, no antes.
+    if (this.stale && (view.reveal?.correct.length || view.answers || view.all || view.over || view.win != null)) { this.stale = false; this.room.sync(); }
+    this.room.tv?.send({ t: 'view', v: pack(view) });
+    return view;
+  }
+  pad(p, view, ms) {
+    view.game = this.def.id;
+    if (ms) view.timer = this.room.timer(ms);
+    p.view = view;
+    p.conn?.send({ t: 'view', v: pack(view) });
+  }
+  pads(view, who = this.active) { for (const p of who) this.pad(p, typeof view === 'function' ? view(p) : { ...view }); }
+  tvRt(m) { m.t = 'rt'; this.room.tv?.send(m); }
+  padRt(p, m) { m.t = 'rt'; p.conn?.send(m); }
+  toast(p, m) { p.conn?.send({ t: 'toast', m }); }
+
+  // ---------- esperas ----------
+  wait(ms, h = {}) {
+    if (this.dead) return Promise.reject(new Abort());
+    return new Promise((resolve, reject) => {
+      const c = { input: h.input, presence: h.presence, fail: null, end: null };
+      const stop = () => { clearTimeout(c.timer); clearInterval(c.iv); if (this.cur === c) this.cur = null; };
+      c.end = () => { stop(); resolve(); };
+      c.fail = (e) => { stop(); reject(e); };
+      this.cur = c;
+      if (ms) c.timer = setTimeout(c.end, ms / this.room.speed);
+      if (h.tick) {
+        let last = performance.now();
+        c.iv = setInterval(() => {
+          const now = performance.now();
+          const dt = Math.min(0.1, (now - last) / 1000) * this.room.speed; last = now;
+          try { if (h.tick(dt)) c.end(); } catch (e) { c.fail(e); }
+        }, 1000 / (h.hz || 20));
+      }
+      h.presence?.();
+    });
+  }
+  /** Enseña algo en la tele durante un rato. */
+  show(view, ms, pad) { if (view) this.tv(view, 0); if (pad) this.pads(pad); return this.wait(ms); }
+
+  /**
+   * Pregunta a los móviles y espera a que contesten todos los conectados, o al tiempo límite.
+   * `check(p, v)` devuelve { v } si vale o { error } para rechazarla.
+   */
+  async ask({ ms, tv, pad, who = this.active, check, onAnswer, others, sent = '¡Enviado!' }) {
+    const got = new Map();
+    const a = ++this.askSeq;
+    const t0 = Date.now();
+    const total = ms / this.room.speed;
+    for (const p of this.active) {
+      if (who.includes(p)) this.pad(p, { ...(typeof pad === 'function' ? pad(p) : pad), ask: a }, ms);
+      else this.pad(p, others ? { ...others } : { type: 'wait', title: 'Mira la tele' });
+    }
+    if (tv) { tv.need = who.map((p) => p.id); tv.done = []; this.tv(tv, ms); }
+    const full = () => {
+      const left = who.filter((p) => p.connected && !got.has(p.id));
+      if (!left.length && (got.size || who.every((p) => p.gone))) this.cur?.end();
+    };
+    await this.wait(ms, {
+      input: (p, v, ask) => {
+        if (ask !== a || got.has(p.id) || !who.includes(p)) return;
+        const r = check(p, v);
+        if (!r) return;
+        if (r.error) return this.toast(p, r.error);
+        const left = clamp(1 - (Date.now() - t0) / total, 0, 1);
+        got.set(p.id, { v: r.v, left, t: (Date.now() - t0) * this.room.speed });
+        this.pad(p, { type: 'wait', title: sent, sub: r.note || 'Esperando al resto…', ok: true });
+        if (tv) { tv.done.push(p.id); this.tvRt({ k: 'done', ids: tv.done }); }
+        onAnswer?.(p, r.v);
+        full();
+      },
+      presence: full,
+    });
+    return got;
+  }
+
+  /** Bucle en tiempo real: `tick(dt)` devuelve true para acabar; `input(p, v)` recibe el mando. */
+  live({ ms, hz = 20, tick, input, presence }) { return this.wait(ms, { hz, tick, input, presence }); }
+
+  async countdown(view, pads) {
+    if (pads) this.pads(pads);
+    for (const n of ['3', '2', '1']) { view.count = n; this.tv(view); await this.wait(800); }
+    view.count = ''; view.go = true;
+  }
+
+  input(p, v, a) {
+    if (!this.cur?.input || !this.scores.has(p.id)) return;
+    try { this.cur.input(p, v, a); } catch (e) { this.cur?.fail(e); }
+  }
+  presence() { try { this.cur?.presence?.(); } catch (e) { this.cur?.fail(e); } }
+  skip() { this.cur?.end(); }
+  abort() { this.dead = true; this.cur?.fail(new Abort()); }
+
+  // ---------- puntos ----------
+  award(p, pts) {
+    pts = Math.round(pts);
+    if (!pts || !this.scores.has(p.id)) return;
+    this.stale = true;
+    this.scores.set(p.id, Math.max(0, this.scores.get(p.id) + pts));
+    this.gains.set(p.id, (this.gains.get(p.id) || 0) + pts);
+  }
+  /** Reparte por puestos. `groups` va del mejor al peor; cada grupo es un empate. */
+  awardRank(groups, scale = 1) {
+    let i = 0;
+    for (const gr of groups) { for (const p of gr) this.award(p, (RANK_POINTS[i] ?? 100) * scale); i += gr.length; }
+  }
+  ranking() { return this.active.map((p) => ({ p, score: this.scores.get(p.id) })).sort((a, b) => b.score - a.score); }
+  async board(ms = 4500) {
+    const rows = this.ranking().map((r) => ({ id: r.p.id, score: r.score, gain: this.gains.get(r.p.id) || 0 }));
+    this.gains.clear();
+    this.room.sync();
+    await this.show({ type: 'board', rows }, ms, { type: 'wait', title: 'Marcador', sub: 'Mira la tele' });
+  }
+
+  // ---------- contenido ----------
+  /** Saca n elementos de una baraja que recuerda lo ya salido en esta sala. */
+  deal(key, list, n) {
+    const k = key + (this.kids ? ':k' : '');
+    let deck = this.room.decks.get(k) || [];
+    const out = [];
+    while (out.length < Math.min(n, list.length)) {
+      if (!deck.length) deck = shuffle(list).filter((x) => !out.includes(x));
+      out.push(deck.pop());
+    }
+    this.room.decks.set(k, deck);
+    return out;
+  }
+}
+
+/** Agrupa jugadores empatados y ordena por `val` (menor es mejor). */
+export function rankBy(players, val) {
+  const m = new Map();
+  for (const p of players) { const v = val(p); if (v == null) continue; if (!m.has(v)) m.set(v, []); m.get(v).push(p); }
+  return [...m.entries()].sort((a, b) => a[0] - b[0]).map((e) => e[1]);
+}

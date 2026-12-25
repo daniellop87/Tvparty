@@ -1,0 +1,62 @@
+import WebSocket from 'ws';
+import { createServer } from '../server/index.js';
+
+const pick = (l) => l[Math.floor(Math.random() * l.length)];
+
+export async function boot(speed) {
+  const s = createServer({ speed });
+  await new Promise((r) => s.server.listen(0, r));
+  const { port } = s.server.address();
+  return { ...s, port, close: () => new Promise((r) => { for (const c of s.wss.clients) c.terminate(); for (const x of s.hub.rooms.values()) x.stage?.abort(); s.server.close(r); }) };
+}
+
+export class Client {
+  constructor(port) { this.port = port; this.msgs = []; this.waits = []; this.view = null; this.room = null; }
+  async open(first) {
+    this.ws = new WebSocket(`ws://127.0.0.1:${this.port}/ws`);
+    this.ws.on('message', (d) => {
+      const m = JSON.parse(d); this.msgs.push(m); if (this.msgs.length > 200) this.msgs.shift();
+      if (m.t === 'view') this.view = m.v;
+      if (m.t === 'room') this.room = m;
+      if (m.t === 'joined') { this.token = m.token; this.id = m.id; }
+      this.on?.(m);
+      this.waits = this.waits.filter((w) => !(w.f(m) && (w.r(m), true)));
+    });
+    this.ws.on('close', () => { clearInterval(this.iv); this.iv = null; });
+    await new Promise((r, j) => { this.ws.on('open', r); this.ws.on('error', j); });
+    if (first) this.send(first);
+    return this;
+  }
+  send(m) { if (this.ws.readyState === 1) this.ws.send(JSON.stringify(m)); }
+  until(f, ms = 5000) {
+    const e = new Error('tiempo agotado esperando un mensaje');
+    return new Promise((r, j) => { const t = setTimeout(() => j(e), ms); this.waits.push({ f, r: (m) => { clearTimeout(t); r(m); } }); });
+  }
+  close() { clearInterval(this.iv); this.ws.close(); }
+}
+
+/** Jugador automático: responde a cualquier mando con entradas plausibles. */
+export class Bot extends Client {
+  play(ms = 60) {
+    this.iv = setInterval(() => {
+      const v = this.view; if (!v) return;
+      const go = (x) => this.send({ t: 'in', v: x, a: v.ask });
+      switch (v.type) {
+        case 'choice': go(pick(v.options).id); break;
+        case 'text': go('respuesta ' + pick(['azul', 'verde', 'roja', this.id])); break;
+        case 'number': go(String(Math.floor(Math.random() * 100))); break;
+        case 'secret': go(1); break;
+        case 'tap': if (Math.random() < 0.3) go('tap'); break;
+        case 'run': this.f = this.f === 'L' ? 'R' : 'L'; go(this.f); break;
+        case 'stick': go({ x: Math.random() * 2 - 1, y: Math.random() * 2 - 1 }); break;
+        case 'dpad': go(pick(['U', 'D', 'L', 'R'])); break;
+        case 'simon': go(Array.from({ length: v.len }, () => Math.floor(Math.random() * 4))); break;
+        case 'odd': go(Math.random() < 0.5 ? v.at : 0); break;
+        case 'duo': go(Math.random() < 0.8 ? 'pump' : 'bank'); break;
+        case 'draw': go({ n: 1, c: '#E53935', w: 14, p: Array.from({ length: 20 }, () => Math.random() * 1000) }); break;
+        case 'guess': go(pick(['casa', 'perro', 'sol'])); break;
+        case 'bomb': go({ typing: 'ca' }); go({ word: pick(['casa', 'perro', 'mapa', 'tomate', 'camino', 'pelota', 'sombrero', 'cantar']) }); break;
+      }
+    }, ms);
+  }
+}

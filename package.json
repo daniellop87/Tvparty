@@ -1,0 +1,21 @@
+{
+  "name": "tvparty",
+  "version": "1.0.0",
+  "description": "Juegos de fiesta en la tele para toda la familia: hasta 10 jugadores con el móvil como mando",
+  "type": "module",
+  "private": true,
+  "license": "MIT",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node server/index.js",
+    "dev": "node --watch server/index.js",
+    "test": "node --test test/*.test.js"
+  },
+  "dependencies": {
+    "an-array-of-spanish-words": "^2.0.0",
+    "qrcode": "^1.5.4",
+    "ws": "^8.23.4"
+  }
+}
