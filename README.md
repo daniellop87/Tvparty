@@ -172,6 +172,23 @@ Los juegos de música traen 31 melodías populares y 41 éxitos para adivinar el
 
 YouTube no permite tapar el vídeo ni usar solo su audio, así que no sirve para adivinar el título. Nada de esa carpeta se sube a Git.
 
+## Apps
+
+Hacen lo mismo que el navegador, con más comodidad. El servidor tiene que seguir encendido en casa; ellas lo buscan solas en la wifi, en el puerto 3000. Si usas otro, escribe la dirección completa.
+
+| App | Para | Qué añade |
+|---|---|---|
+| `tvparty-tele.apk` | Android TV y Google TV (Android 5 o más) | Pantalla completa, icono en el inicio y sonido sin pulsar OK antes |
+| `tvparty-mando.apk` | Móviles Android 7 o más | Icono, lector de QR y recuerda el servidor |
+
+**Descargar**: en GitHub, pestaña *Actions* → *Apps de Android* → la última ejecución → `apk`. Se compilan solas al cambiar la carpeta `android/`.
+
+**Instalar en el móvil**: abre el archivo y acepta instalar apps de ese origen. **En la tele**: pásalo con un USB y un explorador de archivos, o con `adb install tvparty-tele.apk`. No sirven para teles Samsung ni LG; ahí, el navegador.
+
+**iPhone**: abre el mando en Safari, pulsa Compartir y «Añadir a pantalla de inicio». Queda con icono y a pantalla completa, y se entra con el código de cuatro letras de la tele.
+
+La clave de firma (`android/casa.p12`) está en el repositorio para que cada versión se instale encima de la anterior. Vale para casa: si algún día publicas las apps o el repositorio, crea otra y guárdala aparte.
+
 ## Configuración
 
 | Variable | Por defecto | Para qué |
