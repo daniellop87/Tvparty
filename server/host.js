@@ -3,10 +3,10 @@
 import { randomInt } from 'node:crypto';
 import { LINES } from './content/host.js';
 import { BANTER } from './content/banter.js';
-import { cut, split } from './pieces.js';
+import { cut, plain, split } from './pieces.js';
 import { aloud, QUESTIONS, solution, SOLUTIONS } from './content/spoken.js';
 
-const long = (t) => 1000 + t.length * 62; // lo que se tarda en decirlo, en ms
+const long = (t) => 800 + plain(t).length * 66 + (t.split('|').length - 1) * 400 + (/</.test(t) ? 500 : 0); // lo que se tarda en decirlo, en ms
 const pick = (l) => l[randomInt(l.length)];
 const HUSH = new Set(['intro', 'listen', 'clip', 'karaoke', 'pulse', 'awards']); // aquí hay que escuchar, o ya habla él
 const hush = (v) => (HUSH.has(v.type) && v.state !== 'end') || (v.type === 'simon' && v.play);
@@ -15,7 +15,6 @@ const CALM = new Set(['quiz', 'order', 'zoom', 'cross', 'soup', 'hidden', 'lette
 const NEEDED = new Set(['hello', 'turn', 'win', 'champ', 'teamwin', 'award', 'gala', 'goal', 'save', 'out', 'rush']);
 const REST = 20 * 3600000; // una broma no vuelve en toda la sesión
 export const title = (d) => `¡${d.name.replace(/[¡!]/g, '')}!`;
-const ALONE = new Set(['fooled', 'teamwin', 'mob', 'save']); // aquí decir solo el primer nombre confundiría
 const WAIT = 2500; // (la gratuita pide algo más en `wait`) si la voz tarda más, la frase sale sin ella: un chiste tarde no es un chiste
 
 export class Host {
@@ -40,20 +39,16 @@ export class Host {
     if (!all.length) return;
     const l = this.fresh(quick.length ? quick : all, NEEDED.has(kind)); if (!l.length) return;
     const t = pick(l); this.note(t);
-    // Si no da tiempo a las que llevan el nombre dentro, a veces se le llama y se sigue con una de las generales.
-    const call = !/\{/.test(t) && this.heard && this.voice.soon && vars.a && !ALONE.has(kind) && !quick.some((x) => /\{/.test(x)) && this.voice.soon(`¡${vars.a}!`) && !randomInt(3) ? vars.a : null;
-    return this.speak(this.fill(t, vars), { prio, spare: kind, call, pieces: /\{/.test(t) ? cut(t, vars) : null });
+    return this.speak(this.fill(t, vars), { prio, spare: kind, pieces: /\{/.test(t) ? cut(t, vars) : null });
   }
   /** `quiet`: el texto ya está en pantalla, no hace falta el bocadillo. `view`: solo vale mientras siga esa pantalla.
    *  `spare`: de dónde sacar otra frase, ya grabada, si esta no llega a tiempo. */
-  async speak(text, { prio = 1, quiet, view, pieces, spare, vars, call } = {}) {
+  async speak(text, { prio = 1, quiet, view, pieces, spare, vars } = {}) {
     if (!this.on || (prio < 2 && Date.now() < this.until)) return;
     if (spare && vars && this.heard && this.voice.soon && !this.voice.soon(text)) { this.voice.prepare?.(text); return this.say(spare, vars, prio); } // para la próxima ya estará
     this.until = Math.max(Date.now(), prio > 1 ? this.until : 0) + long(text) / this.room.speed;
     let clips = null; if (pieces === undefined && !QUESTIONS.has(text)) pieces = split(text, this.room.players.map((p) => p.name));
-    const both = async () => { const l = await Promise.all([this.voice.say(`¡${call}!`), this.voice.say(rest)]); return l[1] && [...(l[0] || []).map((c) => ({ ...c, gap: 0.08 })), ...l[1]]; };
-    const rest = text; if (call) text = `¡${call}! ${text}`;
-    if (this.heard) clips = await Promise.race([call ? both() : this.voice.say(text, pieces), new Promise((r) => { setTimeout(r, this.voice.wait || WAIT, null).unref(); })]);
+    if (this.heard) clips = await Promise.race([this.voice.say(text, pieces), new Promise((r) => { setTimeout(r, this.voice.wait || WAIT, null).unref(); })]);
     if (!this.on || (view && this.room.tvView !== view)) return;
     if (!clips && spare && this.heard) { // no ha llegado: mejor otra frase que un silencio
       const l = this.fresh(LINES[spare].filter((x) => !/\{/.test(x) && !(this.room.opts.kids && x[0] === '!') && this.voice.has?.(this.fill(x, {}))), NEEDED.has(spare));
@@ -61,7 +56,7 @@ export class Host {
     }
     if (!clips && this.heard && this.voice.steady) { this.until = Date.now(); return; } // con voz propia, un bocadillo mudo sobra
     this.until = Math.max(this.until, Date.now() + long(text) / this.room.speed);
-    this.room.tv.send({ t: 'say', text, clips: clips ? clips.map((c) => ({ u: `/audio/${c.file}`, g: c.gap })) : undefined, quiet, queue: prio > 1 || undefined });
+    this.room.tv.send({ t: 'say', text: plain(text), clips: clips ? clips.map((c) => ({ u: `/audio/${c.file}`, g: c.gap })) : undefined, quiet, queue: prio > 1 || undefined });
   }
 
   // ---------- lo que ve ----------
@@ -74,15 +69,16 @@ export class Host {
     if (v.type === 'intro') {
       this.at = null; this.until = 0; // la tele corta lo que viniera de la sala
       const d = this.room.stage.def; this.last = {}; const key = `juego ${d.id}`, first = this.fresh([key]).length; this.note(key); // las reglas, solo la primera vez
-      this.speak(first ? `${title(d)} ${d.pitch}` : title(d), { prio: 2, quiet: true, view: v });
-      if (ids.length > 1 && randomInt(2)) this.say('eye', { a: N(pick(ids)) }, 2);
+      this.speak(first ? `${title(d)} | ${d.pitch}` : title(d), { prio: 2, quiet: true, view: v });
+      this.run = {}; this.top = null; const king = ids.includes(this.room.king) && N(this.room.king);
+      if (ids.length > 1 && randomInt(3)) this.say(king && randomInt(2) ? 'king' : 'eye', { a: king || N(pick(ids)) }, 2);
     } else if (v.type === 'teams') {
       if (v.win == null) this.say('teams');
       else if (v.win >= 0) { const of = (t) => pick(Object.keys(v.teams).filter((id) => v.teams[id] === t)); this.say('teamwin', { t: ['Sol', 'Luna'][v.win], a: N(of(v.win)), b: N(of(1 - v.win)) }, 2); }
     } else if (v.type === 'quiz') this.quiz(v, N, once);
     else if (v.type === 'numbers' && v.answers.length > 1 && once(v.text)) {
       const l = v.answers; if (randomInt(2)) this.say('close', { a: N(l[0].id) }, 2); else this.say('far', { a: N(l.at(-1).id) }, 2);
-    } else if (v.type === 'board') { const vars = { a: v.rows[0]?.score ? N(v.rows[0].id) : null }; if (v.say) this.speak(`${v.say}.`.replace(/([?!])\.$/, '$1'), { prio: 2, quiet: true, view: v, spare: 'lead', vars }); else this.say('lead', vars, 2); }
+    } else if (v.type === 'board') this.board(v, N);
     else if (v.type === 'awards') { this.say('gala', {}, 2); for (const m of v.list) this.say('award', { t: m.title, a: N(m.id) }, 2); }
     else if (v.type === 'boggled') { const t = [...v.tops].sort((a, b) => b.word.length - a.word.length)[0]; if (t?.word.length > 4) this.say('word', { a: N(t.id) }); }
     else if (v.type === 'heist' && v.over) { const p = v.plays?.filter((x) => x.text); if (p?.length) this.speak(pick(p).text, { spare: 'drama', vars: {} }); }
@@ -100,21 +96,38 @@ export class Host {
     const v = this.room.tvView, now = Date.now(); if (!this.on || !v || hush(v) || now < this.until + this.rest / this.room.speed) return;
     this.rest = 6000 + randomInt(7000); // sin compás fijo, que si no cansa
     const left = (v.need || []).filter((id) => !v.done?.includes(id)), asking = v.need && v.timer && !v.reveal, ids = this.room.stage?.active.filter((p) => p.connected).map((p) => p.id) || [];
+    const t = v.timer, rest = t && t.ends - now, real = 1 / this.room.speed;
+    if (asking && left.length && t.total > 14000 * real && rest < 7000 * real) { if (this.warned !== v && rest > 3000 * real) { this.warned = v; this.say('hurry'); } return; }
     const own = this.fresh(BANTER[this.room.stage?.def.id] || []).filter((t) => !this.heard || (this.voice.soon?.(t) ?? true));
     if (own.length && randomInt(3)) { const t = pick(own); this.note(t); this.speak(t, { pieces: null }); return; }
     const who = asking ? left : ids; this.say(asking ? 'think' : v.timer && !CALM.has(v.type) ? 'live' : v.timer && CALM.has(v.type) && randomInt(2) ? 'think' : 'chat', { a: who.length && ids.length > 1 ? this.name(pick(who)) : null });
   }
+  /** El marcador se cuenta según lo que haya cambiado, no leyendo números. */
+  board(v, N) {
+    const [a, b] = v.rows, was = this.top; if (!a?.score || !b) return;
+    this.top = a.id; const kind = was && was !== a.id ? 'newlead' : a.score - b.score < 150 ? 'tight' : a.score > b.score * 1.6 ? 'runaway' : 'lead';
+    this.say(kind, { a: N(a.id) }, 2);
+  }
+  /** Rachas: devuelve a quién hay que nombrar, y por qué. */
+  runs(right, wrong) {
+    let out = null; const run = this.run ||= {};
+    for (const id of wrong) { run[id] = Math.min(0, run[id] || 0) - 1; if (run[id] === -3) out ||= ['cold', id]; }
+    for (const id of right) { const was = run[id] || 0; run[id] = Math.max(0, was) + 1; if (was <= -3) out = ['back', id]; else if (run[id] === 3 || run[id] === 6) out = ['streak', id]; }
+    return out;
+  }
   quiz(v, N, once) {
     const r = v.reveal;
-    if (!r) { if (v.timer && once(v.text)) { if (v.big) this.say('ask'); else this.speak(aloud(v.text), { prio: this.until - Date.now() < 3000 ? 2 : 1, quiet: true, view: v, spare: 'ask', vars: {} }); } return; }
+    if (!r) { if (v.timer && once(v.text)) { this.asked = Date.now(); if (v.big) this.say('ask'); else this.speak(aloud(v.text), { prio: this.until - Date.now() < 3000 ? 2 : 1, quiet: true, view: v, spare: 'ask', vars: {} }); } return; }
     if (!r.correct.length) return this.say('drama');
     const right = r.correct.flatMap((o) => r.picks[o] || []), wrong = Object.entries(r.picks).filter(([o]) => !r.correct.includes(o)).flatMap((e) => e[1]), n = right.length + wrong.length;
     const by = (o) => r.authors?.[o]?.find((id) => N(id));
     const good = r.correct.length === 1 && v.options?.find((o) => o.id === r.correct[0]), sol = good && solution(good.label);
-    if (sol && SOLUTIONS.has(sol)) { this.speak(sol, { prio: 2, quiet: true, view: v }); if (randomInt(2)) return; } // la solución siempre; la coletilla, a ratos
+    if (sol && SOLUTIONS.has(sol)) { this.speak(sol, { prio: 2, quiet: true, view: v }); if (randomInt(2)) return n > 1 && !r.team ? ((x) => x && this.say(x[0], { a: N(x[1]) }, 2))(this.runs(right, wrong)) : undefined; } // la solución siempre; la coletilla, a ratos
     if (N(r.correct[0])) return this.say('voted', { a: N(r.correct[0]) });
     if (by(r.correct[0])) return this.say('best', { a: N(by(r.correct[0])) });
     const lie = Object.keys(r.picks).find((o) => by(o) && r.picks[o].length); if (lie) return this.say('fooled', { a: N(by(lie)), b: N(pick(r.picks[lie])) });
+    const run = !r.team && this.runs(right, wrong);
+    if (!run && n > 2 && Date.now() - this.asked < 4500 / this.room.speed && !randomInt(3)) return this.say('quickall', {}, 2); if (run && n > 1) return this.say(run[0], { a: N(run[1]) }, 2);
     if (r.team || n < 2) return this.say(right.length ? 'ok' : 'none', right.length ? { a: N(right[0]) } : {}, 2);
     if (!right.length) this.say('none', {}, 2); else if (n > 2 && right.length === 1) this.say('only', { a: N(right[0]) }, 2);
     else if (n > 2 && wrong.length === 1) this.say('flop', { a: N(wrong[0]) }, 2); else if (!wrong.length) this.say('all', {}, 2); else this.say('ok', { a: N(pick(right)) }, 2);

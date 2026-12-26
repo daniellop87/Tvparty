@@ -1,5 +1,6 @@
 // El presentador usa siempre este altavoz; qué voz hay detrás se cambia en marcha desde los ajustes.
 import { Local } from './local-voice.js';
+import { plain } from './pieces.js';
 import { client, Voice } from './voice.js';
 
 export class Speaker {
@@ -18,7 +19,7 @@ export class Speaker {
     if (mode === 'hombre' || mode === 'mujer') this.free().use(mode); else { this.local?.close(); this.local = null; }
   }
   free() { if (!this.local) { this.local = new Local(); this.local.open(); } return this.local; }
-  async say(text, pieces) { return this.engine ? this.engine.say(text, pieces) : null; }
+  async say(text, pieces) { return !this.engine ? null : this.engine.steady ? this.engine.say(text) : this.engine.say(plain(text), pieces); }
   has(text) { return !!this.engine?.has(text); }
   /** Solo la gratuita puede ir justa: la otra contesta siempre igual de rápido. */
   soon(text) { return this.engine?.soon ? this.engine.soon(text) : true; }

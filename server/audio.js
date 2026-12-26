@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import './env.js';
 import { GAMES } from './games/index.js';
 import { FIXED } from './host.js';
-import { fixed } from './pieces.js';
+import { fixed, plain } from './pieces.js';
 import { LINES } from './content/host.js';
 import { POWERS, REBOUND } from './games/boggle.js';
 import { HEIST } from './games/social.js';
@@ -68,7 +68,7 @@ export function catalog() {
   const add = (kind, group, key, text, secs) => out.push({ id: `${kind}-${key}-${hash(text + (secs || ''))}`, kind, group, key, text, secs });
   for (const [k, [secs, text]] of Object.entries(SFX)) add('sfx', 'efectos', k, text, secs);
   for (const [k, [secs, text]] of Object.entries(MUSIC)) add('music', 'musica', k, STYLE + text, secs);
-  const seen = new Set(), voice = (group, key, text) => { if (!seen.has(text)) { seen.add(text); add('voice', group, key, text); } };
+  const seen = new Set(), voice = (group, key, raw) => { const text = plain(raw); if (!seen.has(text)) { seen.add(text); add('voice', group, key, text); } };
   for (const g of GAMES) voice('voces', `intro-${g.id}`, `¡${g.name.replace(/[¡!]/g, '')}! ${g.pitch}`);
   FIXED.forEach((t, i) => voice('voces', `frase-${i}`, t));
   const spoken = [...LINES_WITH_NAMES, ...Object.values(POWERS).flatMap((p) => p.say), ...REBOUND, ...Object.values(HEIST).flat()];

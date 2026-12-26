@@ -1,5 +1,6 @@
 import BLUFF from '../content/bluff.js';
 import { QUIP, LIKELY } from '../content/prompts.js';
+import { likely as asked } from '../content/spoken.js';
 import { IMPOSTOR } from '../content/words.js';
 import { shuffle, sample, norm } from '../stage.js';
 
@@ -100,7 +101,7 @@ export const likely = {
     const ps = g.deal('likely', LIKELY, g.len(5, 8, 12));
     for (const [i, what] of ps.entries()) {
       g.round = [i + 1, ps.length];
-      const q = `¿Quién tiene más pinta de ${what}?`;
+      const q = asked(what);
       const opts = playerOpts(g.active);
       const votes = await g.ask({
         ms: 25000, tv: { type: 'quiz', kicker: 'Vota en el móvil', text: q, options: opts },

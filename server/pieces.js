@@ -1,6 +1,9 @@
 // Corta las frases del presentador en trozos fijos y nombres. Así cada trozo y cada nombre
 // se graban una sola vez en la vida, y con alguien nuevo solo hay que grabar su nombre.
 
+/** Lo que se lee: sin las marcas de pausa, risa o suspiro, que son para la voz. */
+export const plain = (t) => t.replace(/<\w+>/g, '').replace(/\|/g, ' ').replace(/\s+/g, ' ').trim();
+
 /** Silencio, en segundos, según el signo que había en el corte. */
 const pause = (s) => (/[.!?…]/.test(s) ? 0.24 : /[,;:]/.test(s) ? 0.11 : 0.03);
 
@@ -16,7 +19,7 @@ function join(bits) {
   return out;
 }
 /** Una plantilla: «{a} suma y sigue.» */
-export const cut = (t, vars = {}) => join(t.replace(/^!/, '').split(/\{(\w)\}/).map((x, i) => (i % 2 ? String(vars[x] ?? 'Alex') : x)));
+export const cut = (t, vars = {}) => join(plain(t.replace(/^!/, '')).split(/\{(\w)\}/).map((x, i) => (i % 2 ? String(vars[x] ?? 'Alex') : x)));
 /** Un texto ya montado: se buscan en él los nombres de quienes juegan. Sin nombres, null: va entero. */
 export function split(text, names) {
   const l = names.filter(Boolean).sort((a, b) => b.length - a.length).map((n) => n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));

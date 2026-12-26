@@ -24,12 +24,36 @@ function level(x) {
   for (const v of x) if (Math.abs(v) > peak * 0.05) { sum += v * v; n++; }
   const k = Math.min(0.95 / peak, 0.16 / Math.sqrt(sum / n)); return x.map((v) => v * k);
 }
-process.on('message', ({ id, sid, text, file, rate = 80 }) => {
+/** Cuánto sube y baja el tono, en semitonos: una voz plana suena a máquina. */
+function tone({ samples, sampleRate }) {
+  const k = Math.round(sampleRate / 8000), sr = sampleRate / k, x = new Float32Array(Math.floor(samples.length / k)), N = Math.round(sr * 0.04), f = [];
+  let peak = 0; for (let i = 0; i < x.length; i++) { let s = 0; for (let j = 0; j < k; j++) s += samples[i * k + j]; x[i] = s / k; peak = Math.max(peak, Math.abs(x[i])); }
+  for (let i = 0; i + 2 * N < x.length; i += Math.round(sr * 0.015)) {
+    let e = 0, best = 0, at = 0; for (let j = 0; j < N; j++) e += x[i + j] ** 2; if (Math.sqrt(e / N) < peak * 0.06) continue;
+    for (let l = Math.floor(sr / 400); l <= sr / 70 && l < N; l++) { let c = 0, q = 0; for (let j = 0; j < N; j++) { c += x[i + j] * x[i + j + l]; q += x[i + j + l] ** 2; } const r = c / Math.sqrt(e * q + 1e-9); if (r > best) { best = r; at = l; } }
+    if (best > 0.6) f.push(12 * Math.log2(sr / at));
+  }
+  if (f.length < 8) return 0; f.sort((a, b) => a - b);
+  const c = f.slice(Math.floor(f.length * 0.05), Math.ceil(f.length * 0.95)), m = c.reduce((a, b) => a + b, 0) / c.length; return Math.sqrt(c.reduce((a, b) => a + (b - m) ** 2, 0) / c.length);
+}
+/** Varias tomas del mismo trozo y se queda la más viva; por encima de 5 semitonos ya sería teatro. */
+function best(text, sid, takes, numSteps) {
+  let out = null, top = -Infinity;
+  for (let i = 0; i < takes; i++) {
+    const a = tts.generate({ text, enableExternalBuffer: false, generationConfig: new S.GenerationConfig({ sid, speed: 1.1, numSteps, extra: { lang: 'es' } }) });
+    const t = takes > 1 ? tone(a) : 1, score = t > 5 ? 10 - t : t; if (score > top) { top = score; out = a; }
+  }
+  if (out.samples.length < out.sampleRate * 0.15) throw new Error('ha salido vacío'); return out;
+}
+process.on('message', ({ id, sid, text, file, rate = 80, takes = 1, steps = 8 }) => {
   try {
-    const a = tts.generate({ text, enableExternalBuffer: false, generationConfig: new S.GenerationConfig({ sid, speed: 1.18, numSteps: 8, extra: { lang: 'es' } }) });
-    if (a.samples.length < a.sampleRate * 0.2) throw new Error('ha salido vacío');
-    mp3.configure({ sampleRate: a.sampleRate, channels: 1, bitrate: rate });
-    const out = [Buffer.from(mp3.encode([level(a.samples)])), Buffer.from(mp3.finalize())];
+    const bits = []; let hz = 44100;
+    for (const t of text.split('|').map((x) => x.trim()).filter((x) => /[\p{L}\d]/u.test(x))) { // cada barra es un silencio con intención
+      const a = best(t, sid, takes, steps); hz = a.sampleRate; if (bits.length) bits.push(new Float32Array(Math.round(hz * (0.22 + Math.random() * 0.2)))); bits.push(level(a.samples));
+    }
+    const all = new Float32Array(bits.reduce((n, b) => n + b.length, 0)); let i = 0; for (const b of bits) { all.set(b, i); i += b.length; }
+    mp3.configure({ sampleRate: hz, channels: 1, bitrate: rate });
+    const out = [Buffer.from(mp3.encode([all])), Buffer.from(mp3.finalize())];
     fs.writeFileSync(`${file}.tmp`, Buffer.concat(out)); fs.renameSync(`${file}.tmp`, file); process.send({ id });
   } catch (e) { process.send({ id, error: e.message }); }
 });

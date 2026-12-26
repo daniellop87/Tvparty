@@ -6,9 +6,10 @@ import { SURVEY } from './teams.js';
 import { LIKELY, QUIP } from './prompts.js';
 import { SECRETS } from './party.js';
 
+export const likely = (x) => `¿Quién tiene más pinta de ${x}?`;
 /** En los huecos se oye un pitido. */
 export const aloud = (t) => t.replace(/_{3}/g, 'bip');
-export const QUESTIONS = new Set([...[...TRIVIA, ...ESTIMATE, ...BLUFF, ...SURVEY].map((q) => q[0]), ...QUIP, ...LIKELY, ...SECRETS].map(aloud));
+export const QUESTIONS = new Set([...[...TRIVIA, ...ESTIMATE, ...BLUFF, ...SURVEY].map((q) => q[0]), ...QUIP, ...LIKELY.map(likely), ...SECRETS].map(aloud));
 /** La solución, en voz alta. */
 export const solution = (x) => { const t = String(x).replace(/[.]$/, ''); return `${t[0].toLocaleUpperCase('es')}${t.slice(1)}.`; };
 export const SOLUTIONS = new Set([...TRIVIA, ...BLUFF].map((q) => solution(q[1])));

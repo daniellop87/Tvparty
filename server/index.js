@@ -79,7 +79,6 @@ function route(req) {
 function audio(req, res, name, dir = AUDIO_DIR) {
   if (!/^[\w-]+\.(mp3|json)$/.test(name)) return res.writeHead(404).end();
   fs.readFile(path.join(dir, name), (err, data) => {
-    if (err && dir === AUDIO_DIR && name.startsWith('local-')) return audio(req, res, name, VOCES);
     if (err && name !== 'manifest.json') return res.writeHead(404).end();
     if (err) data = Buffer.from('{}');
     const head = { 'content-type': MIME[path.extname(name)], 'x-content-type-options': 'nosniff', 'accept-ranges': 'bytes', 'cache-control': /^(local|nombre)-/.test(name) ? 'public, max-age=31536000, immutable' : 'no-cache' }; // su nombre cambia si cambia la frase
@@ -105,7 +104,7 @@ export function createServer({ speed = 1, voice = null, settings = null } = {}) 
     if (route(req) === '/salud/version') { res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' }).end(PARTS); return; }
     if (route(req) === '/salud/gente') { res.writeHead(200, { 'content-type': 'text/plain' }).end(String([...hub.rooms.values()].reduce((n, r) => n + r.players.filter((p) => p.connected).length, 0))); return; }
     if (!file.startsWith(PUBLIC + path.sep) || !['GET', 'HEAD'].includes(req.method)) { res.writeHead(404).end(); return; }
-    if (/^\/audio\//.test(route(req))) return audio(req, res, route(req).slice(7));
+    if (/^\/audio\//.test(route(req))) { const n = route(req).slice(7); return audio(req, res, n, /^local-[\w-]+\.mp3$/.test(n) && fs.existsSync(path.join(VOCES, n)) ? VOCES : AUDIO_DIR); }
     if (/^\/musica\/.*\.mp3$/.test(route(req))) return audio(req, res, route(req).slice(8), path.join(PUBLIC, 'musica'));
     if (/^\/canciones\//.test(route(req))) return song(req, res, route(req).slice(11));
     fs.readFile(file, (err, data) => {

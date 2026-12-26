@@ -7,9 +7,9 @@ import { execFile, fork } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
-import { AUDIO_DIR, catalog, hash } from './audio.js';
+import { AUDIO_DIR, hash } from './audio.js';
 import { GAMES } from './games/index.js';
-import { title } from './host.js';
+import { FIXED, title } from './host.js';
 import { LINES } from './content/host.js';
 import { QUESTIONS, SOLUTIONS } from './content/spoken.js';
 
@@ -20,7 +20,7 @@ const SHA = '82fa96f91c4ef8abaae3a14a3f4153facf88bed821d1f7331cec2700f432c427';
 export const VOICES = { hombre: 5, mujer: 1 };
 /** Todo lo que no lleva nombres viene ya grabado con el juego (`npm run voces`). */
 export const VOCES = fileURLToPath(new URL('../public/voces', import.meta.url));
-export const script = () => [...new Set([...GAMES.map(title), ...catalog().filter((x) => x.kind === 'voice' && /^(intro|frase)-/.test(x.key)).map((x) => x.text), ...SOLUTIONS, ...QUESTIONS])];
+export const script = () => [...new Set([...GAMES.map(title), ...GAMES.map((g) => `${title(g)} | ${g.pitch}`), ...FIXED, ...SOLUTIONS, ...QUESTIONS])];
 const KEEP = 4000; // frases guardadas como mucho, unos 150 MB
 
 export async function model(root, log, tell) {
