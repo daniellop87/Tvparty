@@ -82,7 +82,7 @@
     return h('section', null, h('h2', null, 'Canciones'), h('p', null, 'El nombre del archivo es la respuesta, por ejemplo «Queen - Bohemian Rhapsody.mp3». Con cuatro o más, los juegos de adivinar usan las vuestras.'), pick, add, h('div.up', { hidden: true }, bar),
       n ? h('ul.list', null, S.songs.map(function (s) { return h('li', null, h('span', { title: s }, s), drop(s, '/cancion?nombre=' + encodeURIComponent(s))); })) : h('p.help', null, 'Todavía no hay ninguna: suenan melodías populares.'),
       h('p.help', null, 'Mientras suenan en una partida, quien esté en ella podría descargarlas. Sube solo música que puedas usar.'),
-      h('h3', null, 'YouTube y SoundCloud'), h('p', null, 'Para el karaoke y «¿De qué año es?». Pega el enlace de una canción.'),
+      h('h3', null, 'YouTube y SoundCloud'), h('p', null, 'El karaoke y «¿De qué año es?» ya ponen éxitos al azar. Aquí puedes sumar los tuyos, si quieres.'),
       h('form', form(function (b) { run(b, function () { return api('POST', '/video', { url: link.value, year: year.value }); }, 'Añadido'); }), h('div.row.stack', null, link, year, h('button.main', { type: 'submit' }, 'Añadir'))),
       S.clips.length ? h('ul.list', null, S.clips.map(function (c) { return h('li', null, h('span', { title: c.title }, c.title + (c.year ? ' (' + c.year + ')' : '')), drop(c.title, '/video?id=' + encodeURIComponent(c.id))); })) : null);
   }

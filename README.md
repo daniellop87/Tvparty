@@ -184,7 +184,7 @@ Con Docker: `docker compose run --rm tvparty npm run audio`. Si se corta, al rep
 
 ## Vuestras canciones
 
-Los juegos de música traen 31 melodías populares y 41 éxitos para adivinar el año. Para jugar con lo vuestro, en la carpeta `canciones/`:
+«Karaoke» y «¿De qué año es?» ponen solos, al azar, casi 90 éxitos con su videoclip de YouTube (hace falta internet). «¿Qué canción es?», «La intro» y «Canción estropeada» traen 31 melodías populares. No hay que añadir nada, pero si queréis sumar lo vuestro, en la carpeta `canciones/`:
 
 - **Archivos** `.mp3`, `.m4a`, `.ogg` o `.wav` llamados como la respuesta (`Queen - Bohemian Rhapsody.mp3`). Con cuatro o más, «¿Qué canción es?», «La intro» y «Canción estropeada» los usan. Suena solo un fragmento.
 - **YouTube y SoundCloud** para «Karaoke» y «¿De qué año es?»: pega el enlace en el móvil de quien manda, en «YouTube y SoundCloud», o en Ajustes. Suenan en su reproductor oficial y hace falta internet. Algunos no permiten ponerse fuera de su web; el juego avisa al añadirlos o en la tele.

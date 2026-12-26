@@ -624,7 +624,7 @@
     function hear(e) {
       if (e.source !== f.contentWindow || e.origin !== YT) return; var m; try { m = JSON.parse(e.data); } catch (x) { return; }
       if (!heard) { heard = true; cmd('addEventListener', ['onError']); sound(); }
-      if (m.event === 'onError') { over = true; return say((FAIL[m.info] || 'YouTube no quiere poner este vídeo') + '. Seguid sin él.'); }
+      if (m.event === 'onError') { over = true; if (FAIL[m.info]) TV.dud(v.id); return say((FAIL[m.info] || 'YouTube no quiere poner este vídeo') + '. Seguid sin él.'); }
       var i = m.event === 'infoDelivery' || m.event === 'initialDelivery' ? m.info : null; if (!i) return;
       if (i.playerState === 1) going = true; if (going && !over && i.muted === false) say('');
       if (i.muted && going && ask) { if (SFX.ready() && tries++ < 3) sound(); else say('El vídeo está sin sonido: pulsad OK en el mando de la tele'); }
@@ -645,7 +645,7 @@
       if (e.source !== f.contentWindow || e.origin !== SC) return; var m = e.data; if (typeof m === 'string') try { m = JSON.parse(m); } catch (x) { return; }
       if (m.method === 'ready') { cmd('addEventListener', 'play'); cmd('addEventListener', 'playProgress'); cmd('addEventListener', 'error'); play(); }
       if (m.method === 'play' || m.method === 'playProgress') { going = true; if (!over) say(''); if (!sought) { sought = true; cmd('seekTo', v.at * 1000); } }
-      if (m.method === 'error') { over = true; say('SoundCloud no deja poner esta canción. Seguid sin ella.'); }
+      if (m.method === 'error') { over = true; TV.dud(v.id); say('SoundCloud no deja poner esta canción. Seguid sin ella.'); }
     }
     function ok(e) { if (e.type === 'keydown' && e.keyCode !== 13) return; setTimeout(play, 150); }
     var slow = setTimeout(function () { if (!going && !over) say('No arranca sola: pulsad OK en el mando de la tele'); }, 8000);

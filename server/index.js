@@ -71,9 +71,9 @@ function route(req) {
 }
 
 /** Grabaciones opcionales. Con trozos (Range), que Safari los exige para reproducir. */
-function audio(req, res, name) {
+function audio(req, res, name, dir = AUDIO_DIR) {
   if (!/^[\w-]+\.(mp3|json)$/.test(name)) return res.writeHead(404).end();
-  fs.readFile(path.join(AUDIO_DIR, name), (err, data) => {
+  fs.readFile(path.join(dir, name), (err, data) => {
     if (err && name !== 'manifest.json') return res.writeHead(404).end();
     if (err) data = Buffer.from('{}');
     const head = { 'content-type': MIME[path.extname(name)], 'x-content-type-options': 'nosniff', 'accept-ranges': 'bytes', 'cache-control': 'no-cache' };
@@ -99,6 +99,7 @@ export function createServer({ speed = 1, voice = null, settings = null } = {}) 
     if (route(req) === '/salud/gente') { res.writeHead(200, { 'content-type': 'text/plain' }).end(String([...hub.rooms.values()].reduce((n, r) => n + r.players.filter((p) => p.connected).length, 0))); return; }
     if (!file.startsWith(PUBLIC + path.sep) || !['GET', 'HEAD'].includes(req.method)) { res.writeHead(404).end(); return; }
     if (/^\/audio\//.test(route(req))) return audio(req, res, route(req).slice(7));
+    if (/^\/musica\/.*\.mp3$/.test(route(req))) return audio(req, res, route(req).slice(8), path.join(PUBLIC, 'musica'));
     if (/^\/canciones\//.test(route(req))) return song(req, res, route(req).slice(11));
     fs.readFile(file, (err, data) => {
       if (err) { res.writeHead(404, { 'content-type': MIME['.txt'] }).end('No encontrado'); return; }

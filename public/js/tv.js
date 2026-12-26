@@ -94,7 +94,7 @@
       if (b) { b.classList.remove('ouch'); void b.offsetWidth; b.classList.add('ouch'); }
     });
   }
-  window.TV = { P: P, game: game, flood: flood };
+  window.TV = { dud: function (id) { link.send({ t: 'dud', id: id }); }, P: P, game: game, flood: flood };
 
   function onRoom(was) {
     room.players.forEach(function (p) { if (!known[p.id]) { known[p.id] = 1; if (was) SFX.play('join'); } });

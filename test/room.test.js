@@ -181,6 +181,9 @@ test('música: melodías, archivos propios, YouTube y pulso', async () => {
   const fs = await import('node:fs'), os = await import('node:os'), path = await import('node:path');
   const { MELODIES, HITS } = await import('../server/content/music.js'), { mine, clips } = await import('../server/songs.js'), { pulseOf } = await import('../server/games/music.js');
   assert.ok(MELODIES.length >= 30 && new Set(MELODIES.map((m) => m.title)).size === MELODIES.length); assert.equal(new Set(HITS.map((x) => x.title)).size, HITS.length);
+  const { RECORDINGS } = await import('../server/content/recordings.js'), credits = RECORDINGS.length ? fs.readFileSync(new URL('../public/musica/CREDITOS.txt', import.meta.url), 'utf8') : ''; const { VIDEOS } = await import('../server/content/videos.js'); assert.ok(VIDEOS.length > 80 && new Set(VIDEOS.map((v) => v.id)).size === VIDEOS.length && new Set(VIDEOS.map((v) => v.title)).size === VIDEOS.length); assert.ok(VIDEOS.every((v) => /^[\w-]{11}$/.test(v.id) && v.year > 1950 && v.year < 2030)); assert.ok(VIDEOS.filter((v) => v.kids).length >= 20);
+  assert.ok(new Set(RECORDINGS.map((s) => s.title)).size === RECORDINGS.length);
+  for (const s of RECORDINGS) { assert.ok(fs.statSync(new URL(`../public${s.file}`, import.meta.url)).size > 1e5, s.title); assert.ok(credits.includes(s.title), s.title); }
   for (const m of MELODIES) assert.ok(m.notes.every(([n, d]) => (n === null || (n > 52 && n < 90)) && d > 0), m.title);
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'canciones-')); fs.writeFileSync(path.join(dir, '01 - Queen - Uno.mp3'), 'x'.repeat(100)); fs.writeFileSync(path.join(dir, 'nota.txt'), 'x');
   fs.writeFileSync(path.join(dir, 'youtube.txt'), '# lista\nhttps://youtu.be/abcdefghijk | Una | 1999 | 30\nhttps://www.youtube.com/watch?v=ABCDEFGHIJK&t=3 | Dos | 2001\nesto no | X | 1990\nhttps://youtu.be/abcdefghijk | Tres\n');

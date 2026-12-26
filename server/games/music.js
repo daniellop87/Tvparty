@@ -1,8 +1,12 @@
 import { MELODIES, HUM, HUM_KIDS, HITS } from '../content/music.js';
+import { RECORDINGS } from '../content/recordings.js';
+import { VIDEOS } from '../content/videos.js';
 import { mine, clips } from '../songs.js';
 import { shuffle, sample, int } from '../stage.js';
 import { guessing } from './wordplay.js';
 
+/** Vuestra lista y la del juego, sin repetidos ni vídeos que hayan fallado en esta casa. */
+const films = (g, ok) => { const own = clips(), has = new Set(own.map((c) => c.title.toLowerCase())); return [...own, ...VIDEOS.filter((v) => ok(v) && !has.has(v.title.toLowerCase()))].filter((v) => !g.room.dud.has(v.id)); };
 const by = (g, id) => g.players.find((p) => p.id === id);
 /** Sin sonido no hay juego: se avisa y se espera un poco a que lo activen. */
 async function hear(g) {
@@ -14,10 +18,11 @@ async function hear(g) {
 }
 
 const BONUS = [500, 300, 150];
+const s0 = (song, steps) => (steps ? 0 : song.at ?? int(12, 45) / 100); // las de serie ya vienen cortadas por lo bueno
 /** Una ronda de «¿qué suena?»: `mode` estropea la canción. */
 async function listen(g, song, pool, mode, steps) {
   const label = (s) => s.title, opts = shuffle([song, ...shuffle(pool.filter((s) => s !== song && s.title !== song.title)).slice(0, 3)]).map((s, i) => ({ id: 'ABCD'[i], mark: i, label: label(s) })), right = opts.find((o) => o.label === song.title).id;
-  const src = song.file ? { file: song.file, at: steps ? 0 : int(12, 45) / 100 } : { bpm: song.bpm, notes: song.notes, lead: sample(['marimba', 'pluck', 'brass', 'chip']) }, v = { type: 'listen', song: src, options: opts, mode, steps };
+  const src = song.file ? { file: song.file, at: s0(song, steps) } : { bpm: song.bpm, notes: song.notes, lead: sample(['marimba', 'pluck', 'brass', 'chip']) }, v = { type: 'listen', song: src, options: opts, mode, steps };
   const got = await g.ask({ ms: g.kids ? 30000 : 22000, tv: v, pad: { type: 'choice', title: '¿Qué canción es?', options: opts }, check: (p, x) => opts.some((o) => o.id === x) && { v: x } });
   const picks = {}; for (const [id, a] of got) { (picks[a.v] ||= []).push(id); if (a.v === right) g.award(by(g, id), 300 + 700 * a.left); }
   // En «La intro» correr tiene premio aparte: los tres primeros en acertar.
@@ -27,10 +32,12 @@ async function listen(g, song, pool, mode, steps) {
   await g.show({ type: 'listen', song: src, options: opts, name: song.title, fast, reveal: { correct: [right], picks } }, 6000, (p) => { const a = got.get(p.id), ok = a?.v === right; return { type: 'wait', title: ok ? `+${g.gains.get(p.id) || 0}` : a ? 'No era esa' : 'Sin respuesta', sub: song.title, ok, bad: !ok }; });
   g.gains.clear();
 }
+// Si hay grabación de verdad, sobra la versión tocada con notas; con peques mandan las infantiles.
+const real = new Set(RECORDINGS.map((s) => s.title)), BUILTIN = MELODIES.filter((s) => !real.has(s.title)), KNOWN = BUILTIN.filter((s) => !/\(/.test(s.title));
 const list = (g, n) => {
   // Con cuatro archivos propios ya hay de qué dudar: mandan ellos, y las de serie ponen el resto.
-  const own = mine(); if (own.length < 4) return g.deal('melodias', MELODIES, n).map((s) => [s, MELODIES]);
-  const k = Math.min(own.length, Math.ceil(n * 0.75)); return shuffle([...g.deal('propias', own, k).map((s) => [s, own]), ...g.deal('melodias', MELODIES, n - k).map((s) => [s, MELODIES])]);
+  const own = mine(), k = own.length < 4 ? 0 : Math.min(own.length, Math.ceil(n * 0.75)), tunes = g.kids ? KNOWN : BUILTIN, some = RECORDINGS.length < 8 ? 0 : Math.round((n - k) * (g.kids ? 0.3 : 0.7));
+  return shuffle([...g.deal('propias', own, k).map((s) => [s, own]), ...g.deal('grabadas', RECORDINGS, some).map((s) => [s, RECORDINGS]), ...g.deal(g.kids ? 'melodias-k' : 'melodias', tunes, n - k - some).map((s) => [s, tunes])]);
 };
 
 export const song = {
@@ -75,10 +82,11 @@ export const hum = guessing({
 export const hits = {
   id: 'hits', name: '¿De qué año es?', min: 1, tag: 'Música',
   pitch: 'Un éxito, un año. Gana quien más se acerque.',
-  how: ['La tele dice una canción; si está en vuestra lista, suena.', 'Si no, que la cante quien se la sepa.', 'Escribe en el móvil de qué año crees que es.'],
+  how: ['La tele dice una canción; suena un éxito al azar con su videoclip.', 'Escúchala bien: la época se nota.', 'Escribe en el móvil de qué año crees que es.'],
   async run(g) {
-    const n = g.len(4, 7, 10), own = clips().filter((c) => c.year), some = g.deal('clips', own, n), titles = new Set(own.map((c) => c.title.toLowerCase())), qs = shuffle([...some, ...g.deal('hits', HITS.filter((x) => !titles.has(x.title.toLowerCase())), n - some.length)]);
-    if (some.length) await hear(g);
+    await hear(g); const n = g.len(4, 7, 10), pool = g.room.audible && g.room.opts.sound ? films(g, (v) => !v.sing).filter((c) => c.year).map((c) => ({ ...c, at: c.at || 40 })) : HITS; // sin sonido, de memoria
+    const seen = g.room.years ||= new Set(); let left = pool.filter((c) => !seen.has(c.title)); if (left.length < n) { seen.clear(); left = pool; }
+    const qs = shuffle(left).slice(0, n); for (const q of qs) seen.add(q.title);
     for (const [r, q] of qs.entries()) {
       g.round = [r + 1, qs.length];
       const got = await g.ask({ ms: q.id ? 32000 : 24000, tv: { type: 'clip', id: q.id, at: q.at, title: q.title, artist: q.artist }, pad: { type: 'number', title: `¿De qué año es «${q.title}»?` }, check: (p, v) => { const y = parseInt(v, 10); return y >= 1000 && y <= 2100 ? { v: y } : { error: 'Escribe un año con cuatro cifras' }; } });
@@ -93,15 +101,15 @@ const MARKS = ['Inolvidable, por desgracia', 'Con muchas ganas', 'Muy digno', 'D
 export const karaoke = {
   id: 'karaoke', name: 'Karaoke', min: 2, tag: 'Música', kids: true,
   pitch: 'Uno canta, los demás aplauden y luego ponen nota sin piedad.',
-  how: ['Quien canta elige canción en su móvil.', 'Si es de vuestra lista de YouTube o SoundCloud, suena en la tele; si no, a pelo.', 'Los demás aplauden con el móvil y al final puntúan.'],
+  how: ['Quien canta elige canción en su móvil.', 'Suena en la tele: cántala por encima, con ganas.', 'Los demás aplauden con el móvil y al final puntúan.'],
   async run(g) {
-    const own = clips(), n = Math.min(Math.max(g.active.length, 2), g.len(3, 6, 10)), order = shuffle(g.active); if (own.length) await hear(g);
+    await hear(g); const own = g.room.audible && g.room.opts.sound ? films(g, (v) => !g.kids || v.kids) : [], n = Math.min(Math.max(g.active.length, 2), g.len(3, 6, 10)), order = shuffle(g.active);
     for (let r = 0; r < n; r++) {
       g.round = [r + 1, n]; const live = order.filter((p) => p.connected && !p.gone); if (live.length < 2) return; const star = live[r % live.length];
-      const some = g.deal('karaoke', own, 4), menu = [...some, ...g.deal(g.kids ? 'hum-k' : 'hum-s', g.kids ? HUM_KIDS : HUM, 4 - some.length).map((title) => ({ title }))], opts = menu.map((s, i) => ({ id: 'ABCD'[i], mark: i, label: s.title }));
+      const some = g.deal('karaoke', own.filter((v) => !g.room.dud.has(v.id)), 4), menu = [...some, ...g.deal(g.kids ? 'hum-k' : 'hum-s', g.kids ? HUM_KIDS : HUM, 4 - some.length).map((title) => ({ title }))], opts = menu.map((s, i) => ({ id: 'ABCD'[i], mark: i, label: s.title }));
       const got = await g.ask({ ms: 20000, who: [star], tv: { type: 'big', ids: [star.id], title: star.name, sub: 'Elige qué va a cantar' }, pad: { type: 'choice', title: '¿Qué cantas?', options: opts }, check: (p, v) => opts.some((o) => o.id === v) && { v }, others: { type: 'wait', title: `Canta ${star.name}`, sub: 'Id preparando el mechero' } });
       const s = menu[opts.findIndex((o) => o.id === (got.get(star.id)?.v || 'A'))], v = { type: 'karaoke', star: star.id, id: s.id, at: s.at, title: s.title, claps: 0 }; let t = 0;
-      const pad = (p) => (p === star ? { type: 'ready', title: s.title, sub: s.id ? s.id.startsWith('sc:') ? 'Suena en la tele. ¡A por todas!' : 'La letra, en la tele. ¡A por todas!' : 'A pelo y con sentimiento', button: 'Ya está' } : { type: 'tap', label: '¡Bravo!', art: 'hum' });
+      const pad = (p) => (p === star ? { type: 'ready', title: s.title, sub: s.id ? 'Suena en la tele. ¡A por todas!' : 'A pelo y con sentimiento', button: 'Ya está' } : { type: 'tap', label: '¡Bravo!', art: 'hum' });
       g.tv(v, s.id ? 75000 : 35000); g.pads(pad);
       await g.live({ ms: s.id ? 75000 : 35000, hz: 4, presence: () => { if (star.gone) g.cur?.end(); }, tick: (dt) => { t += dt; }, input: (p, x) => { if (p === star) { if (x === 1 && t > 5) g.cur.end(); } else if (x === 'tap') { v.claps++; g.tvRt({ k: 'clap', id: p.id }); } } });
       const jury = g.active.filter((p) => p !== star), marks = MARKS.map((label, i) => ({ id: String(i + 1), mark: i % 4, label }));
