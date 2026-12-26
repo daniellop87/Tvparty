@@ -23,6 +23,16 @@ npm start
 
 Usa la IP del servidor y no `localhost`: el QR lleva a la misma dirección que has abierto en la tele.
 
+### Que se actualice solo
+
+En un servidor Linux con Docker, con la carpeta clonada de GitHub (no desde un zip):
+
+```bash
+sudo scripts/auto.sh instalar
+```
+
+Cada 5 minutos mira si hay cambios y, si los hay, reconstruye y reinicia. Espera si hay alguien en una sala y, si la versión nueva no arranca, deja la anterior. Las pantallas abiertas se recargan solas. `journalctl -u tvparty-auto` cuenta lo que ha hecho y `sudo scripts/auto.sh quitar` lo desactiva. Lo vuestro (`.env`, `canciones/`, las voces y un `docker-compose.override.yml` si lo necesitáis) no se toca.
+
 ### En una tele LG (webOS), Samsung o cualquier otra con navegador
 
 1. Abre el navegador de la tele y escribe `IP-DEL-SERVIDOR:3000`. Reconoce que es una tele y muestra la pantalla del juego; si no, añade `/tv`.
@@ -201,6 +211,7 @@ La clave de firma (`android/casa.p12`) está en el repositorio para que cada ver
 | Variable | Por defecto | Para qué |
 |---|---|---|
 | `PORT` | `3000` | Puerto del servidor |
+| `TVPARTY_PUERTO` | `3000` | Con Docker, el puerto que se abre en el servidor |
 | `PUBLIC_URL` | la que abre la tele | Dirección que se pone en el QR |
 | `AUDIO_DIR` | `audio` | Carpeta de las grabaciones |
 | `SONGS_DIR` | `canciones` | Vuestras canciones y la lista de YouTube |

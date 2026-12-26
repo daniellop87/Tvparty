@@ -1,10 +1,11 @@
 services:
   tvparty:
     build: .
+    image: tvparty
     container_name: tvparty
     restart: unless-stopped
     ports:
-      - "3000:3000"
+      - "${TVPARTY_PUERTO:-3000}:3000" # otro puerto: TVPARTY_PUERTO=3001 en .env
     volumes:
       - audio:/app/audio # lo grabado con ElevenLabs
       - ./canciones:/app/canciones # vuestros MP3 y youtube.txt

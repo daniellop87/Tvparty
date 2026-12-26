@@ -36,7 +36,7 @@
 
   /** WebSocket que se reconecta solo. */
   function Link(o) {
-    var ws, tries = 0, dead = false, timer, seen = 0;
+    var ws, version, tries = 0, dead = false, timer, seen = 0;
     var self = {
       send: function (m) { if (ws && ws.readyState === 1) { ws.send(JSON.stringify(m)); return true; } return false; },
       stop: function () { dead = true; clearTimeout(timer); if (ws) ws.close(); },
@@ -48,7 +48,12 @@
     function open() {
       ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws');
       ws.onopen = function () { tries = 0; o.up(self); };
-      ws.onmessage = function (e) { seen++; o.message(JSON.parse(e.data)); };
+      ws.onmessage = function (e) { 
+        seen++; var m = JSON.parse(e.data);
+        if (m.t !== 'version') return o.message(m);
+        if (version && version !== m.v) location.reload(); // el servidor se ha actualizado
+        version = m.v;
+      };
       ws.onclose = lost;
     }
     document.addEventListener('visibilitychange', function () { if (!document.hidden) self.wake(); });

@@ -2,6 +2,7 @@ import http from 'node:http';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
 import QRCode from 'qrcode';
@@ -16,6 +17,10 @@ const MIME = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
   '.woff2': 'font/woff2', '.mp3': 'audio/mpeg', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.webp': 'image/webp', '.apk': 'application/vnd.android.package-archive', '.txt': 'text/plain; charset=utf-8', '.webmanifest': 'application/manifest+json',
 };
+
+/** Cambia cuando cambia algo de lo que ven los navegadores: así saben que toca recargar. */
+const VERSION = fs.readdirSync(PUBLIC, { recursive: true, withFileTypes: true }).filter((f) => f.isFile()).map((f) => path.join(f.parentPath || f.path, f.name)).sort()
+  .reduce((h, f) => h.update(path.relative(PUBLIC, f)).update(fs.readFileSync(f)), createHash('sha1')).digest('hex').slice(0, 12);
 
 /** Primera IPv4 de red local; las interfaces virtuales (Docker, VPN…) van al final. */
 export function lanAddress() {
@@ -85,6 +90,8 @@ export function createServer({ speed = 1, voice = null } = {}) {
     let file;
     try { file = path.normalize(path.join(PUBLIC, route(req))); } catch { res.writeHead(400).end(); return; }
     if (route(req) === '/salud') { res.writeHead(200, { 'content-type': 'text/plain' }).end('ok'); return; }
+    // Cuánta gente hay dentro: auto.sh no actualiza mientras se juega.
+    if (route(req) === '/salud/gente') { res.writeHead(200, { 'content-type': 'text/plain' }).end(String([...hub.rooms.values()].reduce((n, r) => n + r.players.filter((p) => p.connected).length, 0))); return; }
     if (!file.startsWith(PUBLIC + path.sep) || !['GET', 'HEAD'].includes(req.method)) { res.writeHead(404).end(); return; }
     if (/^\/audio\//.test(route(req))) return audio(req, res, route(req).slice(7));
     if (/^\/canciones\//.test(route(req))) return song(req, res, route(req).slice(11));
@@ -115,7 +122,7 @@ export function createServer({ speed = 1, voice = null } = {}) {
         return { url, base: base.replace(/^https?:\/\//, ''), qr: qrCells(url) };
       },
     };
-    ws.conn = conn;
+    ws.conn = conn; conn.send({ t: 'version', v: VERSION });
     ws.on('message', (raw) => {
       if (--conn.budget < 0) return; // antiinundación: unas 100 acciones por segundo de media
       let m;
