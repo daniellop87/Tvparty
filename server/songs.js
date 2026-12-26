@@ -21,29 +21,36 @@ export function mine(dir = SONGS_DIR) {
 }
 /** El identificador de un enlace de YouTube, sea del tipo que sea. */
 export const videoId = (url) => /(?:youtu\.be\/|[?&]v=|\/(?:shorts|embed|live)\/)([\w-]{11})(?![\w-])/.exec(String(url))?.[1];
+/** «artista/tema» de un enlace de SoundCloud; las listas y los perfiles no valen. */
+export const trackId = (url) => { const m = /^(?:https?:\/\/)?(?:www\.|m\.)?soundcloud\.com\/([\w-]+)\/([\w-]+)(?:\/(s-\w+))?\/?(?:[?#]|$)/i.exec(String(url).trim()); return m && !/^(sets|tracks|albums|likes|reposts|popular-tracks|followers|following|comments)$/i.test(m[2]) && !/^(discover|search|you|charts|stream|upload|pages)$/i.test(m[1]) ? `sc:${m.slice(1).filter(Boolean).join('/')}` : undefined; };
+const anyId = (url) => trackId(url) || videoId(url), page = (id) => (id.startsWith('sc:') ? `https://soundcloud.com/${id.slice(3)}` : `https://youtu.be/${id}`);
 const LIST = 'youtube.txt', read = (dir) => { try { return fs.readFileSync(path.join(dir, LIST), 'utf8').split(/\r?\n/); } catch { return []; } };
 function clip(line) {
   if (line.trim()[0] === '#') return null;
-  const [url, title, year, at] = line.split('|').map((x) => x.trim()), id = videoId(url), y = parseInt(year, 10);
+  const [url, title, year, at] = line.split('|').map((x) => x.trim()), id = anyId(url), y = parseInt(year, 10);
   return id && title ? { id, title: title.slice(0, 80), year: y > 1900 && y < 2100 ? y : null, at: Math.max(0, parseInt(at, 10) || 0) } : null;
 }
 /** Líneas «enlace | título | año | segundo»; año y segundo son opcionales. Las que no se entienden se saltan. */
 export const clips = (dir = SONGS_DIR) => read(dir).map(clip).filter(Boolean);
-/** Pregunta a YouTube el título y si el vídeo se deja insertar. Sin conexión, devuelve lo que se pueda. */
-export async function lookup(id, base = 'https://www.youtube.com') {
-  let res; try { res = await fetch(`${base}/oembed?format=json&url=${encodeURIComponent(`https://www.youtube.com/watch?v=${id}`)}`, { signal: AbortSignal.timeout(6000) }); } catch { return {}; }
-  if (res.status === 401 || res.status === 403) return { error: 'Ese vídeo no se deja ver fuera de YouTube. Prueba con otro.' };
-  if (res.status === 400 || res.status === 404) return { error: 'YouTube no encuentra ese vídeo.' };
+/** Pregunta a YouTube o a SoundCloud el título y si se deja insertar. Sin conexión, devuelve lo que se pueda. */
+export async function lookup(id, base) {
+  const sc = id.startsWith('sc:'), who = sc ? 'SoundCloud' : 'YouTube'; base ||= sc ? 'https://soundcloud.com' : 'https://www.youtube.com';
+  let res; try { res = await fetch(`${base}/oembed?format=json&url=${encodeURIComponent(sc ? page(id) : `https://www.youtube.com/watch?v=${id}`)}`, { signal: AbortSignal.timeout(6000) }); } catch { return {}; }
+  if (res.status === 401 || res.status === 403) return { error: `Eso no se deja poner fuera de ${who}. Prueba con otro.` };
+  if (res.status === 400 || res.status === 404) return { error: `${who} no lo encuentra.` };
   try { return { title: (await res.json()).title }; } catch { return {}; }
 }
+const start = (url) => { const m = /[?&#]t=(?:(\d+)(?:m|%3A|:))?(\d+)/i.exec(url); return m ? (+m[1] || 0) * 60 + +m[2] : 0; };
 /** Apunta un vídeo en la lista. Devuelve { error } si no puede ser. */
 export async function addClip({ url, title, year }, { dir = SONGS_DIR, base } = {}) {
-  const id = videoId(url); if (!id) return { error: 'Eso no parece un enlace de YouTube.' };
-  const now = clips(dir); if (now.some((c) => c.id === id)) return { error: 'Ese vídeo ya está en la lista.' }; if (now.length >= 300) return { error: 'La lista está llena.' };
+  // La app de SoundCloud comparte enlaces cortos: se pregunta adónde llevan, sin seguirlos a otro sitio.
+  if (/^https:\/\/on\.soundcloud\.com\/\w+\/?$/.test(String(url).trim())) try { url = (await fetch(url.trim(), { redirect: 'manual', signal: AbortSignal.timeout(6000) })).headers.get('location') || url; } catch { /* sin conexión */ }
+  const id = anyId(url); if (!id) return { error: 'Eso no parece un enlace a una canción de YouTube o SoundCloud.' };
+  const now = clips(dir); if (now.some((c) => c.id === id)) return { error: 'Eso ya está en la lista.' }; if (now.length >= 300) return { error: 'La lista está llena.' };
   const seen = await lookup(id, base); if (seen.error) return seen;
   const tidy = (x) => String(x ?? '').replace(/[|\p{C}]/gu, ' ').replace(/\s+/g, ' ').trim(), name = (tidy(title) || tidy(seen.title).replace(/\s*[([][^)\]]*(official|oficial|video|vídeo|lyric|letra|audio|remaster|hd|4k)[^)\]]*[)\]]/gi, '')).slice(0, 80).trim();
-  if (!name) return { error: 'Escribe tú el título: YouTube no contesta.' };
-  const line = `https://youtu.be/${id} | ${name} | ${parseInt(year, 10) || ''} | ${parseInt(/[?&]t=(\d+)/.exec(url)?.[1], 10) || ''}`;
+  if (!name) return { error: 'Escribe tú el título: no contestan.' };
+  const line = `${page(id)} | ${name} | ${parseInt(year, 10) || ''} | ${start(url) || ''}`;
   try { fs.mkdirSync(dir, { recursive: true }); fs.appendFileSync(path.join(dir, LIST), `${read(dir).at(-1) ? '\n' : ''}${line}\n`); } catch { return { error: 'No se puede escribir en la carpeta canciones.' }; }
   return clip(line);
 }

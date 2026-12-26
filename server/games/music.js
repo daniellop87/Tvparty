@@ -75,7 +75,7 @@ export const hum = guessing({
 export const hits = {
   id: 'hits', name: '¿De qué año es?', min: 1, tag: 'Música',
   pitch: 'Un éxito, un año. Gana quien más se acerque.',
-  how: ['La tele dice una canción; si habéis apuntado su videoclip, se ve.', 'Si no, que la cante quien se la sepa.', 'Escribe en el móvil de qué año crees que es.'],
+  how: ['La tele dice una canción; si está en vuestra lista, suena.', 'Si no, que la cante quien se la sepa.', 'Escribe en el móvil de qué año crees que es.'],
   async run(g) {
     const n = g.len(4, 7, 10), own = clips().filter((c) => c.year), some = g.deal('clips', own, n), titles = new Set(own.map((c) => c.title.toLowerCase())), qs = shuffle([...some, ...g.deal('hits', HITS.filter((x) => !titles.has(x.title.toLowerCase())), n - some.length)]);
     if (some.length) await hear(g);
@@ -93,7 +93,7 @@ const MARKS = ['Inolvidable, por desgracia', 'Con muchas ganas', 'Muy digno', 'D
 export const karaoke = {
   id: 'karaoke', name: 'Karaoke', min: 2, tag: 'Música', kids: true,
   pitch: 'Uno canta, los demás aplauden y luego ponen nota sin piedad.',
-  how: ['Quien canta elige canción en su móvil.', 'Si es un vídeo de YouTube vuestro, sale en la tele; si no, a pelo.', 'Los demás aplauden con el móvil y al final puntúan.'],
+  how: ['Quien canta elige canción en su móvil.', 'Si es de vuestra lista de YouTube o SoundCloud, suena en la tele; si no, a pelo.', 'Los demás aplauden con el móvil y al final puntúan.'],
   async run(g) {
     const own = clips(), n = Math.min(Math.max(g.active.length, 2), g.len(3, 6, 10)), order = shuffle(g.active); if (own.length) await hear(g);
     for (let r = 0; r < n; r++) {
@@ -101,7 +101,7 @@ export const karaoke = {
       const some = g.deal('karaoke', own, 4), menu = [...some, ...g.deal(g.kids ? 'hum-k' : 'hum-s', g.kids ? HUM_KIDS : HUM, 4 - some.length).map((title) => ({ title }))], opts = menu.map((s, i) => ({ id: 'ABCD'[i], mark: i, label: s.title }));
       const got = await g.ask({ ms: 20000, who: [star], tv: { type: 'big', ids: [star.id], title: star.name, sub: 'Elige qué va a cantar' }, pad: { type: 'choice', title: '¿Qué cantas?', options: opts }, check: (p, v) => opts.some((o) => o.id === v) && { v }, others: { type: 'wait', title: `Canta ${star.name}`, sub: 'Id preparando el mechero' } });
       const s = menu[opts.findIndex((o) => o.id === (got.get(star.id)?.v || 'A'))], v = { type: 'karaoke', star: star.id, id: s.id, at: s.at, title: s.title, claps: 0 }; let t = 0;
-      const pad = (p) => (p === star ? { type: 'ready', title: s.title, sub: s.id ? 'La letra, en la tele. ¡A por todas!' : 'A pelo y con sentimiento', button: 'Ya está' } : { type: 'tap', label: '¡Bravo!', art: 'hum' });
+      const pad = (p) => (p === star ? { type: 'ready', title: s.title, sub: s.id ? s.id.startsWith('sc:') ? 'Suena en la tele. ¡A por todas!' : 'La letra, en la tele. ¡A por todas!' : 'A pelo y con sentimiento', button: 'Ya está' } : { type: 'tap', label: '¡Bravo!', art: 'hum' });
       g.tv(v, s.id ? 75000 : 35000); g.pads(pad);
       await g.live({ ms: s.id ? 75000 : 35000, hz: 4, presence: () => { if (star.gone) g.cur?.end(); }, tick: (dt) => { t += dt; }, input: (p, x) => { if (p === star) { if (x === 1 && t > 5) g.cur.end(); } else if (x === 'tap') { v.claps++; g.tvRt({ k: 'clap', id: p.id }); } } });
       const jury = g.active.filter((p) => p !== star), marks = MARKS.map((label, i) => ({ id: String(i + 1), mark: i % 4, label }));

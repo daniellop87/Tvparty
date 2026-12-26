@@ -187,9 +187,9 @@ Con Docker: `docker compose run --rm tvparty npm run audio`. Si se corta, al rep
 Los juegos de música traen 31 melodías populares y 41 éxitos para adivinar el año. Para jugar con lo vuestro, en la carpeta `canciones/`:
 
 - **Archivos** `.mp3`, `.m4a`, `.ogg` o `.wav` llamados como la respuesta (`Queen - Bohemian Rhapsody.mp3`). Con cuatro o más, «¿Qué canción es?», «La intro» y «Canción estropeada» los usan. Suena solo un fragmento.
-- **Vídeos de YouTube** para «Karaoke» y «¿De qué año es?»: pega el enlace en el móvil de quien manda, en «Vídeos de YouTube». Se ven en el reproductor oficial y hace falta internet. Algunos vídeos no permiten verse fuera de YouTube; el juego avisa al añadirlos.
+- **YouTube y SoundCloud** para «Karaoke» y «¿De qué año es?»: pega el enlace en el móvil de quien manda, en «YouTube y SoundCloud», o en Ajustes. Suenan en su reproductor oficial y hace falta internet. Algunos no permiten ponerse fuera de su web; el juego avisa al añadirlos o en la tele.
 
-YouTube no permite tapar el vídeo ni usar solo su audio, así que no sirve para adivinar el título. Nada de esa carpeta se sube a Git.
+Los dos piden que su reproductor se vea, con el título, así que no sirven para adivinar la canción. Spotify, Deezer y Apple Music restringen o prohíben los juegos con su música, por eso no están. Nada de esa carpeta se sube a Git.
 
 ## Apps
 
@@ -222,7 +222,7 @@ La primera vez pide un código que sale en el registro del servidor al arrancar 
 | `TVPARTY_PUERTO` | `3000` | Con Docker, el puerto que se abre en el servidor |
 | `PUBLIC_URL` | la que abre la tele | Dirección que se pone en el QR |
 | `AUDIO_DIR` | `audio` | Carpeta de las grabaciones |
-| `SONGS_DIR` | `canciones` | Vuestras canciones y la lista de YouTube |
+| `SONGS_DIR` | `canciones` | Vuestras canciones y la lista de YouTube y SoundCloud |
 | `VOZ` | `hombre` | Voz gratuita: `hombre`, `mujer` o `no` |
 | `ELEVENLABS_API_KEY` | | Voz de ElevenLabs en lugar de la gratuita |
 | `ELEVENLABS_VOICE_ID` | la primera en español | Voz del presentador |

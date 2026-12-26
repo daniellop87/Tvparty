@@ -159,10 +159,10 @@ class Room {
     this.host.thrown(p, to);
   }
 
-  /** Lista de vídeos de YouTube, desde el móvil de quien manda. */
+  /** Lista de vídeos y canciones de YouTube y SoundCloud, desde el móvil de quien manda. */
   async clips(p, m) {
     const tell = (error) => p.conn?.send({ t: 'clips', list: clips().map(({ id, title, year }) => ({ id, title, year })), error });
-    if (m.op === 'del') { dropClip(clean(m.id, 11)); return tell(); }
+    if (m.op === 'del') { dropClip(clean(m.id, 200)); return tell(); }
     if (m.op !== 'add') return tell();
     if (p.adding) return; p.adding = true;
     try { const r = await addClip({ url: clean(m.url, 300), title: clean(m.title, 80), year: m.year }); tell(r.error); } finally { p.adding = false; }

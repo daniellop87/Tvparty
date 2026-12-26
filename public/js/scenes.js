@@ -610,16 +610,57 @@
     fill(root, h('div.zoom', null, disc, h('div.zopts', null, h('p.kicker', null, r ? 'Era…' : v.mode ? MODES[v.mode] : '¿Qué canción es?'), v.options.map(function (o) { var ok = r && r.correct[0] === o.id, p = r && r.picks[o.id]; return h('div.opt' + (r ? ok ? '.ok' : '.off' : '.in'), null, h('em', { style: { backgroundColor: TP.MARKS[o.mark] } }, o.id), h('span.lab', null, o.label), p ? h('span.faces', null, p.map(function (id) { return who(id, ok ? 'happy' : 'sad'); })) : null); }), pips, fast, loud ? null : h('p.kicker', null, 'No hay sonido: pulsad OK en el mando de la tele'))));
     return { stop: function () { clearInterval(t); clearTimeout(wait); SFX.stopSong(); } };
   };
-  function tube(v) { return h('iframe', { src: 'https://www.youtube-nocookie.com/embed/' + v.id + '?autoplay=1&playsinline=1&rel=0&start=' + v.at + (SFX.ready() && SFX.loud() ? '' : '&mute=1'), allow: 'autoplay; encrypted-media', referrerPolicy: 'strict-origin-when-cross-origin', title: v.title }); }
+  // El reproductor de YouTube se maneja con mensajes, sin cargar su código en la página.
+  var YT = 'https://www.youtube-nocookie.com', FAIL = { 100: 'Ese vídeo ya no existe', 101: 'Ese vídeo no se deja ver fuera de YouTube', 150: 'Ese vídeo no se deja ver fuera de YouTube' };
+  function tube(v) {
+    if (v.id.indexOf('sc:') === 0) return cloud(v);
+    var ask = SFX.loud(), going = false, heard = false, over = false, note = h('p.tubeno'), tries = 0;
+    var f = h('iframe', { src: YT + '/embed/' + v.id + '?enablejsapi=1&origin=' + encodeURIComponent(location.origin) + '&autoplay=1&playsinline=1&rel=0&start=' + v.at + (SFX.ready() && ask ? '' : '&mute=1'), allow: 'autoplay; encrypted-media', referrerPolicy: 'strict-origin-when-cross-origin', title: v.title });
+    function post(m) { m.id = 'tv'; m.channel = 'widget'; if (f.contentWindow) f.contentWindow.postMessage(JSON.stringify(m), YT); }
+    function cmd(fn, args) { post({ event: 'command', func: fn, args: args || [] }); }
+    /** YouTube recuerda el silencio y el volumen de la última vez: hay que pedirle sonido siempre. */
+    function sound() { if (!ask || !SFX.ready()) return; cmd('unMute'); cmd('setVolume', [100]); cmd('playVideo'); }
+    function say(t) { note.textContent = t; note.className = 'tubeno' + (t ? ' on' : ''); }
+    function hear(e) {
+      if (e.source !== f.contentWindow || e.origin !== YT) return; var m; try { m = JSON.parse(e.data); } catch (x) { return; }
+      if (!heard) { heard = true; cmd('addEventListener', ['onError']); sound(); }
+      if (m.event === 'onError') { over = true; return say((FAIL[m.info] || 'YouTube no quiere poner este vídeo') + '. Seguid sin él.'); }
+      var i = m.event === 'infoDelivery' || m.event === 'initialDelivery' ? m.info : null; if (!i) return;
+      if (i.playerState === 1) going = true; if (going && !over && i.muted === false) say('');
+      if (i.muted && going && ask) { if (SFX.ready() && tries++ < 3) sound(); else say('El vídeo está sin sonido: pulsad OK en el mando de la tele'); }
+    }
+    function ok(e) { if (e.type === 'keydown' && e.keyCode !== 13) return; setTimeout(function () { if (!over) { tries = 0; sound(); cmd('playVideo'); } }, 150); }
+    var knock = setInterval(function () { if (heard) clearInterval(knock); else post({ event: 'listening' }); }, 300), slow = setTimeout(function () { if (!going && !over) say(heard ? 'El vídeo no arranca solo: pulsad OK en el mando de la tele' : 'YouTube no responde. Seguid sin el vídeo.'); }, 8000);
+    addEventListener('message', hear); addEventListener('keydown', ok); addEventListener('click', ok);
+    return { el: h('div.tube', null, f, note), stop: function () { clearInterval(knock); clearTimeout(slow); removeEventListener('message', hear); removeEventListener('keydown', ok); removeEventListener('click', ok); } };
+  }
+  /** El reproductor de SoundCloud, a la vista y con su autoría, como piden. */
+  function cloud(v) {
+    var SC = 'https://w.soundcloud.com', going = false, over = false, sought = !v.at, note = h('p.tubeno');
+    var f = h('iframe', { src: SC + '/player/?url=' + encodeURIComponent('https://soundcloud.com/' + v.id.slice(3)) + '&auto_play=' + !!(SFX.loud() && SFX.ready()) + '&visual=true&show_comments=false&hide_related=true', allow: 'autoplay; encrypted-media', title: v.title });
+    function cmd(m, x) { if (f.contentWindow) f.contentWindow.postMessage(JSON.stringify({ method: m, value: x === undefined ? null : x }), SC); }
+    function say(t) { note.textContent = t; note.className = 'tubeno' + (t ? ' on' : ''); }
+    function play() { if (!over && SFX.loud() && SFX.ready()) { cmd('setVolume', 100); cmd('play'); } }
+    function hear(e) {
+      if (e.source !== f.contentWindow || e.origin !== SC) return; var m = e.data; if (typeof m === 'string') try { m = JSON.parse(m); } catch (x) { return; }
+      if (m.method === 'ready') { cmd('addEventListener', 'play'); cmd('addEventListener', 'playProgress'); cmd('addEventListener', 'error'); play(); }
+      if (m.method === 'play' || m.method === 'playProgress') { going = true; if (!over) say(''); if (!sought) { sought = true; cmd('seekTo', v.at * 1000); } }
+      if (m.method === 'error') { over = true; say('SoundCloud no deja poner esta canción. Seguid sin ella.'); }
+    }
+    function ok(e) { if (e.type === 'keydown' && e.keyCode !== 13) return; setTimeout(play, 150); }
+    var slow = setTimeout(function () { if (!going && !over) say('No arranca sola: pulsad OK en el mando de la tele'); }, 8000);
+    addEventListener('message', hear); addEventListener('keydown', ok); addEventListener('click', ok);
+    return { el: h('div.tube', null, f, note), stop: function () { clearTimeout(slow); removeEventListener('message', hear); removeEventListener('keydown', ok); removeEventListener('click', ok); } };
+  }
   S.karaoke = function (v, root) {
-    var n = h('strong', null, v.claps), clap = h('div.claps' + (v.id ? '.side' : '')), star = who(v.star, 'wow');
-    fill(root, h('div.kara' + (v.id ? '' : '.bare'), null, v.id ? tube(v) : null, h('div.sing', null, star, h('h1' + (v.title.length > 24 ? '.long' : ''), null, v.title), h('p', null, n, ' aplausos')), clap));
-    return { rt: function (m) { if (m.k !== 'clap') return; n.textContent = ++v.claps; if (clap.children.length > 24) return; var e = who(m.id, 'happy'); e.style.left = 4 + Math.random() * 88 + '%'; clap.appendChild(e); setTimeout(function () { if (e.parentNode) clap.removeChild(e); }, 1500); if (!v.id) SFX.play('smack'); } };
+    var n = h('strong', null, v.claps), clap = h('div.claps' + (v.id ? '.side' : '')), star = who(v.star, 'wow'), film = v.id && tube(v);
+    fill(root, h('div.kara' + (v.id ? '' : '.bare'), null, film ? film.el : null, h('div.sing', null, star, h('h1' + (v.title.length > 24 ? '.long' : ''), null, v.title), h('p', null, n, ' aplausos')), clap));
+    return { stop: film ? film.stop : null, rt: function (m) { if (m.k !== 'clap') return; n.textContent = ++v.claps; if (clap.children.length > 24) return; var e = who(m.id, 'happy'); e.style.left = 4 + Math.random() * 88 + '%'; clap.appendChild(e); setTimeout(function () { if (e.parentNode) clap.removeChild(e); }, 1500); if (!v.id) SFX.play('smack'); } };
   };
   S.clip = function (v, root) {
     var q = h('div.cap2', null, h('p.kicker', null, '¿De qué año es?'), h('h1', null, v.title), v.artist ? h('p', null, v.artist) : null);
     if (!v.id) return fill(root, h('div.clip.bare', null, ART.icon('hits'), q));
-    fill(root, h('div.clip', null, tube(v), q));
+    var film = tube(v); fill(root, h('div.clip', null, film.el, q)); return film;
   };
   S.pulse = function (v, root) {
     if (v.state === 'end') {
