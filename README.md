@@ -240,6 +240,8 @@ La primera vez pide un código que sale en el registro del servidor al arrancar 
 | Variable | Por defecto | Para qué |
 |---|---|---|
 | `PORT` | `3000` | Puerto del servidor |
+| `HOST` | todas | Dirección en la que escucha. Con un proxy en la misma máquina, `127.0.0.1` |
+| `MOSTRAR_CODIGO` | | `no` para que el código de Ajustes no salga en el registro; lo da `npm run clave` |
 | `TVPARTY_PUERTO` | `3000` | Con Docker, el puerto que se abre en el servidor |
 | `PUBLIC_URL` | la que abre la tele | Dirección que se pone en el QR |
 | `AUDIO_DIR` | `audio` | Carpeta de las grabaciones |
