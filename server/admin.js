@@ -18,10 +18,10 @@ function safe(name) {
 }
 const songs = () => { try { return fs.readdirSync(SONGS_DIR).filter((n) => n[0] !== '.' && TYPES[path.extname(n).toLowerCase()]).sort((a, b) => a.localeCompare(b, 'es')); } catch { return []; } };
 
-export function admin({ settings, speaker }) {
+export function admin({ settings, speaker, news }) {
   const all = () => ({
     voice: settings.voice, status: speaker.status, hasKey: !!settings.key, keyFromEnv: !settings.data.elevenKey && !!settings.key, elevenVoice: settings.elevenVoice, limit: settings.limit, whole: settings.whole,
-    pin: settings.pin, url: settings.data.url || '', songs: songs(), clips: clips(),
+    pin: settings.pin, url: settings.data.url || '', songs: songs(), clips: clips(), news: news?.()?.status || { state: 'off' },
   });
   const voices = async (call = speaker.call()) => { try { const r = await (await call('/v2/voices?page_size=100')).json(); return (r.voices || []).map((v) => ({ id: v.voice_id, name: v.name, lang: v.labels?.language || '' })); } catch (e) { throw new Bad(e.message, 502); } };
 
@@ -44,6 +44,8 @@ export function admin({ settings, speaker }) {
       settings.save(p); if (['elevenKey', 'voice', 'elevenVoice', 'limit', 'whole'].some((k) => k in p)) speaker.apply();
       return all();
     },
+    /** Mirar ahora si hay versión nueva. Si la hay y nadie juega, se pone en segundo plano. */
+    'POST actualizar': async () => { const u = news?.(); if (!u) throw new Bad('Aquí no se actualiza sola.'); await Promise.race([u.check(), new Promise((r) => { setTimeout(r, 4000).unref(); })]); return all(); },
     async 'POST probar'(m) {
       const file = await Promise.race([speaker.sample(String(m.voice), LINES[(m.n | 0) % LINES.length]), new Promise((r) => { setTimeout(r, 20000, null).unref(); })]);
       if (!file) throw new Bad(speaker.status.error || 'Esa voz todavía no está lista.', 503); return { url: `/audio/${file}` };

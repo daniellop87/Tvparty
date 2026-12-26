@@ -87,6 +87,14 @@
       S.clips.length ? h('ul.list', null, S.clips.map(function (c) { return h('li', null, h('span', { title: c.title }, c.title + (c.year ? ' (' + c.year + ')' : '')), drop(c.title, '/video?id=' + encodeURIComponent(c.id))); })) : null);
   }
 
+  // ---------- versión ----------
+  function version() {
+    var n = S.news, t = { off: ['off', 'Aquí no se actualiza sola.'], ok: ['', 'Al día.'], wait: ['wait', 'Hay una versión nueva. Se pondrá cuando nadie esté jugando.'], get: ['wait', 'Poniendo la versión nueva. En un par de minutos, recarga esta página.'], error: ['bad', n.error] }[n.state];
+    return h('section', null, h('h2', null, 'Actualizaciones'), h('p', null, 'La aplicación mira GitHub cada cinco minutos y se pone al día sola, sin cortar ninguna partida.'),
+      h('p.state' + (t[0] ? '.' + t[0] : ''), { role: 'status' }, h('i'), h('span', null, t[1] + (n.sha ? ' Tienes puesta la ' + n.sha + '.' : ''))),
+      n.state === 'off' ? null : h('button.main', { type: 'button', style: { marginTop: '14px' }, onclick: function (e) { run(e.currentTarget, function () { return api('POST', '/actualizar', {}); }); } }, 'Buscar ahora'));
+  }
+
   // ---------- contraseña ----------
   function secret() {
     var old = field({ id: 'old', type: 'password', autocomplete: 'current-password' }), pass = field({ id: 'new', type: 'password', autocomplete: 'new-password' });
@@ -97,7 +105,7 @@
   function draw() {
     if (!S) return; clearTimeout(poll); var y = window.scrollY;
     fill(nav, h('a', { href: '/jugar' }, 'Volver al juego'), h('a', { href: '#', onclick: function (e) { e.preventDefault(); api('POST', '/salir', {}).then(function () { S = null; enter(false); }); } }, 'Salir'));
-    fill(page, h('h1', null, 'Ajustes'), voice(), rooms(), music(), secret()); window.scrollTo(0, y); watch();
+    fill(page, h('h1', null, 'Ajustes'), voice(), rooms(), music(), version(), secret()); window.scrollTo(0, y); watch();
   }
   /** Mientras la voz se prepara, solo se repinta su línea: nadie pierde lo que está escribiendo. */
   function watch() {

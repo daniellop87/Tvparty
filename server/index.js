@@ -14,6 +14,9 @@ import { VOCES } from './local-voice.js';
 import { admin } from './admin.js';
 import { serve as song } from './songs.js';
 import { Hub } from './room.js';
+import { SONGS_DIR } from './songs.js';
+import { CHANGE, run } from './launcher.js';
+import { Updater, calm } from './updater.js';
 
 const PUBLIC = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'public');
 const MIME = {
@@ -27,7 +30,7 @@ const VERSION = fs.readdirSync(PUBLIC, { recursive: true, withFileTypes: true })
 
 /** Huella de cada archivo tal como estaba al arrancar: compararla con la del repositorio dice si el despliegue está entero. */
 const ROOT = path.join(PUBLIC, '..'), sha = (f) => createHash('sha256').update(fs.readFileSync(f)).digest('hex').slice(0, 8);
-const PARTS = JSON.stringify({ archivos: Object.fromEntries(fs.readdirSync(path.join(ROOT, 'server'), { recursive: true }).filter((f) => f.endsWith('.js')).sort().map((f) => [`server/${f}`, sha(path.join(ROOT, 'server', f))])), voces: fs.existsSync(path.join(PUBLIC, 'voces')) ? fs.readdirSync(path.join(PUBLIC, 'voces')).filter((f) => f.endsWith('.mp3')).length : 0 });
+const PARTS = JSON.stringify({ version: process.env.TVPARTY_SHA || 'instalada', archivos: Object.fromEntries(fs.readdirSync(path.join(ROOT, 'server'), { recursive: true }).filter((f) => f.endsWith('.js')).sort().map((f) => [`server/${f}`, sha(path.join(ROOT, 'server', f))])), voces: fs.existsSync(path.join(PUBLIC, 'voces')) ? fs.readdirSync(path.join(PUBLIC, 'voces')).filter((f) => f.endsWith('.mp3')).length : 0 });
 
 /** Primera IPv4 de red local; las interfaces virtuales (Docker, VPN…) van al final. */
 export function lanAddress() {
@@ -93,14 +96,14 @@ function audio(req, res, name, dir = AUDIO_DIR) {
   });
 }
 
-export function createServer({ speed = 1, voice = null, settings = null } = {}) {
-  const hub = new Hub({ speed, voice, settings }), adjust = settings && admin({ settings, speaker: voice });
+export function createServer({ speed = 1, voice = null, settings = null, news = null } = {}) {
+  const hub = new Hub({ speed, voice, settings }), adjust = settings && admin({ settings, speaker: voice, news });
   const server = http.createServer((req, res) => {
     const api = adjust && /^\/api\/ajustes(?:\/(\w+))?(?:\?|$)/.exec(req.url); if (api) return adjust(req, res, api[1] || '', new URL(req.url, 'http://x').searchParams);
     let file;
     try { file = path.normalize(path.join(PUBLIC, route(req))); } catch { res.writeHead(400).end(); return; }
     if (route(req) === '/salud') { res.writeHead(200, { 'content-type': 'text/plain' }).end('ok'); return; }
-    // Cuánta gente hay dentro: auto.sh no actualiza mientras se juega.
+    // Cuánta gente hay dentro, para no reiniciar a mitad de partida.
     if (route(req) === '/salud/version') { res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' }).end(PARTS); return; }
     if (route(req) === '/salud/gente') { res.writeHead(200, { 'content-type': 'text/plain' }).end(String([...hub.rooms.values()].reduce((n, r) => n + r.players.filter((p) => p.connected).length, 0))); return; }
     if (!file.startsWith(PUBLIC + path.sep) || !['GET', 'HEAD'].includes(req.method)) { res.writeHead(404).end(); return; }
@@ -135,7 +138,7 @@ export function createServer({ speed = 1, voice = null, settings = null } = {}) 
     };
     ws.conn = conn; conn.send({ t: 'version', v: VERSION });
     ws.on('message', (raw) => {
-      if (--conn.budget < 0) return; // antiinundación: unas 100 acciones por segundo de media
+      hub.touched = Date.now(); if (--conn.budget < 0) return; // antiinundación: unas 100 acciones por segundo de media
       let m;
       try { m = JSON.parse(raw); } catch { return; }
       if (!m || typeof m !== 'object') return;
@@ -156,14 +159,29 @@ export function createServer({ speed = 1, voice = null, settings = null } = {}) 
   return { server, wss, hub };
 }
 
-if (process.argv[1] && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
+function main() {
   const port = Number(process.env.PORT) || 3000, settings = new Settings();
-  const { server, wss } = createServer({ settings, voice: new Speaker(settings) });
+  const { server, wss, hub } = createServer({ settings, voice: new Speaker(settings), news: () => updater });
+  const dir = process.env.TVPARTY_VERSIONES; let updater = null;
   server.listen(port, () => {
+    process.send?.({ lista: true });
     const url = settings.url || `http://${lanAddress()}:${port}`;
     console.log(`\n  TV Party en marcha\n\n  Abre esto en la tele:  ${url}\n  Los móviles entran escaneando el QR que aparece en pantalla.\n`);
     if (!settings.claimed) try { console.log(`  Ajustes: entra en ${url}/ajustes con el código ${settings.code()} y elige una contraseña.\n`); } catch (e) { console.error(`  Ajustes: no se puede guardar en ${settings.file}: ${e.message}`); }
   });
   const stop = () => { for (const c of wss.clients) c.terminate(); server.close(() => process.exit(0)); };
+  if (dir) updater = new Updater({ dir, base: process.env.TVPARTY_BASE, sha: process.env.TVPARTY_SHA || '', idle: () => calm(hub), swap: () => { for (const c of wss.clients) c.terminate(); server.close(() => process.exit(CHANGE)); server.closeAllConnections(); } }).start();
   process.on('SIGTERM', stop); process.on('SIGINT', stop);
+}
+
+/** Sin `.git`, que es como queda en un servidor: con él, quien manda es quien programa. */
+function launch() {
+  const dir = path.join(AUDIO_DIR, '.versiones');
+  try { fs.mkdirSync(dir, { recursive: true }); fs.accessSync(dir, fs.constants.W_OK); } catch (e) { console.error(`  No se puede actualizar sola: no hay permiso para escribir en ${dir} (${e.code}).`); return main(); }
+  const l = run({ base: path.resolve(path.dirname(process.argv[1]), '..'), dir, env: { AUDIO_DIR, SONGS_DIR } });
+  process.on('SIGTERM', l.stop); process.on('SIGINT', l.stop);
+}
+if (process.argv[1] && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const auto = process.env.ACTUALIZAR ? process.env.ACTUALIZAR !== 'no' : !fs.existsSync(path.join(ROOT, '.git'));
+  if (auto && !process.env.TVPARTY_HIJO) launch(); else main();
 }

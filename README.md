@@ -25,13 +25,16 @@ Usa la IP del servidor y no `localhost`: el QR lleva a la misma dirección que h
 
 ### Que se actualice solo
 
-En un servidor Linux con Docker, con la carpeta clonada de GitHub (no desde un zip):
+No hay que instalar nada más: lo hace la propia aplicación, con Docker o sin él.
 
-```bash
-sudo scripts/auto.sh instalar
-```
+- Cada cinco minutos mira en GitHub la última versión de la rama principal que haya pasado **todas las pruebas**. Una a medias o con fallos no llega.
+- La baja, comprueba que arranca y se cambia cuando no hay nadie jugando. Las pantallas abiertas se recargan solas.
+- Si la nueva no arranca, se queda la de antes. Si se cae nada más ponerse, vuelve la anterior.
+- En `/ajustes` se ve la versión puesta y hay un botón para buscar en el momento.
 
-Cada 5 minutos mira si hay cambios y, si los hay, reconstruye y reinicia. Espera si hay alguien en una sala y, si la versión nueva no arranca, deja la anterior. Las pantallas abiertas se recargan solas. `journalctl -u tvparty-auto` cuenta lo que ha hecho y `sudo scripts/auto.sh quitar` lo desactiva. Lo vuestro (`.env`, `canciones/`, las voces y un `docker-compose.override.yml` si lo necesitáis) no se toca.
+Las versiones bajadas se guardan en `AUDIO_DIR/.versiones`, así que esa carpeta tiene que admitir escritura; lo instalado a mano no se toca. Si se instala otra versión a mano, manda esa. `ACTUALIZAR=no` lo apaga. En una carpeta con `.git` viene apagado, para no estorbar a quien programa; `ACTUALIZAR=si` lo enciende.
+
+El servidor ejecuta lo que haya en la rama principal del repositorio: quien pueda escribir en ella puede cambiar lo que corre en el servidor.
 
 ### En una tele LG (webOS), Samsung o cualquier otra con navegador
 
@@ -241,6 +244,7 @@ La primera vez pide un código que sale en el registro del servidor al arrancar 
 | `PUBLIC_URL` | la que abre la tele | Dirección que se pone en el QR |
 | `AUDIO_DIR` | `audio` | Carpeta de las grabaciones |
 | `SONGS_DIR` | `canciones` | Vuestras canciones y la lista de YouTube y SoundCloud |
+| `ACTUALIZAR` | | `no` para que no se actualice sola |
 | `VOZ` | `hombre` | Voz gratuita: `hombre`, `mujer` o `no` |
 | `ELEVENLABS_API_KEY` | | Voz de ElevenLabs en lugar de la gratuita |
 | `ELEVENLABS_VOICE_ID` | la primera en español | Voz del presentador |
