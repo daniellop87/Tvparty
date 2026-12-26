@@ -1,5 +1,6 @@
 import { randomInt } from 'node:crypto';
 import { pack } from './pack.js';
+import { share } from './items.js';
 
 export class Abort extends Error {}
 
@@ -43,7 +44,7 @@ export class Stage {
   }
   async perform() {
     this.pads({ type: 'wait', title: this.def.name, sub: 'Mira la tele: ahí van las reglas.' });
-    await this.show({ type: 'intro' }, 7500);
+    await this.show({ type: 'intro' }, 7500 + this.room.host.extra());
     await this.def.run(this);
     if (this.dead) throw new Abort();
     await this.gala();
@@ -67,6 +68,8 @@ export class Stage {
     p.view = view;
     if (view.bad && view.buzz) this.room.host.out(p);
     p.conn?.send({ t: 'view', v: pack(view) });
+    // El hielo y la tinta esperan a que haya algo que contestar.
+    if (p.hex && view.ask && !['secret', 'ready'].includes(view.type)) { p.conn?.send({ t: 'hex', ...p.hex, ms: 6000 / this.room.speed }); p.hex = null; }
   }
   pads(view, who = this.active) { for (const p of who) this.pad(p, typeof view === 'function' ? view(p) : { ...view }); }
   // `t` es el tipo del mensaje: si un juego lo usa como dato, se perdería sin avisar.
@@ -159,6 +162,7 @@ export class Stage {
   award(p, pts) {
     pts = Math.round(pts);
     if (!pts || !this.scores.has(p.id)) return;
+    if (pts >= 100 && p.fx?.double) { p.fx.double = false; pts *= 2; this.room.doubled(p, pts); }
     this.stale = true;
     this.scores.set(p.id, Math.max(0, this.scores.get(p.id) + pts));
     this.gains.set(p.id, (this.gains.get(p.id) || 0) + pts);
@@ -171,9 +175,10 @@ export class Stage {
   ranking() { return this.active.map((p) => ({ p, score: this.scores.get(p.id) })).sort((a, b) => b.score - a.score); }
   async board(ms = 4500) {
     const say = this.gossip(), rows = this.ranking().map((r) => ({ id: r.p.id, score: r.score, gain: this.gains.get(r.p.id) || 0 }));
-    this.gains.clear();
-    this.room.sync();
-    await this.show({ type: 'board', rows, say }, ms, { type: 'wait', title: 'Marcador', sub: 'Mira la tele' });
+    const gifts = this.opts.items ? share(this.ranking(), this.gains) : []; this.gains.clear();
+    this.room.sync(); this.room.gifts(gifts);
+    if (this.opts.items && this.active.some((p) => p.bag?.length)) ms += 3000; // tiempo para liarla
+    await this.show({ type: 'board', rows, say, gifts: gifts.length ? gifts : undefined }, ms, { type: 'wait', title: 'Marcador', sub: 'Mira la tele' });
   }
 
   // ---------- piques y premios ----------
@@ -193,9 +198,11 @@ export class Stage {
   medal(p, title, why, art) { if (p && !p.gone) this.medals.push({ id: p.id, title, why, art }); }
   /** Gala final: hasta cuatro premios, uno por persona. */
   async gala() {
+    this.closed = true;
     const r = this.ranking().filter((x) => !x.p.gone), st = (x) => this.stats.get(x.p.id); if (r.length < 2) { this.medals = []; return; }
     const top = (f, min) => { const l = r.map((x) => [x.p, f(st(x))]).sort((a, b) => b[1] - a[1]); return l[0][1] >= min ? l[0] : [null, 0]; };
     let [p, v] = top((s) => s.thrown, 3); if (p) this.medal(p, 'Puntería', `${v} proyectiles lanzados`, 'tomato');
+    [p, v] = top((s) => s.stolen || 0, 200); if (p) this.medal(p, 'Guante blanco', `${v} puntos robados`, 'steal');
     [p, v] = top((s) => s.hit, 3); if (p) this.medal(p, 'Diana humana', `Le han dado ${v} veces`, 'pie');
     const climb = r.map((x, i) => [x.p, st(x).worst - i, i]).sort((a, b) => b[1] - a[1])[0]; if (climb[1] >= 2) this.medal(climb[0], 'Remontada', `Del puesto ${climb[1] + climb[2] + 1} al ${climb[2] + 1}`, 'rocket');
     if (r[0].score > r[1].score && r[0].score - r[1].score < r[0].score * 0.05) this.medal(r[1].p, 'Por los pelos', `A ${r[0].score - r[1].score} puntos de ganar`, 'stop');

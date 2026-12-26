@@ -155,7 +155,19 @@ Las respuestas salen de una en una en la tele y cada móvil reacciona en directo
 - Si un móvil se bloquea o pierde la wifi, al volver recupera su sitio y sus puntos. La tele también se puede recargar.
 - Quien llega tarde entra en el siguiente juego.
 - En el menú de quien manda se puede saltar una fase o terminar el juego. Si se desconecta, manda el siguiente.
-- Mientras esperas puedes lanzar tomates, tartas, zapatillas, gallinas y besos a quien quieras. Vuelan en la tele y manchan su móvil, salvo que esté jugando en ese momento.
+- Mientras esperas puedes lanzar tomates, tartas, zapatillas, gallinas, sardinas, cubos de agua, besos y rosas a quien quieras. Vuelan en la tele, dejan cada vez una mancha distinta y ensucian su móvil, salvo que esté jugando en ese momento.
+- **El botín.** Tras cada marcador se reparten jugarretas: a quien va en último lugar siempre le cae una (dos si va muy por detrás), y otra a quien hace un rondón de 500 puntos o más. Caben tres, se gastan desde el móvil en cualquier espera y se guardan de un juego a otro. Se apagan con el interruptor «Jugarretas».
+
+| Jugarreta | Qué hace |
+| --- | --- |
+| Mano larga | Roba parte de los puntos a quien elijas |
+| Robin Hood | Quita puntos a quien va ganando y los reparte |
+| Doble | Lo próximo que ganes vale el doble |
+| Escudo | Para el próximo ataque y lo devuelve |
+| Congelador | Su próxima pregunta llega dentro de un bloque de hielo |
+| Calamar | Su próxima pregunta llega llena de tinta |
+| Tomatina | Llueven tomates sobre el resto, que pierde 50 puntos por cabeza |
+
 - Al acabar hay gala de premios: hasta cuatro medallas, cada una con una estrella extra. Quien gana lleva corona en el siguiente juego y quien queda en último lugar, nariz de payaso (nunca en modo peques).
 - Quien manda elige desde el móvil si la tele suena con música, sin ella o en silencio. La tecla M de la tele hace lo mismo. Los navegadores piden pulsar OK o hacer clic una vez en la tele para activar el sonido.
 

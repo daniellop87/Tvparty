@@ -43,6 +43,7 @@
       else if (m.t === 'view') show(m.v);
       else if (m.t === 'rt') { if (m.k === 'done') { done = m.ids; SFX.play('done'); drawBars(); if (current && current.done) current.done(done); } else if (current && current.rt) current.rt(m); }
       else if (m.t === 'throw') toss(m);
+      else if (m.t === 'item') item(m);
       else if (m.t === 'say') hostSays(m);
       else if (m.t === 'toast' || m.t === 'err') TP.toast(m.m);
       else if (m.t === 'replaced') { link.stop(); clear(); flood(null); fill(top); fill(bars); fill(scene, h('div.big', null, h('h1', null, 'La sala se ha abierto en otra pantalla'), h('p', null, 'Recarga esta página para traerla aquí.'))); }
@@ -67,6 +68,8 @@
   var hostEl = $('host'), mouth = null;
   function hostSays(m) {
     SFX.speak(m, function (loud) {
+      // Al pasar lista, cada cual da un salto cuando le nombran.
+      if (m.ids) m.ids.forEach(function (id, i) { setTimeout(function () { var e = TV.seat(id); if (!e) return; FX.restart(e, 'hopp'); FX.burst(e, { n: 16, colors: [P(id).color, '#fff', ART.INK], v: 42 }); }, 1700 + i * 950); });
       fill(hostEl, ART.icon('host', 'shut'), ART.icon('hostT', 'open'), m.quiet ? null : h('p' + (m.text.length > 62 ? '.long' : ''), null, m.text));
       hostEl.className = 'on' + (m.quiet ? ' quiet' : ''); if (m.quiet && !loud) hostEl.className = '';
       clearInterval(mouth); mouth = setInterval(function () { hostEl.classList.toggle('talk', Math.random() < 0.55); }, 110);
@@ -74,26 +77,64 @@
   }
 
   // ---------- lanzamientos entre jugadores ----------
-  var flying = 0, HIT = { tomato: 'splat', pie: 'splat', slipper: 'smack', hen: 'cluck', kiss: 'kiss' };
+  var flying = 0, HIT = { tomato: 'splat', pie: 'splat', slipper: 'smack', hen: 'cluck', kiss: 'kiss', sardine: 'smack', bucket: 'splash', rose: 'star' };
+  var JUICE = { tomato: ['#F0483E', '#B92B23', '#FF8F7D', '#FFD98A'], pie: ['#FFF6E8', '#E8CFA6', '#D98E4A', '#F0483E'], hen: ['#fff', '#FFC91F', '#fff', '#D9DEE8'], bucket: ['#58B4FF', '#2B7FCB', '#CFE9FF'], slipper: ['#FFC91F', '#fff', '#15151F'], sardine: ['#8FB4D6', '#E6F0F8', '#fff'], kiss: ['#FF3D7F', '#FF9BC0', '#fff'], rose: ['#FF3D6E', '#FF9BB4', '#2FBF71'] };
+  var NICE = { kiss: 1, rose: 1 }, combo = {};
   /** El dibujo más grande y visible de ese jugador en la pantalla. */
   function spot(id) {
     var best = null, area = 0;
     Array.prototype.forEach.call(document.querySelectorAll('[data-p="' + id + '"]'), function (e) { var b = e.getBoundingClientRect(), a = b.width * b.height; if (a > area && b.right > 0 && b.left < innerWidth && b.top < innerHeight && b.bottom > 0) { best = e; area = a; } });
     return best;
   }
+  function drop(e, ms) { document.body.appendChild(e); setTimeout(function () { if (e.parentNode) document.body.removeChild(e); }, ms); }
+  /** Vuela, crece al acercarse a la pantalla, gira y deja estela; al llegar aplasta, salpica y mancha. */
   function toss(m) {
-    if (flying > 14) return;
-    var a = spot(m.from), b = spot(m.to), ar = a && a.getBoundingClientRect(), br = b && b.getBoundingClientRect(), rem = parseFloat(document.documentElement.style.fontSize), z = 5 * rem;
-    var x0 = ar ? ar.left + ar.width / 2 : innerWidth * Math.random(), y0 = ar ? ar.top + ar.height / 2 : innerHeight, x1 = br ? br.left + br.width / 2 : innerWidth / 2, y1 = br ? br.top + br.height / 2 : innerHeight * 0.4;
-    var e = ART.icon(m.k, 'toss'), t0 = null, up = 9 * rem + Math.abs(x1 - x0) * 0.25; e.style.width = e.style.height = z + 'px'; document.body.appendChild(e); flying++; SFX.play('whoosh');
+    if (flying > 18) return;
+    var a = m.sky ? null : spot(m.from), b = spot(m.to), ar = a && a.getBoundingClientRect(), br = b && b.getBoundingClientRect(), rem = parseFloat(document.documentElement.style.fontSize), z = 6.5 * rem, k = m.k;
+    var x0 = ar ? ar.left + ar.width / 2 : innerWidth * Math.random(), y0 = ar ? ar.top + ar.height / 2 : -z, x1 = br ? br.left + br.width / 2 : innerWidth / 2, y1 = br ? br.top + br.height / 2 : innerHeight * 0.4;
+    var e = ART.icon(k, 'toss'), t0 = null, up = m.sky ? 0 : 13 * rem + Math.abs(x1 - x0) * 0.2, lap = m.sky ? 420 + Math.random() * 260 : 720, spin = (x1 > x0 ? 1 : -1) * (k === 'rose' || k === 'kiss' ? 90 : 620), puff = 0; e.style.width = e.style.height = z + 'px'; document.body.appendChild(e); flying++; if (!m.sky) SFX.play('whoosh');
+    if (a && !m.sky) { a.classList.remove('hurl'); void a.offsetWidth; a.classList.add('hurl'); }
     requestAnimationFrame(function step(t) {
-      t0 = t0 || t; var f = Math.min(1, (t - t0) / 620);
-      e.style.transform = 'translate(' + (x0 + (x1 - x0) * f - z / 2) + 'px,' + (y0 + (y1 - y0) * f - Math.sin(f * Math.PI) * up - z / 2) + 'px) rotate(' + f * 540 + 'deg)';
+      t0 = t0 || t; var f = Math.min(1, (t - t0) / lap), x = x0 + (x1 - x0) * f, y = y0 + (y1 - y0) * (m.sky ? f * f : f) - Math.sin(f * Math.PI) * up, s = 0.75 + Math.sin(f * Math.PI) * (m.sky ? 0.2 : 0.95);
+      e.style.transform = 'translate(' + (x - z / 2) + 'px,' + (y - z / 2) + 'px) rotate(' + f * spin + 'deg) scale(' + s + ')';
+      if (t - puff > 45 && f < 0.95) { puff = t; FX.burst({ x: x, y: y }, { n: 2, v: 6, colors: JUICE[k], s: 0.7, d: 0.5, g: 30 }); }
       if (f < 1) return requestAnimationFrame(step);
-      document.body.removeChild(e); flying--; SFX.play(HIT[m.k]);
-      var w = Math.max(4.4 * rem, br ? br.width * 1.05 : 0), s = ART.icon('mess_' + m.k, 'mess ' + m.k); s.style.width = s.style.height = w + 'px'; s.style.left = x1 - w / 2 + 'px'; s.style.top = y1 - w / 2 + 'px'; document.body.appendChild(s); setTimeout(function () { document.body.removeChild(s); }, 2300);
-      if (b) { b.classList.remove('ouch'); void b.offsetWidth; b.classList.add('ouch'); }
+      document.body.removeChild(e); flying--; land(k, m.to, x1, y1, br, x1 - x0, rem, m.sky);
     });
+  }
+  function land(k, id, x, y, br, dir, rem, sky) {
+    var b = spot(id), now = Date.now(), c = combo[id] = combo[id] && now - combo[id].at < 3500 ? { at: now, n: combo[id].n + 1 } : { at: now, n: 1 }, nice = NICE[k], big = Math.min(1.7, 1 + (c.n - 1) * 0.14);
+    SFX.play(HIT[k]); FX.burst({ x: x, y: y }, { n: nice ? 16 : 30, v: nice ? 26 : 54, colors: JUICE[k], g: nice ? 12 : 90, s: 1.05 }); if (!nice) { FX.burst({ x: x, y: y }, { n: 12, a: dir > 0 ? 0 : Math.PI, spread: 0.7, v: 80, colors: JUICE[k] }); FX.ring({ x: x, y: y }, JUICE[k][0], 9 * big); }
+    var w = Math.max(6 * rem, br ? br.width * 1.35 : 0) * big, s = ART.blot(k, 'mess ' + k); s.style.width = s.style.height = w + 'px'; s.style.left = x - w / 2 + (Math.random() - 0.5) * rem * 1.6 + 'px'; s.style.top = y - w / 2 + (Math.random() - 0.5) * rem * 1.4 + 'px'; s.style.setProperty('--r', Math.random() * 50 - 25 + 'deg'); drop(s, nice ? 2300 : 3400);
+    if (b) { var cls = nice ? 'blushy' : 'ouch'; b.classList.remove('ouch', 'blushy'); b.style.setProperty('--k1', (dir > 0 ? 1 : -1)); void b.offsetWidth; b.classList.add(cls); }
+    if (c.n > 1 && !nice && !sky) { var h1 = h('b.combo', { style: { left: x + 'px', top: y - w / 2 + 'px' } }, 'x' + c.n); drop(h1, 900); }
+    if (c.n >= 3 && !nice) FX.quake(c.n >= 6);
+    if (!nice && ART_GLASS[k] && !sky && (c.n % 4 === 0 || Math.random() < 0.12)) glass(k);
+  }
+  var ART_GLASS = { tomato: 1, pie: 1, hen: 1, bucket: 1 };
+  /** De vez en cuando uno se escapa y da en el cristal de la tele. */
+  function glass(k) { var g = ART.blot(k, 'glass'); g.style.left = 12 + Math.random() * 55 + '%'; g.style.top = 8 + Math.random() * 35 + '%'; drop(g, 2600); SFX.play('splat'); FX.quake(true); }
+
+  // ---------- botín ----------
+  /** Un paquete que cae en paracaídas hasta quien lo recibe, y se abre. */
+  function gift(id, k, late) {
+    setTimeout(function () {
+      var to = TV.seat(id) || spot(id), p = FX.at(to), rem = parseFloat(document.documentElement.style.fontSize); if (!p) return;
+      var e = h('div.crate', { style: { left: p.x + 'px', top: p.y - 2.6 * rem + 'px' } }, ART.icon('gift')); drop(e, 3000); SFX.play('whoosh');
+      setTimeout(function () { SFX.play('star'); fill(e, ART.icon(k, 'loot')); FX.burst(e, { n: 30, v: 48 }); FX.ring(e, '#FFC91F', 10); FX.restart(to, 'hopp'); }, 1150);
+    }, late);
+  }
+  function item(m) {
+    if (current && current.live) setTimeout(function () { if (current && current.live) current.live(); }, 900);
+    var a = spot(m.from), b = spot(m.to), rem = parseFloat(document.documentElement.style.fontSize), i, coins = m.k === 'steal' || m.k === 'robin';
+    drop(h('div.heist2' + (m.blocked ? '.no' : ''), null, ART.icon(m.k === 'doubled' ? 'double' : m.k), h('b', null, m.text)), 3000);
+    if (m.blocked) { SFX.play('freeze'); if (b) { var s = ART.icon('shield', 'guard'), q = b.getBoundingClientRect(); s.style.left = q.left + q.width / 2 + 'px'; s.style.top = q.top + q.height / 2 + 'px'; drop(s, 1500); FX.ring(b, '#4C9BFF', 16); } FX.quake(); }
+    var src = m.blocked ? a : b, dst = m.blocked ? b : a;
+    if (m.k === 'steal' && m.n) { SFX.play('evil'); for (i = 0; i < 9; i++) FX.fly(src, dst, i % 2 ? '#FFC91F' : '#FFB000', i === 8 ? function () { FX.burst(dst, { n: 20, colors: ['#FFC91F', '#fff'] }); SFX.play('star'); } : null, 0.25 + i * 0.07); FX.restart(src, 'ouch'); }
+    if (coins && m.hits.length) { SFX.play('evil'); m.hits.forEach(function (id, j) { for (var c = 0; c < 3; c++) FX.fly(b, spot(id), '#FFC91F', null, 0.25 + j * 0.08 + c * 0.06); }); FX.restart(b, 'ouch'); }
+    if (m.k === 'storm') { SFX.play('drum'); m.hits.forEach(function (id, j) { for (var c = 0; c < 3; c++) setTimeout(function () { toss({ sky: 1, to: id, k: 'tomato' }); }, 350 + j * 90 + c * 420 + Math.random() * 160); }); setTimeout(function () { glass('tomato'); }, 1500); }
+    if ((m.k === 'ice' || m.k === 'ink') && dst) { SFX.play(m.k === 'ice' ? 'freeze' : 'splat'); FX.fly(m.blocked ? b : a, src, m.k === 'ice' ? '#8FD6FF' : '#1B1B2B', function () { FX.burst(src, { n: 30, colors: m.k === 'ice' ? ['#8FD6FF', '#fff', '#CDEBFF'] : ['#1B1B2B', '#5A5A78'], v: 44 }); FX.restart(src, 'ouch'); }); }
+    if (m.k === 'shield' || m.k === 'double' || m.k === 'doubled') { SFX.play(m.k === 'doubled' ? 'goal' : 'star'); FX.ring(a, m.k === 'shield' ? '#4C9BFF' : '#FFC91F', 14); FX.burst(a, { n: m.k === 'doubled' ? 60 : 22, colors: m.k === 'shield' ? ['#4C9BFF', '#CFE6FF', '#fff'] : ['#FFC91F', '#fff', '#FFB000'], v: 50 }); }
   }
   window.TV = { dud: function (id) { link.send({ t: 'dud', id: id }); }, P: P, game: game, flood: flood,
     accent: function () { return view && info ? game(view.game).color : '#FFC91F'; },
@@ -134,6 +175,7 @@
       if (changed && s <= 5 && s > 0) SFX.play('tick');
     }); else top.className = '';
     drawBars(); sound(v);
+    if (v.gifts) v.gifts.forEach(function (g, i) { gift(g.id, g.k, 1500 + i * 700); });
   }
   // ---------- banda sonora ----------
   var TUNES = { clash: 'action', saga: 'sneaky', tone: 'sneaky',  reflex: 'sneaky', stop: null, memory: null, thieves: 'sneaky', impostor: 'sneaky', bluff: 'sneaky', codes: 'think', wave: 'think', duel: 'think', boggle: 'groove', bomb: 'action', splat: 'action', boats: 'action', soccer: 'action', tug: 'action', count: 'think', penalty: 'action', whosaid: 'sneaky' };
@@ -156,7 +198,7 @@
       if (up) risen[p.id] = 1;
       var note = !p.on ? 'sin conexión' : lobby || room.phase === 'final' ? (p.stars ? p.stars + (p.stars === 1 ? ' estrella' : ' estrellas') : p.id === room.vip ? 'elige el juego' : 'dentro') : String(p.score);
       return h('div.pl' + (up ? '.up' : '') + (fresh ? '.fresh' : '') + (wait ? '.wait' : '') + (p.on ? '' : '.off') + (lobby && p.id === room.vip ? '.vip' : ''), null,
-        tag(p.id, ART.who(p, !p.on ? 'sleep' : up ? 'happy' : lobby ? 'smile' : 'idle', '', wait ? [0, -1] : null)), h('b', null, p.name), h('small', null, note));
+        tag(p.id, ART.who(p, !p.on ? 'sleep' : up ? 'happy' : lobby ? 'smile' : 'idle', '', wait ? [0, -1] : null)), p.fx && !lobby ? h('span.aura', null, p.fx.map(function (k) { return ART.icon(k); })) : null, p.bag && !lobby ? h('span.sack', null, p.bag) : null, h('b', null, p.name), h('small', null, note));
     });
     if (lobby) for (var i = list.length; i < info.max; i++) out.push(h('div.pl.free', null, h('i')));
     fill(bars, out);

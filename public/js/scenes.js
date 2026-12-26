@@ -168,7 +168,12 @@
       els.forEach(function (e) { e.el.style.transform = 'translateY(' + e.y + 'rem)'; e.bar.style.transform = 'scaleX(' + e.b / max + ')'; });
       (function f(t) { raf = requestAnimationFrame(f); if (!t) return; t0 = t0 || t; var k = Math.min(1, (t - t0) / 900), q = 1 - Math.pow(1 - k, 3); els.forEach(function (e) { e.num.textContent = Math.round(e.a + (e.b - e.a) * q); }); if (k === 1) cancelAnimationFrame(raf); })();
     }, 500);
-    return { stop: function () { clearTimeout(tm); cancelAnimationFrame(raf); } };
+    /** Un robo a mitad de marcador: cifras, barras y puestos cambian a la vista. */
+    function live() {
+      clearTimeout(tm); cancelAnimationFrame(raf); els.forEach(function (e, i) { e.b = P(v.rows[i].id).score; }); max = Math.max.apply(null, [1].concat(els.map(function (e) { return e.b; })));
+      els.slice().sort(function (a, b) { return b.b - a.b; }).forEach(function (e, i) { e.num.textContent = e.b; e.bar.style.transform = 'scaleX(' + e.b / max + ')'; e.el.style.transform = 'translateY(' + i * hgt + 'rem)'; e.el.firstChild.textContent = i + 1; });
+    }
+    return { live: live, stop: function () { clearTimeout(tm); cancelAnimationFrame(raf); } };
   };
 
   S.final = function (v, root) {

@@ -35,6 +35,7 @@ const SFX = {
   hit: [0.5, 'Rubbery cartoon bump, two bouncy balls colliding'],
   boom: [1.8, 'Big cartoon explosion with a comedic debris tail'],
   pop: [0.6, 'Balloon bursting, sharp and clean'],
+  splash: [1, 'Bucket of water thrown on someone, cartoon splash'],
   pop2: [0.5, 'Tiny soft bubble blip, cute and quick'],
   star: [0.6, 'Magical sparkle pickup, tiny bells'],
   board: [1, 'Scoreboard reveal, quick rising xylophone run'],

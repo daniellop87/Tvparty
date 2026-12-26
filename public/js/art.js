@@ -131,10 +131,19 @@
     slipper: [fill('M6 66C4 50 16 30 40 34c22 4 28 14 46 16 10 2 12 20 2 24-20 8-80 10-82-8z', '#4C9BFF'), fill('M6 66C2 46 18 28 42 34c10 3 6 26-4 32-10 5-28 4-32 0z', '#2B6CC4'), dot(26, 44, 9, '#fff')],
     hen: [fill('M18 48c0-6 6-8 10-4 8 10 14 10 20 0 4-22 12-32 26-32 12 0 16 12 14 24-2 34-12 48-38 48C28 84 18 68 18 48z', '#fff'), line('M18 48c0-6 6-8 10-4 8 10 14 10 20 0 4-22 12-32 26-32 12 0 16 12 14 24-2 34-12 48-38 48C28 84 18 68 18 48z', 3), fill('M62 13c-4-10 6-12 8-6 4-6 12-2 8 6z', '#F0483E'), fill(poly([[87, 22], [100, 29], [87, 34]], 3), '#FF9330'), dot(77, 24, 3.6, INK), line('M44 84v12M56 84v12', 4.5, '#FF9330')],
     kiss: [fill('M50 34C58 18 72 22 94 46 80 66 66 80 50 80S20 66 6 46C28 22 42 18 50 34z', '#FF3D7F'), line('M12 47q19 4 38 0t38 0', 5, '#A3124A')],
+    sardine: [fill('M8 50C24 26 54 24 72 44l20-16c4 14 4 30 0 44L72 56C54 76 24 74 8 50z', '#8FB4D6'), fill('M8 50c16 24 46 26 64 6-20 6-44 4-64-6z', '#E6F0F8'), line('M40 34q8 16 0 32M54 36q7 14 0 28', 3.5, '#5F8BB3'), dot(24, 46, 6, '#fff'), dot(24, 46, 3, INK)],
+    bucket: [line('M20 36C20 4 80 4 80 36', 5, '#5B5D6C'), fill('M12 34h76l-10 54a8 8 0 0 1-8 6H30a8 8 0 0 1-8-6z', '#FF5D5D'), fill(C(50, 34, 39, 11), '#4C9BFF'), line('M30 33q10-6 20 0t20 0', 4, '#CFE6FF'), line('M22 54h56', 5, '#fff', 0.5)],
+    rose: [line('M50 52v44M50 80q-18-2-20-16M50 72q16-2 18-14', 6, '#2FBF71'), fill('M50 58C28 58 22 40 26 20c8 2 12 6 14 10 2-10 6-16 10-20 4 4 8 10 10 20 2-4 6-8 14-10 4 20-2 38-24 38z', '#FF3D6E'), line('M40 30q10 14 20 0', 4, '#B81648')],
+    double: [dot(50, 52, 44, '#D99A00'), dot(50, 48, 44, '#FFC91F'), line('M22 36l20 26M42 36L22 62', 8, INK), line('M54 42a11 10 0 1 1 20 6c-4 6-14 10-20 16h23', 8, INK)],
+    shield: [fill('M50 4l40 13v28c0 27-18 42-40 51C28 87 10 72 10 45V17z', '#2B6CC4'), fill('M50 14l31 10v21c0 21-13 33-31 41z', '#8CC0FF'), fill('M50 14L19 24v21c0 21 13 33 31 41z', '#4C9BFF'), line('M34 48l12 12 22-24', 8, '#fff')],
+    robin: [fill('M4 66C26 60 44 28 62 24c14-3 22 18 34 38-30 10-62 14-92 4z', '#2FBF71'), fill('M4 66c30 10 62 6 92-4-4 14-76 24-92 4z', '#1C8A4F'), fill('M58 42C62 20 76 6 92 4c0 18-10 34-28 42z', '#FF5D5D'), line('M62 44L86 12', 3.5, '#A61F1F')],
+    storm: [fill('M26 52a18 18 0 0 1 2-36 22 22 0 0 1 42 2 17 17 0 0 1 4 34z', '#9AA3BC'), dot(26, 74, 10, '#F0483E'), dot(52, 86, 10, '#F0483E'), dot(76, 72, 10, '#F0483E'), line('M26 64l2-5M52 76l2-5M76 62l2-5', 4, '#2FBF71')],
     crown: [fill(poly([[8, 84], [2, 26], [28, 50], [50, 10], [72, 50], [98, 26], [92, 84]], 7), '#FFC91F'), line(poly([[8, 84], [2, 26], [28, 50], [50, 10], [72, 50], [98, 26], [92, 84]], 7), 5, INK), dot(50, 62, 7, '#FF5D5D')],
     mess_tomato: [fill('M50 8c8 12 20-2 28 8s0 18 12 24 4 18 0 26-14 4-20 14-16 0-24 8-18-6-26-8-4-16-12-22 2-18 0-28 14-6 20-12S44 0 50 8z', '#F0483E'), dot(38, 40, 5, '#FFC0A8'), dot(60, 54, 5, '#FFC0A8'), line('M30 84v12M66 82v16', 9, '#F0483E')],
     mess_pie: [fill(wavy(8, 40, 6), '#FFF6E8'), fill(wavy(6, 20, 4, 46, 44), '#FFE2B8'), dot(64, 30, 7, '#F0483E'), line('M34 84v12M62 86v10', 10, '#FFF6E8')],
     mess_slipper: [fill(poly(ngon(9, 48, 0, 50, 50, 28), 4), '#FFC91F'), line('M32 38l36 24M68 38L32 62', 9, INK)],
+    mess_sardine: [fill(poly(ngon(9, 48, 0, 50, 50, 28), 4), '#8FD6FF'), line('M34 36q16-10 32 0M34 52q16-10 32 0M38 66q12-8 24 0', 7, INK)],
+    mess_rose: [fill('M50 78C28 62 20 50 20 38a15 15 0 0 1 30-6 15 15 0 0 1 30 6c0 12-8 24-30 40z', '#FF3D6E', 0.9), line('M32 38q1-6 7-7', 5, '#fff')],
     mess_hen: [fill('M20 20q18-6 22 14-18 6-22-14zM80 26q-20 0-20 18 18 2 20-18zM24 74q4-20 24-14-4 20-24 14zM74 82q-20-2-18-20 18 2 18 20z', '#fff'), line('M20 20q18-6 22 14-18 6-22-14zM80 26q-20 0-20 18 18 2 20-18zM24 74q4-20 24-14-4 20-24 14zM74 82q-20-2-18-20 18 2 18 20z', 3)],
     mess_kiss: [fill('M50 34C58 18 72 22 94 46 80 66 66 80 50 80S20 66 6 46C28 22 42 18 50 34z', '#FF3D7F', 0.85), line('M12 47q19 4 38 0t38 0', 6, '#fff')],
 
@@ -259,5 +268,22 @@
       if (p.hat === 'crown') { c.save(); c.translate(27, b.t - 33); c.scale(0.46, 0.46); lay(c, D.crown); c.restore(); } else if (p.hat === 'nose') { c.fillStyle = '#F0483E'; c.beginPath(); c.arc(50 + lx * 6, b.y + 8 + ly * 5, 7.5, 0, 7); c.fill(); }
     });
   }
-  window.ART = { INK: INK, SHAPES: BODIES.length, icon: icon, who: who, paint: paint, paintWho: paintWho, deep: deep, rays: rays, shape: shape, names: Object.keys(D), path: path, body: body };
+  /** Mancha irrepetible: cada golpe deja una distinta, con canto oscuro, brillo, goterones y salpicaduras. */
+  var STAIN = { tomato: ['#F0483E', '#B92B23', '#FF8F7D'], pie: ['#FFF6E8', '#E8CFA6', '#FFFFFF'], hen: ['#FFFFFF', '#D9DEE8', '#FFFFFF'], bucket: ['#58B4FF', '#2B7FCB', '#CFE9FF'], ink: ['#1B1B2B', '#000000', '#5A5A78'] };
+  /** Contorno curvo que pasa por los puntos medios: lóbulos redondos, sin picos. */
+  function ooze(p) {
+    var m = function (a, b) { return n((a[0] + b[0]) / 2) + ' ' + n((a[1] + b[1]) / 2); }, l = p.length, d = 'M' + m(p[l - 1], p[0]);
+    for (var i = 0; i < l; i++) d += 'Q' + n(p[i][0]) + ' ' + n(p[i][1]) + ' ' + m(p[i], p[(i + 1) % l]); return d + 'z';
+  }
+  function blot(kind, cls) {
+    var c = STAIN[kind]; if (!c) return icon('mess_' + kind, cls);
+    var k = 7 + Math.floor(Math.random() * 3), pts = [], i, t, r, turn = Math.random() * 6, out, w = function (a, b) { return a + Math.random() * (b - a); }, drops = '', drips = '';
+    for (i = 0; i < k * 2; i++) { t = turn + i / (k * 2) * Math.PI * 2; r = i % 2 ? w(22, 27) : w(33, 45); if (i % 2) pts.push([50 + Math.cos(t) * r, 50 + Math.sin(t) * r]); else [-1, 1].forEach(function (q) { var g = t + q * 5.5 / r; pts.push([50 + Math.cos(g) * r, 50 + Math.sin(g) * r]); }); if (!(i % 2) && Math.random() < 0.75) drops += C(n(50 + Math.cos(t) * (r + w(5, 14))), n(50 + Math.sin(t) * (r + w(5, 14))), n(w(1.6, 4.4))); }
+    for (i = 0; i < 3; i++) { var x = n(w(28, 40) + i * 12), l = n(w(20, 38)); drips += R(x, 62, 6, l, 3) + C(x + 3, 62 + l, 4.4); }
+    out = ooze(pts);
+    var svg = markup([fill(drips, c[0])]).replace('<path', '<path class="drip"') + markup([fill(out, c[1])]) + '<g transform="translate(2.5 1) scale(.95)">' + markup([fill(out, c[0]), fill(drops, c[0])]) + '</g>';
+    var top = kind === 'hen' ? [dot(50, 50, 15, '#E89A00'), dot(49, 48, 14, '#FFC91F'), line('M41 45q2-6 8-7', 3.5, '#fff')] : kind === 'tomato' ? [fill(C(44, 52, 1.7, 2.5) + C(57, 45, 1.5, 2.3) + C(58, 60, 1.8, 2.6), '#FFC58A'), line('M34 40q3-10 13-12', 4, c[2])] : kind === 'pie' ? [dot(60, 40, 7, '#F0483E'), line('M57 37q2-3 5-2', 2, '#fff'), fill(R(34, 56, 12, 5, 2) + R(48, 64, 9, 5, 2), '#D98E4A')] : [line('M34 40q3-10 13-12', 4.5, c[2]), dot(36, 48, 2.6, c[2])];
+    return wrap('art stain ' + (cls || ''), svg + markup(top));
+  }
+  window.ART = { blot: blot, INK: INK, SHAPES: BODIES.length, icon: icon, who: who, paint: paint, paintWho: paintWho, deep: deep, rays: rays, shape: shape, names: Object.keys(D), path: path, body: body };
 })();

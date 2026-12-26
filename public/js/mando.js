@@ -16,6 +16,8 @@
       else if (m.t === 'view') { view = m.v; showPad(); }
       else if (m.t === 'rt') { if (current && current.rt) current.rt(m); }
       else if (m.t === 'splat') splat(m);
+      else if (m.t === 'bag') onBag(m);
+      else if (m.t === 'hex') hexed(m);
       else if (m.t === 'toast') { TP.toast(m.m); }
       else if (m.t === 'clips') drawClips(m);
       else if (m.t === 'err') { if (m.code === 'room' || m.code === 'token') { session = null; TP.store.set('session', null); } joined = false; home(); TP.toast(m.m); }
@@ -81,11 +83,48 @@
   }
 
   // ---------- lanzar cosas ----------
-  var ITEMS = [['tomato', 'Tomate'], ['pie', 'Tarta'], ['slipper', 'Zapatilla'], ['hen', 'Gallina'], ['kiss', 'Beso']], tray = null, thrown = 0;
-  var SAY = { tomato: 'Tomatazo de ', pie: 'Tartazo de ', slipper: 'Zapatillazo de ', hen: 'Gallinazo de ', kiss: 'Un beso de ' };
+  var ITEMS = [['tomato', 'Tomate'], ['pie', 'Tarta'], ['slipper', 'Zapatilla'], ['hen', 'Gallina'], ['sardine', 'Sardina'], ['bucket', 'Cubo de agua'], ['kiss', 'Beso'], ['rose', 'Rosa']], tray = null, thrown = 0;
+  var SAY = { tomato: 'Tomatazo de ', pie: 'Tartazo de ', slipper: 'Zapatillazo de ', hen: 'Gallinazo de ', sardine: 'Sardinazo de ', bucket: 'Cubazo de agua de ', rose: 'Una rosa de ', kiss: 'Un beso de ' };
   /** Solo se puede enredar cuando no toca jugar. */
   function idle() { return joined && (!view || view.type === 'wait' || view.type === 'final'); }
-  function strip() { if (!room || room.players.filter(function (p) { return !p.gone; }).length < 2) return null; return h('div.strip', null, h('p', null, '¿Quién se lo merece?'), h('div', null, ITEMS.map(function (x) { return h('button', { 'aria-label': 'Lanzar ' + x[1].toLowerCase(), onclick: function () { openTray(x[0]); } }, ART.icon(x[0])); }))); }
+  function strip() { if (!room || room.players.filter(function (p) { return !p.gone; }).length < 2) return null; return h('div.strip', null, loot(), h('p', null, '¿Quién se lo merece?'), h('div', null, ITEMS.map(function (x) { return h('button', { 'aria-label': 'Lanzar ' + x[1].toLowerCase(), onclick: function () { openTray(x[0]); } }, ART.icon(x[0])); }))); }
+  // ---------- botín ----------
+  var bag = [];
+  var WHY = { last: 'Un empujón para remontar', behind: 'Un empujón para remontar', star: '¡Menuda ronda!' };
+  function onBag(m) {
+    bag = m.list; if (m.got) { buzz([40, 40, 40, 40, 120]); prize(m.got); }
+    if (view && view.type === 'wait' && joined) { var old = pad.querySelector('.strip'), now = old && strip(); if (now) old.parentNode.replaceChild(now, old); }
+  }
+  function prize(g) {
+    var e = h('div.prize', { onclick: function () { off(); } }, h('small', null, WHY[g.why]), h('div', null, bag.slice(-g.names.length).map(function (x) { return h('span', null, ART.icon(x.k), h('b', null, x.name)); }))), off = function () { if (e.parentNode) document.body.removeChild(e); };
+    document.body.appendChild(e); setTimeout(off, 3200);
+  }
+  function loot() {
+    if (!room.opts.items || room.phase !== 'game' || room.playing && room.playing.indexOf(session.id) < 0) return null;
+    return h('div.loot', null, h('p', null, bag.length ? 'Tu botín: gástalo cuando quieras' : 'Sin jugarretas. Puntúa mucho, o ve en último lugar, y te caerá alguna'), bag.length ? h('div', null, bag.map(function (x) { return h('button', { onclick: function () { aim(x); } }, ART.icon(x.k), h('b', null, x.name)); })) : null);
+  }
+  function aim(x) {
+    closeTray(); if (!idle()) return; var go = function (to) { link.send({ t: 'use', k: x.k, to: to }); buzz(40); closeTray(); };
+    tray = h('div.tray', { onclick: function (e) { if (e.target === tray) closeTray(); } }, h('div.box', null, h('div.power', null, ART.icon(x.k), h('div', null, h('h2', null, x.name), h('p', null, x.what))),
+      x.to ? h('div.aim', null, room.players.filter(function (p) { return !p.gone && p.id !== session.id && room.playing.indexOf(p.id) >= 0; }).sort(function (a, b) { return b.score - a.score; }).map(function (p) { return h('button', { onclick: function () { go(p.id); } }, ART.who(p, 'wow', 'still'), h('b', null, p.name), h('small', null, p.score)); })) : h('button.main', { onclick: function () { go(); } }, 'Usar ahora'), h('button.alt', { onclick: closeTray }, 'Mejor luego')));
+    document.body.appendChild(tray);
+  }
+  /** Te han echado hielo o tinta: el hielo se rompe a golpes; la tinta se frota o se espera. */
+  function hexed(m) {
+    var hits = 0, need = 9, e = h('div.hex.' + m.k, null), off = function () { if (e.parentNode) document.body.removeChild(e); }; buzz([120, 60, 120]); TP.toast((m.k === 'ice' ? 'Te ha congelado ' : 'Calamar de ') + m.from);
+    if (m.k === 'ice') {
+      var cracks = TP.svg('svg', { viewBox: '0 0 100 100', preserveAspectRatio: 'none' }), say = h('b', null, '¡Rómpelo a golpes!'); e.appendChild(cracks); e.appendChild(ART.icon('ice')); e.appendChild(say);
+      e.addEventListener('pointerdown', function (ev) {
+        ev.preventDefault(); hits++; buzz(30); var x = ev.clientX / innerWidth * 100, y = ev.clientY / innerHeight * 100, d = '';
+        for (var i = 0; i < 6; i++) { var t = i / 6 * 6.28 + Math.random(), r = 12 + Math.random() * 22; d += 'M' + x + ' ' + y + 'l' + Math.cos(t) * r * 0.5 + ' ' + Math.sin(t) * r * 0.4 + 'l' + Math.cos(t + 0.4) * r * 0.5 + ' ' + Math.sin(t + 0.4) * r * 0.5; }
+        cracks.appendChild(TP.svg('path', { d: d })); e.classList.remove('shake'); void e.offsetWidth; e.classList.add('shake'); if (hits >= need) { e.classList.add('gone'); setTimeout(off, 260); }
+      });
+    } else {
+      for (var i = 0; i < 9; i++) (function (i) { var b = ART.blot('ink', 'blob'); b.style.left = (i % 3) * 32 - 8 + Math.random() * 8 + '%'; b.style.top = 12 + Math.floor(i / 3) * 27 + Math.random() * 8 + '%'; b.style.animationDelay = i * 0.06 + 's'; e.appendChild(b); })(i);
+      e.addEventListener('pointermove', function (ev) { var b = document.elementFromPoint(ev.clientX, ev.clientY); b = b && b.closest && b.closest('.blob'); if (b) { b.n = (b.n || 0) + 1; b.style.opacity = Math.max(0, 1 - b.n / 14); if (b.n > 14) { e.removeChild(b); if (!e.querySelector('.blob')) off(); } } });
+    }
+    document.body.appendChild(e); setTimeout(off, m.ms);
+  }
   function closeTray() { if (tray) { document.body.removeChild(tray); tray = null; } }
   function openTray(k) {
     closeTray(); if (!idle()) return;
@@ -105,9 +144,10 @@
     if (!tray || !clipBox || !tray.contains(clipBox)) return; clipBox.done(m);
     fill(clipBox, m.list.length ? m.list.map(function (c) { return h('li', null, h('span', null, c.title, c.year ? h('small', null, c.year) : null), h('button', { 'aria-label': 'Quitar ' + c.title, onclick: function () { link.send({ t: 'clips', op: 'del', id: c.id }); } }, 'Quitar')); }) : h('li', null, h('span', null, 'Aún no hay ninguno')));
   }
+  function shake2() { pad.classList.remove('jolted'); void pad.offsetWidth; pad.classList.add('jolted'); }
   function splat(m) {
     if (!idle()) return; // a media jugada no se tapa la pantalla: la mancha se ve solo en la tele
-    var e = ART.icon('mess_' + m.k, 'splat'); e.style.left = 8 + Math.random() * 44 + '%'; e.style.top = 16 + Math.random() * 42 + '%'; document.body.appendChild(e); setTimeout(function () { document.body.removeChild(e); }, 2000); buzz([60, 30, 90]); TP.toast(SAY[m.k] + m.from);
+    var e = ART.blot(m.k, 'splat'), wide = 210 + Math.random() * 110; e.style.width = e.style.height = wide + 'px'; if (m.k !== 'kiss' && m.k !== 'rose') shake2(); e.style.left = 8 + Math.random() * 44 + '%'; e.style.top = 16 + Math.random() * 42 + '%'; document.body.appendChild(e); setTimeout(function () { document.body.removeChild(e); }, 2600); buzz([60, 30, 90]); TP.toast(SAY[m.k] + m.from);
   }
 
   // ---------- mando de cada juego ----------
@@ -141,6 +181,7 @@
       h('button.opt' + (toggle ? '.on' : ''), { role: 'switch', 'aria-checked': toggle, onclick: function () { cmd('opts', { kids: !toggle }); } }, h('span', null, h('b', null, 'Modo peques'), 'Más fácil y más tranquilo'), h('i.sw')),
       h('div.seg', { role: 'group', 'aria-label': 'Sonido de la tele' }, ['Sin sonido', 'Sin música', 'Con música'].map(function (t, i) { return h('button' + (room.opts.sound === i ? '.on' : ''), { 'aria-pressed': room.opts.sound === i, onclick: function () { cmd('opts', { sound: i }); } }, t); })),
       h('button.opt' + (room.opts.host ? '.on' : ''), { role: 'switch', 'aria-checked': room.opts.host, onclick: function () { cmd('opts', { host: !room.opts.host }); } }, h('span', null, h('b', null, 'Presentador'), 'Comenta la partida y os pica por vuestro nombre'), h('i.sw')),
+      h('button.opt' + (room.opts.items ? '.on' : ''), { role: 'switch', 'aria-checked': room.opts.items, onclick: function () { cmd('opts', { items: !room.opts.items }); } }, h('span', null, h('b', null, 'Jugarretas'), 'Robos, hielo y tinta para quien puntúa mucho o va por detrás'), h('i.sw')),
       h('button.opt', { onclick: function () { cmd('marathon'); } }, h('span', null, h('b', null, 'Maratón'), 'Cinco juegos al azar y un campeón'), h('i.go')),
       h('button.opt', { onclick: openClips }, h('span', null, h('b', null, 'YouTube y SoundCloud'), 'Opcional: suma canciones a las del juego'), h('i.go')),
       tags.map(function (t) { return h('section', null, h('h2', null, t), h('div.games', null, games.filter(function (g) { return g.tag === t; }).map(function (g) { var on = g.id === sel.id; return h('button' + (on ? '.sel' : '') + (n < g.min ? '.few' : ''), { 'aria-pressed': on, style: { '--a': g.color }, onclick: function () { cmd('select', { game: g.id }); } }, ART.icon(g.id), h('b', null, g.name), n < g.min ? h('small', null, 'Desde ' + g.min) : null); }))); }),

@@ -13,6 +13,7 @@ import { CROSS, FIVE } from '../server/content/wordplay.js';
 import { solve, makeBoard, near } from '../server/games/boggle.js';
 import { matchAnswer, waveScore } from '../server/games/teams.js';
 import { SURVEY } from '../server/content/teams.js';
+import { BAG, share, use } from '../server/items.js';
 import ESTIMATE from '../server/content/estimate.js';
 
 const open = [];
@@ -137,6 +138,25 @@ test('los tomatazos llegan a la tele y al móvil, sin ráfagas ni a uno mismo', 
   ps[0].send({ t: 'throw', to: ps[1].id, k: 'tomato' }); ps[0].send({ t: 'throw', to: ps[1].id, k: 'pie' });
   ps[1].send({ t: 'throw', to: ps[1].id, k: 'pie' }); ps[1].send({ t: 'throw', to: ps[0].id, k: 'piano' });
   assert.equal((await hit).from, 'J0'); await settle(); assert.deepEqual(got.map((m) => m.k), ['tomato']);
+});
+
+test('el botín: reparto, robos, escudo, doble y a quién no se deja', async () => {
+  const { s, tv, ps } = await room(3); const R = [...s.hub.rooms.values()][0], [a, b, c] = R.players, SC = new Map([[a.id, 1000], [b.id, 600], [c.id, 100]]);
+  const rank = () => [a, b, c].map((p) => ({ p, score: SC.get(p.id) })).sort((x, y) => y.score - x.score);
+  const g = share(rank(), new Map([[a.id, 800], [b.id, 200]])); assert.equal(g.filter((x) => x.id === c.id).length, 2); assert.equal(g.filter((x) => x.id === a.id && x.why === 'star').length, 1); assert.equal(g.length, 3);
+  for (let i = 0; i < 9; i++) share(rank(), new Map()); assert.equal(c.bag.length, BAG); assert.equal(new Set(c.bag).size, BAG);
+  assert.deepEqual(share(rank().map((x) => ({ ...x, score: 0 })), new Map()), []); assert.deepEqual(share(rank().slice(0, 1), new Map()), []);
+  const st = { scores: SC, active: [a, b, c], ranking: rank, stats: new Map([a, b, c].map((p) => [p.id, {}])), room: { speed: 1 } }, total = () => [...SC.values()].reduce((x, y) => x + y);
+  const go = (p, k, to) => { p.used = 0; p.bag = [k]; return use(st, p, k, to?.id); };
+  assert.equal(go(c, 'steal', a).n, 150); assert.equal(SC.get(a.id), 850); assert.equal(SC.get(c.id), 250); assert.equal(total(), 1700); assert.deepEqual(c.bag, []);
+  assert.ok(go(b, 'steal', a).error, 'tregua'); assert.deepEqual(b.bag, ['steal']); assert.ok(go(b, 'steal', b).error); assert.ok(use(st, b, 'ice', a.id).error);
+  a.calm = 0; go(a, 'shield'); assert.ok(a.fx.shield); const r = go(b, 'ice', a); assert.ok(r.blocked); assert.equal(b.hex.k, 'ice'); assert.ok(!a.hex && !a.fx.shield);
+  assert.ok(go(a, 'robin').error); const h = go(c, 'robin'); assert.equal(h.to, a.id); assert.equal(h.hits.length, 2);
+  const was = SC.get(c.id); go(c, 'storm'); assert.equal(SC.get(c.id), was); assert.equal(SC.get(b.id), 615); st.closed = true; assert.ok(go(c, 'storm').error);
+  assert.ok([...SC.values()].every((x) => x >= 0));
+  // Fuera de una partida se guarda; apagado, no se usa.
+  a.bag = ['storm']; const no = ps[0].until((m) => m.t === 'toast'); ps[0].send({ t: 'use', k: 'storm' }); assert.match((await no).m, /Guárdala/); assert.deepEqual(a.bag, ['storm']);
+  tv.send({ t: 'cmd', c: 'opts', items: false }); await settle(); assert.equal(R.opts.items, false);
 });
 
 test('contenido y utilidades', () => {

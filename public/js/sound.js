@@ -32,9 +32,10 @@
     win: function () { run([523, 523, 523, 698, 880, 1047], 0.13, 0.35, 'square'); }, goal: function () { run([523, 659, 784, 1047, 784, 1047], 0.09, 0.25, 'square'); },
     simon: function (i) { note([330, 440, 554, 659][i], 0, 0.3, 'triangle', 0.3); },
   };
+  fx.splash = function () { noise(0.5, 0.6); note(500, 0, 0.3, 'sine', 0.14, 120); };
   fx.pop2 = function () { var f = 420 + Math.random() * 380; note(f, 0, 0.07, 'sine', 0.13, f * 1.6); };
   fx.flip = function () { note(520, 0, 0.05, 'triangle', 0.12); };
-  fx.whoosh = function () { note(300, 0, 0.35, 'sine', 0.1, 900); }; fx.splat = function () { noise(0.22, 0.8); note(180, 0, 0.18, 'sine', 0.3, 60); };
+  fx.whoosh = function () { note(300, 0, 0.35, 'sine', 0.1, 900); }; fx.splat = function () { noise(0.26, 0.95); note(210, 0, 0.2, 'sine', 0.36, 48); note(90, 0.02, 0.16, 'triangle', 0.3, 40); [0.1, 0.17, 0.26].forEach(function (t) { note(700 + Math.random() * 500, t, 0.05, 'sine', 0.07, 260); }); };
   fx.smack = function () { noise(0.07, 1); note(900, 0, 0.05, 'square', 0.12, 200); }; fx.kiss = function () { note(700, 0, 0.12, 'sine', 0.2, 1500); };
   fx.cluck = function () { [0, 0.11, 0.22].forEach(function (t, i) { note(i === 2 ? 900 : 620, t, i === 2 ? 0.2 : 0.07, 'sawtooth', 0.1, i === 2 ? 480 : 520); }); };
   fx.evil = function () { run([330, 311, 294, 277], 0.1, 0.2, 'square'); }; fx.freeze = function () { run([1568, 1976, 2349], 0.05, 0.3, 'sine'); }; fx.drum = function () { for (var i = 0; i < 8; i++) note(150, i * 0.05, 0.05, 'triangle', 0.18, 90); };
@@ -198,7 +199,7 @@
   /** Habla el presentador: grabación si la hay, si no la voz de la tele, y si tampoco, solo el bocadillo. */
   function speak(m, start, end) {
     if (talking && !m.queue) return; if (talking) { if (line.length < 5) line.push([m, start, end, Date.now()]); return; }
-    var fin = false, t = null, finish = function () { if (fin) return; fin = true; over = null; clearTimeout(t); voice = null; talking = false; level(); end(); var n; do n = line.shift(); while (n && Date.now() - n[3] > 7000); if (n) speak(n[0], n[1], n[2]); };
+    var fin = false, t = null, finish = function () { if (fin) return; fin = true; over = null; clearTimeout(t); voice = null; talking = false; level(); end(); var n; do n = line.shift(); while (n && Date.now() - n[3] > 9000); if (n) speak(n[0], n[1], n[2]); };
     var ms = 1500 + m.text.length * 65, live = on && ctx && ctx.state === 'running', v; over = finish; talking = true; start(!!live);
     if (live) level();
     if (live && m.clips) { t = setTimeout(finish, 20000); voice = chain(m.clips, finish); return; }

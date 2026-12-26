@@ -4,4 +4,4 @@ export const COLORS = ['#FF5D5D', '#4C9BFF', '#FFC91F', '#2FBF71', '#FF83C0', '#
 export const ACCENT = { 'Acción': '#FF6B4A', Reflejos: '#FFC02E', Saber: '#6C9BFF', Palabras: '#2CC98B', Risas: '#B9DC3F', Adivinar: '#A98BFF', Equipos: '#FF8AC2', 'Música': '#35C6D6' };
 export const SHAPES = 12;
 /** Lo que se puede lanzar a otro jugador. */
-export const THROWS = ['tomato', 'pie', 'slipper', 'hen', 'kiss'];
+export const THROWS = ['tomato', 'pie', 'slipper', 'hen', 'sardine', 'bucket', 'kiss', 'rose'];

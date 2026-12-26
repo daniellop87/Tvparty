@@ -150,3 +150,17 @@ test('se acuerda de las rachas y las marcas de la voz no salen en pantalla', asy
   await h.speak('<sigh> Nadie. | Ni uno.'); assert.equal(sent[0].text, 'Nadie. Ni uno.');
   assert.equal(plain('¡Uy! <laugh>'), '¡Uy!');
 });
+
+test('pasa lista una sola vez y reparte los nombres entre todo el mundo', async () => {
+  const { Host } = await import('../server/host.js');
+  const sent = [], voice = { wait: 30, has: () => true, soon: () => true, prepare() {}, learn() {}, say: async (t) => [{ file: `${t}.mp3`, gap: 0 }] };
+  const players = ['Ana', 'Luis', 'Marta', 'Pablo'].map((name, i) => ({ id: 'p' + i, name })), view = { type: 'intro' };
+  const room = { opts: { host: true, sound: 2, kids: true }, audible: true, speed: 1000, players, tvView: view, stage: { active: players }, tv: { send: (m) => sent.push(m) } }, h = new Host(room, voice);
+  assert.ok(h.heard);
+  assert.ok(h.extra() > 5000); await h.roster(h.arrived, view);
+  assert.deepEqual(sent[0].ids, players.map((p) => p.id)); assert.equal(sent[0].clips.length, 6); assert.ok(players.every((p) => sent[0].text.includes(`¡${p.name}!`)));
+  assert.equal(h.extra(), 0, 'no se repite en cada juego');
+  const n = new Map(players.map((p) => [p.id, 0])), ids = players.map((p) => p.id);
+  for (let i = 0; i < 40; i++) { const id = h.who(ids); n.set(id, n.get(id) + 1); h.called ||= new Map(); h.called.set(id, (h.called.get(id) || 0) + 1); }
+  assert.deepEqual([...n.values()], [10, 10, 10, 10]);
+});

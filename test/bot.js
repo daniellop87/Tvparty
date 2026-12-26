@@ -23,6 +23,7 @@ export class Client {
       const m = JSON.parse(d); this.msgs.push(m); if (this.msgs.length > 200) this.msgs.shift();
       if (m.t === 'view') this.view = m.v;
       if (m.t === 'room') this.room = m;
+      if (m.t === 'bag') this.bag = m.list;
       if (m.t === 'joined') { this.token = m.token; this.id = m.id; }
       this.on?.(m);
       this.waits = this.waits.filter((w) => !(w.f(m) && (w.r(m), true)));
@@ -46,6 +47,7 @@ export class Bot extends Client {
     this.iv = setInterval(() => {
       const v = this.view; if (!v) return;
       if (Math.random() < 0.02 && this.room) this.send({ t: 'throw', to: pick(this.room.players).id, k: pick(['tomato', 'pie', 'slipper', 'hen', 'kiss']) });
+      if (this.bag?.length && v.type === 'wait' && Math.random() < 0.2) this.send({ t: 'use', k: pick(this.bag).k, to: pick(this.room.players).id });
       const go = (x) => this.send({ t: 'in', v: x, a: v.ask });
       switch (v.type) {
         case 'choice': go(pick(v.options).id); break;
