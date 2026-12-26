@@ -130,7 +130,22 @@ test('en un servidor lento el presentador no se calla: usa lo que ya tiene graba
   const voice = { wait: 30, has: (t) => had.has(t), soon: (t) => had.has(t), prepare() {}, say: async (t) => (had.has(t) ? [{ file: 'x.mp3', gap: 0 }] : null) };
   const room = { opts: { host: true, sound: 2, kids: true }, audible: true, speed: 1, players: [{ id: 'a', name: 'Ana' }], tv: { send: (m) => sent.push(m) } }, h = new Host(room, voice);
   await h.say('ok', { a: 'Ana' }); assert.ok(sent[0].clips && had.has(sent[0].text));
-  voice.soon = () => true; h.until = 0; h.recent = [...had]; for (let i = 0; i < 6; i++) { h.until = 0; await h.say('ok', { a: 'Ana' }); } // promete y no llega
-  assert.equal(sent.length, 7); assert.ok(sent.every((m) => m.clips));
+  voice.soon = () => true; for (let i = 0; i < 60; i++) { h.until = 0; await h.say('ok', { a: 'Ana' }); } // promete y no llega
+  assert.ok(sent.length > 5 && sent.filter((m) => m.clips).every((m, i, l) => l.findIndex((x) => x.text === m.text) === i), 'ninguna repetida');
+  const n = sent.length; h.until = 0; await h.say('ok', { a: 'Ana' }); assert.equal(sent.length, n, 'agotadas, se calla');
+  const { BANTER } = await import('../server/content/banter.js'); for (const l of Object.values(BANTER)) assert.ok(l.length > 3);
   for (const [k, l] of Object.entries(LINES)) if (!['heat', 'hello'].includes(k)) assert.ok(l.some((t) => t[0] !== '!' && !/\{/.test(t)), `${k} necesita una frase sin nombres`);
+});
+
+test('todo lo que no lleva nombres viene ya grabado con las dos voces', async () => {
+  const { script, VOICES, VOCES } = await import('../server/local-voice.js'), v = new Local({ dir, log() {} });
+  for (const x of Object.keys(VOICES)) { const lost = script().filter((t) => !fs.existsSync(path.join(VOCES, v.file(t, x).name))); assert.deepEqual(lost, [], `npm run voces -- ${x}`); }
+  v.voice = 'mujer'; assert.equal((await v.say(LINES.go[0])).length, 1); // aunque el motor no haya arrancado
+});
+
+test('a quien acaba de llegar se le llama por su nombre delante de una frase general', async () => {
+  const { Host } = await import('../server/host.js'), sent = [], ok = (t) => !/Ana./.test(t.replace('¡Ana!', ''));
+  const room = { opts: { host: true, sound: 2 }, audible: true, speed: 1, players: [], tv: { send: (m) => sent.push(m) } }, h = new Host(room, { wait: 30, has: ok, soon: ok, say: async (t) => [{ file: `${t}.mp3`, gap: 0 }] });
+  for (let i = 0; i < 40; i++) { h.until = 0; h.told.clear(); await h.say('ok', { a: 'Ana' }); }
+  const l = sent.filter((m) => m.clips.length === 2); assert.ok(l.length > 5); assert.ok(l.every((m) => m.clips[0].u === '/audio/¡Ana!.mp3' && m.text.startsWith('¡Ana! ')));
 });

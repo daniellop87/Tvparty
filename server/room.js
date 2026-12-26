@@ -1,3 +1,6 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { AUDIO_DIR } from './audio.js';
 import { Host } from './host.js';
 import { Brake } from './settings.js';
 import { addClip, clips, dropClip } from './songs.js';
@@ -18,7 +21,15 @@ const clean = (s, n) => String(s ?? '').replace(/[\p{C}]/gu, '').replace(/\s+/g,
 const CATALOG = GAMES.map(({ id, name, min, tag, pitch, how, kids }) => ({ id, name, color: ACCENT[tag], min, tag, pitch, how, kids: !!kids }));
 
 export class Hub {
-  constructor({ speed, voice = null, settings = null }) { this.settings = settings; this.brake = new Brake(20, 10 * 60000); this.rooms = new Map(); this.speed = speed; this.voice = voice; }
+  constructor({ speed, voice = null, settings = null }) { this.settings = settings; this.brake = new Brake(20, 10 * 60000); this.rooms = new Map(); this.speed = speed; this.voice = voice;
+    // Lo que ya ha dicho el presentador, para no repetirse aunque se reinicie el servidor.
+    this.told = new Map(); this.diary = voice && path.join(AUDIO_DIR, '.dichas.json');
+    if (this.diary) try { this.told = new Map(Object.entries(JSON.parse(fs.readFileSync(this.diary, 'utf8')))); } catch { /* la primera vez no está */ }
+  }
+  remember() {
+    if (!this.diary || this.saving) return;
+    this.saving = setTimeout(() => { this.saving = null; fs.promises.mkdir(AUDIO_DIR, { recursive: true }).then(() => fs.promises.writeFile(this.diary, JSON.stringify(Object.fromEntries(this.told)))).catch(() => {}); }, 5000); this.saving.unref();
+  }
 
   message(conn, m) {
     if (m.t === 'ping') return conn.send({ t: 'pong' });

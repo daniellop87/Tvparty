@@ -1,0 +1,26 @@
+// Graba con la voz gratuita todo lo que dice el presentador sin nombres y lo deja en public/voces.
+// Uso: npm run voces            (lo que falte, con las dos voces)
+//      npm run voces -- mujer   (solo una)
+import fs from 'node:fs';
+import path from 'node:path';
+import { fork } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { Local, model, script, VOCES, VOICES } from '../server/local-voice.js';
+import { AUDIO_DIR } from '../server/audio.js';
+
+const which = process.argv[2] ? [process.argv[2]] : Object.keys(VOICES), v = new Local({ dir: VOCES }), texts = script();
+fs.mkdirSync(VOCES, { recursive: true }); fs.mkdirSync(AUDIO_DIR, { recursive: true });
+const want = which.flatMap((x) => texts.map((t) => ({ ...v.file(t, x), sid: VOICES[x] }))), names = new Set(want.map((x) => x.name));
+for (const f of fs.readdirSync(VOCES)) if (which.some((x) => f.startsWith(`local-${x}-`)) && !names.has(f)) fs.unlinkSync(path.join(VOCES, f)); // frases que ya no se dicen
+const todo = want.filter((x) => !fs.existsSync(path.join(VOCES, x.name)));
+console.log(`${want.length} frases, faltan ${todo.length}.`);
+if (todo.length) {
+  const w = fork(fileURLToPath(new URL('../server/local-worker.js', import.meta.url)), [await model(AUDIO_DIR, console.log, () => {})]), until = () => new Promise((r, j) => { w.once('message', r); w.once('exit', () => j(new Error('La voz se ha cerrado.'))); });
+  w.setMaxListeners(0); await until(); let bad = 0;
+  for (const [i, x] of todo.entries()) {
+    const m = until(); w.send({ id: i, sid: x.sid, text: x.t, file: path.join(VOCES, x.name), rate: 64 });
+    const r = await m; if (r.error) { bad++; console.log(`${x.t}: ${r.error}`); }
+    if (i % 50 === 49) console.log(`${i + 1}/${todo.length}`);
+  }
+  w.removeAllListeners('exit'); w.kill(); console.log(bad ? `Han fallado ${bad}; repite la orden.` : 'Listo.'); process.exitCode = bad ? 1 : 0;
+}

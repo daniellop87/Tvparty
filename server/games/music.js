@@ -84,7 +84,7 @@ export const hits = {
   pitch: 'Un éxito, un año. Gana quien más se acerque.',
   how: ['La tele dice una canción; suena un éxito al azar con su videoclip.', 'Escúchala bien: la época se nota.', 'Escribe en el móvil de qué año crees que es.'],
   async run(g) {
-    await hear(g); const n = g.len(4, 7, 10), pool = g.room.audible && g.room.opts.sound ? films(g, (v) => !v.sing).filter((c) => c.year).map((c) => ({ ...c, at: c.at || 40 })) : HITS; // sin sonido, de memoria
+    await hear(g); const n = g.len(4, 7, 10), some = g.room.audible && g.room.opts.sound ? films(g, (v) => !v.sing).filter((c) => c.year).map((c) => ({ ...c, at: c.at || 40 })) : [], pool = some.length >= n ? some : HITS; // sin sonido, de memoria
     const seen = g.room.years ||= new Set(); let left = pool.filter((c) => !seen.has(c.title)); if (left.length < n) { seen.clear(); left = pool; }
     const qs = shuffle(left).slice(0, n); for (const q of qs) seen.add(q.title);
     for (const [r, q] of qs.entries()) {

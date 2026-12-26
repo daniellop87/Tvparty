@@ -8,17 +8,22 @@ import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { AUDIO_DIR, catalog, hash } from './audio.js';
+import { GAMES } from './games/index.js';
+import { title } from './host.js';
 import { LINES } from './content/host.js';
-import { QUESTIONS } from './content/spoken.js';
+import { QUESTIONS, SOLUTIONS } from './content/spoken.js';
 
 const MODEL = 'sherpa-onnx-supertonic-3-tts-int8-2026-05-11';
 const URL_ = `https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/${MODEL}.tar.bz2`;
 const SHA = '82fa96f91c4ef8abaae3a14a3f4153facf88bed821d1f7331cec2700f432c427';
 /** Las dos que pronuncian la c y la z como en España, y las más expresivas. */
-const VOICES = { hombre: 5, mujer: 1 };
+export const VOICES = { hombre: 5, mujer: 1 };
+/** Todo lo que no lleva nombres viene ya grabado con el juego (`npm run voces`). */
+export const VOCES = fileURLToPath(new URL('../public/voces', import.meta.url));
+export const script = () => [...new Set([...GAMES.map(title), ...catalog().filter((x) => x.kind === 'voice' && /^(intro|frase)-/.test(x.key)).map((x) => x.text), ...SOLUTIONS, ...QUESTIONS])];
 const KEEP = 4000; // frases guardadas como mucho, unos 150 MB
 
-async function model(root, log, tell) {
+export async function model(root, log, tell) {
   const dir = path.join(root, MODEL); if (fs.existsSync(path.join(dir, 'voice.bin'))) return dir;
   log('Presentador: bajando la voz gratuita (130 MB, solo esta vez)…');
   const tmp = fs.mkdtempSync(path.join(root, '.voz-'));
@@ -33,8 +38,8 @@ async function model(root, log, tell) {
 }
 
 export class Local {
-  constructor({ dir = AUDIO_DIR, voice = 'hombre', log = console.log, start = null } = {}) {
-    Object.assign(this, { dir, voice, log, queue: [], jobs: new Map(), names: new Set(), ready: false, closed: false, state: 'start', percent: 0, fault: '', falls: 0, seq: 0, live: 0, wait: 4000, pace: 0 });
+  constructor({ dir = AUDIO_DIR, base = VOCES, voice = 'hombre', log = console.log, start = null } = {}) {
+    Object.assign(this, { dir, base, voice, log, queue: [], jobs: new Map(), names: new Set(), ready: false, closed: false, state: 'start', percent: 0, fault: '', falls: 0, seq: 0, live: 0, wait: 4000, pace: 0 });
     this.start = start || (async () => fork(fileURLToPath(new URL('./local-worker.js', import.meta.url)), [await model(dir, log, (s, n) => { this.state = s; this.percent = n; })]));
   }
   /** Cambiar de una a otra no reinicia nada: el modelo trae las dos. */
@@ -67,12 +72,14 @@ export class Local {
     if (i < 0 && wait > 0) { this.later = setTimeout(() => this.next(), wait); this.later.unref?.(); return; }
     const [j] = this.queue.splice(Math.max(0, i), 1); this.now = j; j.from = Date.now(); this.worker.send({ id: ++this.seq, sid: VOICES[j.voice], text: j.text, file: path.join(this.dir, j.name) });
   }
+  get steady() { return true; }
   file(text, voice = this.voice) {
     // Con mayúsculas se deletrea, y los signos sueltos no se leen.
     const t = text.replace(/\p{Lu}{4,}/gu, (w) => w[0] + w.slice(1).toLocaleLowerCase('es')).replace(/[−-](?=\d)/g, 'menos ').replace(/\+(?=\d)/g, 'más ').trim();
     return { t, name: `local-${voice}-${hash(t)}-${hash(`${t.length}${t}`)}.mp3` };
   }
-  has(text) { return fs.existsSync(path.join(this.dir, this.file(text).name)); }
+  got(name) { return fs.existsSync(path.join(this.base, name)) || fs.existsSync(path.join(this.dir, name)); }
+  has(text) { return this.got(this.file(text).name); }
   /** ¿Estará a tiempo? Según lo que viene tardando este equipo y lo que hay por delante. */
   soon(text) {
     if (this.has(text)) return true; if (!this.ready) return false;
@@ -81,7 +88,7 @@ export class Local {
   }
   /** `rank`: cuanto más bajo, antes se prepara en los ratos libres. */
   make(text, live, voice = this.voice, rank = 0) {
-    const { t, name } = this.file(text, voice); if (fs.existsSync(path.join(this.dir, name))) return Promise.resolve(name);
+    const { t, name } = this.file(text, voice); if (this.got(name)) return Promise.resolve(name);
     if (!this.ready || !VOICES[voice] || !/[\p{L}\d]/u.test(t)) return Promise.resolve(null);
     let j = this.jobs.get(name);
     if (!j) { j = { name, voice, text: t, rank }; j.end = new Promise((r) => { j.done = r; }); this.jobs.set(name, j); const at = this.queue.findIndex((x) => x.rank > rank); this.queue.splice(at < 0 ? this.queue.length : at, 0, j); }
@@ -90,16 +97,17 @@ export class Local {
   }
   /** La misma puerta que la de ElevenLabs. Aquí van frases enteras: no cuestan nada y suenan mejor. */
   async say(text) { const file = await this.make(text, true); return file && [{ file, gap: 0 }]; }
-  /** Las presentaciones de los juegos y las frases sin nombres se preparan al arrancar, una sola vez. */
+  /** Lo que falte se prepara al arrancar, una sola vez. */
   stock() {
-    for (const x of catalog()) if (/^(intro|frase)-/.test(x.key) && x.kind === 'voice') this.make(x.text, false, this.voice, x.key[0] === 'f' ? 0 : 1);
-    for (const t of QUESTIONS) this.make(t, false, this.voice, 50); // y las preguntas, que son largas
+    if (!this.pace) { const t = 'Uno, dos y tres.'; fs.rmSync(path.join(this.dir, this.file(t).name), { force: true }); this.make(t, true); } // para saber lo rápido que es este equipo
+    script().forEach((t, i) => this.make(t, false, this.voice, i < 300 ? 0 : 50)); // solo lo que no viniera ya grabado
   }
   /** Para la próxima vez. */
   prepare(text) { if (this.ready) this.make(text, false, this.voice, 40); }
   /** Con cada nombre nuevo deja preparadas, en los ratos libres, las frases que lo mencionan. */
   learn(name, kids) {
     const key = `${name}|${kids}`; if (!this.ready || this.names.has(key)) return; this.names.add(key);
+    this.make(`¡${name}!`, false, this.voice, -1); // el nombre suelto vale para casi todo
     // Primero una de cada momento, luego la segunda de cada uno…
     for (const l of Object.values(LINES)) for (const [i, t] of l.entries()) if (/\{a\}/.test(t) && !/\{[bt]\}/.test(t) && !(kids && t[0] === '!')) this.make(t.replace(/^!/, '').replaceAll('{a}', name), false, this.voice, 2 + i);
     this.next();

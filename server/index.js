@@ -10,6 +10,7 @@ import './env.js';
 import { AUDIO_DIR } from './audio.js';
 import { Settings } from './settings.js';
 import { Speaker } from './speaker.js';
+import { VOCES } from './local-voice.js';
 import { admin } from './admin.js';
 import { serve as song } from './songs.js';
 import { Hub } from './room.js';
@@ -23,6 +24,10 @@ const MIME = {
 /** Cambia cuando cambia algo de lo que ven los navegadores: así saben que toca recargar. */
 const VERSION = fs.readdirSync(PUBLIC, { recursive: true, withFileTypes: true }).filter((f) => f.isFile()).map((f) => path.join(f.parentPath || f.path, f.name)).sort()
   .reduce((h, f) => h.update(path.relative(PUBLIC, f)).update(fs.readFileSync(f)), createHash('sha1')).digest('hex').slice(0, 12);
+
+/** Huella de cada archivo tal como estaba al arrancar: compararla con la del repositorio dice si el despliegue está entero. */
+const ROOT = path.join(PUBLIC, '..'), sha = (f) => createHash('sha256').update(fs.readFileSync(f)).digest('hex').slice(0, 8);
+const PARTS = JSON.stringify({ archivos: Object.fromEntries(fs.readdirSync(path.join(ROOT, 'server'), { recursive: true }).filter((f) => f.endsWith('.js')).sort().map((f) => [`server/${f}`, sha(path.join(ROOT, 'server', f))])), voces: fs.existsSync(path.join(PUBLIC, 'voces')) ? fs.readdirSync(path.join(PUBLIC, 'voces')).filter((f) => f.endsWith('.mp3')).length : 0 });
 
 /** Primera IPv4 de red local; las interfaces virtuales (Docker, VPN…) van al final. */
 export function lanAddress() {
@@ -74,9 +79,10 @@ function route(req) {
 function audio(req, res, name, dir = AUDIO_DIR) {
   if (!/^[\w-]+\.(mp3|json)$/.test(name)) return res.writeHead(404).end();
   fs.readFile(path.join(dir, name), (err, data) => {
+    if (err && dir === AUDIO_DIR && name.startsWith('local-')) return audio(req, res, name, VOCES);
     if (err && name !== 'manifest.json') return res.writeHead(404).end();
     if (err) data = Buffer.from('{}');
-    const head = { 'content-type': MIME[path.extname(name)], 'x-content-type-options': 'nosniff', 'accept-ranges': 'bytes', 'cache-control': 'no-cache' };
+    const head = { 'content-type': MIME[path.extname(name)], 'x-content-type-options': 'nosniff', 'accept-ranges': 'bytes', 'cache-control': /^(local|nombre)-/.test(name) ? 'public, max-age=31536000, immutable' : 'no-cache' }; // su nombre cambia si cambia la frase
     const m = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range || ''), n = data.length;
     if (m && (m[1] || m[2])) {
       const from = m[1] ? +m[1] : Math.max(0, n - +m[2]), to = m[1] && m[2] ? Math.min(+m[2], n - 1) : n - 1;
@@ -96,6 +102,7 @@ export function createServer({ speed = 1, voice = null, settings = null } = {}) 
     try { file = path.normalize(path.join(PUBLIC, route(req))); } catch { res.writeHead(400).end(); return; }
     if (route(req) === '/salud') { res.writeHead(200, { 'content-type': 'text/plain' }).end('ok'); return; }
     // Cuánta gente hay dentro: auto.sh no actualiza mientras se juega.
+    if (route(req) === '/salud/version') { res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' }).end(PARTS); return; }
     if (route(req) === '/salud/gente') { res.writeHead(200, { 'content-type': 'text/plain' }).end(String([...hub.rooms.values()].reduce((n, r) => n + r.players.filter((p) => p.connected).length, 0))); return; }
     if (!file.startsWith(PUBLIC + path.sep) || !['GET', 'HEAD'].includes(req.method)) { res.writeHead(404).end(); return; }
     if (/^\/audio\//.test(route(req))) return audio(req, res, route(req).slice(7));

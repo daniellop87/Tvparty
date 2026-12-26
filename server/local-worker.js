@@ -24,11 +24,11 @@ function level(x) {
   for (const v of x) if (Math.abs(v) > peak * 0.05) { sum += v * v; n++; }
   const k = Math.min(0.95 / peak, 0.16 / Math.sqrt(sum / n)); return x.map((v) => v * k);
 }
-process.on('message', ({ id, sid, text, file }) => {
+process.on('message', ({ id, sid, text, file, rate = 80 }) => {
   try {
     const a = tts.generate({ text, enableExternalBuffer: false, generationConfig: new S.GenerationConfig({ sid, speed: 1.18, numSteps: 8, extra: { lang: 'es' } }) });
     if (a.samples.length < a.sampleRate * 0.2) throw new Error('ha salido vacío');
-    mp3.configure({ sampleRate: a.sampleRate, channels: 1, bitrate: 80 });
+    mp3.configure({ sampleRate: a.sampleRate, channels: 1, bitrate: rate });
     const out = [Buffer.from(mp3.encode([level(a.samples)])), Buffer.from(mp3.finalize())];
     fs.writeFileSync(`${file}.tmp`, Buffer.concat(out)); fs.renameSync(`${file}.tmp`, file); process.send({ id });
   } catch (e) { process.send({ id, error: e.message }); }

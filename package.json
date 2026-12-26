@@ -12,6 +12,7 @@
     "start": "node server/index.js",
     "clave": "node scripts/clave.mjs",
     "audio": "node scripts/audio.mjs",
+    "voces": "node scripts/voces.mjs",
     "dev": "node --watch server/index.js",
     "test": "node --test test/*.test.js"
   },

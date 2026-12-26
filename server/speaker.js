@@ -22,6 +22,8 @@ export class Speaker {
   has(text) { return !!this.engine?.has(text); }
   /** Solo la gratuita puede ir justa: la otra contesta siempre igual de rápido. */
   soon(text) { return this.engine?.soon ? this.engine.soon(text) : true; }
+  /** La gratuita trae casi todo grabado; con la otra, si falla, habla la tele. */
+  get steady() { return !!this.engine?.steady; }
   prepare(text) { this.engine?.prepare?.(text); }
   learn(name, kids) { this.engine?.learn(name, kids); }
   /** Para el botón de escuchar. Las gratuitas se pueden probar sin elegirlas, si el motor ya está en marcha. */

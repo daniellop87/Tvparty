@@ -157,7 +157,7 @@ Hace falta un navegador equivalente a Chrome 68 o posterior: en LG, los modelos 
 
 Un micrófono con pajarita comenta la partida y se mete con vosotros por vuestro nombre: quién entra, quién acierta en solitario, quién tarda, quién falla el penalti, quién gana. Se quita desde el móvil con el interruptor «Presentador», y en modo peques es más amable.
 
-**Voz gratuita, de serie**: habla con [Supertonic 3](https://github.com/supertone-inc/supertonic), una voz neuronal con acento de España que funciona dentro del servidor, sin claves y sin enviar los nombres a nadie. La primera vez se baja sola (130 MB, en la carpeta de audio; hacen falta `tar` y `bzip2`). Cada frase se guarda y se reutiliza. `VOZ=mujer` cambia de voz y `VOZ=no` la quita. Pide un sistema de 64 bits con glibc: con la imagen de Docker de este repositorio, que es Alpine, no funciona y habla la tele.
+**Voz gratuita, de serie**: habla con [Supertonic 3](https://github.com/supertone-inc/supertonic), una voz neuronal con acento de España que funciona dentro del servidor, sin claves y sin enviar los nombres a nadie. La primera vez se baja sola (130 MB, en la carpeta de audio; hacen falta `tar` y `bzip2`). Todo lo que no lleva nombres (casi mil frases, con las dos voces) viene ya grabado en `public/voces`; el servidor solo graba los nombres nuevos y las frases que los mencionan, y cada una se guarda y se reutiliza. Una broma no se repite en 20 horas. Si cambias los textos, `npm run voces` graba lo que falte. `VOZ=mujer` cambia de voz y `VOZ=no` la quita. Pide un sistema de 64 bits con glibc: con la imagen de Docker de este repositorio, que es Alpine, no funciona y habla la tele.
 
 Con una clave de [ElevenLabs](https://elevenlabs.io) suena aún más natural, y sustituye a la gratuita:
 
