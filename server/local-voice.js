@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { AUDIO_DIR, catalog, hash } from './audio.js';
 import { LINES } from './content/host.js';
+import { QUESTIONS } from './content/spoken.js';
 
 const MODEL = 'sherpa-onnx-supertonic-3-tts-int8-2026-05-11';
 const URL_ = `https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/${MODEL}.tar.bz2`;
@@ -33,7 +34,7 @@ async function model(root, log, tell) {
 
 export class Local {
   constructor({ dir = AUDIO_DIR, voice = 'hombre', log = console.log, start = null } = {}) {
-    Object.assign(this, { dir, voice, log, queue: [], jobs: new Map(), names: new Set(), ready: false, closed: false, state: 'start', percent: 0, fault: '', falls: 0, seq: 0, live: 0, wait: 4000 });
+    Object.assign(this, { dir, voice, log, queue: [], jobs: new Map(), names: new Set(), ready: false, closed: false, state: 'start', percent: 0, fault: '', falls: 0, seq: 0, live: 0, wait: 4000, pace: 0 });
     this.start = start || (async () => fork(fileURLToPath(new URL('./local-worker.js', import.meta.url)), [await model(dir, log, (s, n) => { this.state = s; this.percent = n; })]));
   }
   /** Cambiar de una a otra no reinicia nada: el modelo trae las dos. */
@@ -48,7 +49,7 @@ export class Local {
       const w = this.worker = await this.start(); this.state = 'start'; if (this.closed) return w.kill();
       w.on('message', (m) => {
         if (this.closed) return; if (m.ready) { this.ready = true; this.state = 'ready'; this.fault = ''; this.log(`Presentador: voz gratuita lista (${this.voice}).`); this.stock(); return this.next(); }
-        const j = this.now; this.now = null; if (j) { this.jobs.delete(j.name); j.done(m.error ? null : j.name); if (m.error) this.log(`Presentador: ${m.error}`); } this.next();
+        const j = this.now; this.now = null; if (j && !m.error) { const ms = (Date.now() - j.from) / (j.text.length + 15); this.pace = this.pace ? this.pace * 0.7 + ms * 0.3 : ms; } if (j) { this.jobs.delete(j.name); j.done(m.error ? null : j.name); if (m.error) this.log(`Presentador: ${m.error}`); } this.next();
       });
       w.on('error', () => {});
       w.on('exit', () => {
@@ -60,29 +61,47 @@ export class Local {
   /** Una frase cada vez. Lo que hace falta ya va delante; lo adelantado, solo si nadie espera. */
   next() {
     clearTimeout(this.later); if (!this.ready || this.now || !this.queue.length) return;
+    // Lo que ya llega tarde deja de ser urgente, para no retrasar lo siguiente.
+    for (const j of this.queue) if (j.live && Date.now() - j.live > this.wait) j.live = 0;
     const i = this.queue.findIndex((j) => j.live), wait = 1500 - (Date.now() - this.live);
     if (i < 0 && wait > 0) { this.later = setTimeout(() => this.next(), wait); this.later.unref?.(); return; }
-    const [j] = this.queue.splice(Math.max(0, i), 1); this.now = j; this.worker.send({ id: ++this.seq, sid: VOICES[j.voice], text: j.text, file: path.join(this.dir, j.name) });
+    const [j] = this.queue.splice(Math.max(0, i), 1); this.now = j; j.from = Date.now(); this.worker.send({ id: ++this.seq, sid: VOICES[j.voice], text: j.text, file: path.join(this.dir, j.name) });
   }
-  make(text, live, voice = this.voice) {
+  file(text, voice = this.voice) {
     // Con mayúsculas se deletrea, y los signos sueltos no se leen.
     const t = text.replace(/\p{Lu}{4,}/gu, (w) => w[0] + w.slice(1).toLocaleLowerCase('es')).replace(/[−-](?=\d)/g, 'menos ').replace(/\+(?=\d)/g, 'más ').trim();
-    const name = `local-${voice}-${hash(t)}-${hash(`${t.length}${t}`)}.mp3`; if (fs.existsSync(path.join(this.dir, name))) return Promise.resolve(name);
+    return { t, name: `local-${voice}-${hash(t)}-${hash(`${t.length}${t}`)}.mp3` };
+  }
+  has(text) { return fs.existsSync(path.join(this.dir, this.file(text).name)); }
+  /** ¿Estará a tiempo? Según lo que viene tardando este equipo y lo que hay por delante. */
+  soon(text) {
+    if (this.has(text)) return true; if (!this.ready) return false;
+    const cost = (t) => (t.length + 15) * this.pace, n = this.now;
+    return (n ? Math.max(0, cost(n.text) - (Date.now() - n.from)) : 0) + this.queue.reduce((x, j) => x + (j.live ? cost(j.text) : 0), 0) + cost(text) < this.wait * 0.8;
+  }
+  /** `rank`: cuanto más bajo, antes se prepara en los ratos libres. */
+  make(text, live, voice = this.voice, rank = 0) {
+    const { t, name } = this.file(text, voice); if (fs.existsSync(path.join(this.dir, name))) return Promise.resolve(name);
     if (!this.ready || !VOICES[voice] || !/[\p{L}\d]/u.test(t)) return Promise.resolve(null);
     let j = this.jobs.get(name);
-    if (!j) { j = { name, voice, text: t }; j.end = new Promise((r) => { j.done = r; }); this.jobs.set(name, j); this.queue.push(j); }
-    if (live) { j.live = true; this.live = Date.now(); }
+    if (!j) { j = { name, voice, text: t, rank }; j.end = new Promise((r) => { j.done = r; }); this.jobs.set(name, j); const at = this.queue.findIndex((x) => x.rank > rank); this.queue.splice(at < 0 ? this.queue.length : at, 0, j); }
+    if (live) j.live = this.live = Date.now();
     this.next(); return j.end;
   }
   /** La misma puerta que la de ElevenLabs. Aquí van frases enteras: no cuestan nada y suenan mejor. */
   async say(text) { const file = await this.make(text, true); return file && [{ file, gap: 0 }]; }
   /** Las presentaciones de los juegos y las frases sin nombres se preparan al arrancar, una sola vez. */
-  stock() { for (const x of catalog()) if (/^(intro|frase)-/.test(x.key) && x.kind === 'voice') this.make(x.text); }
+  stock() {
+    for (const x of catalog()) if (/^(intro|frase)-/.test(x.key) && x.kind === 'voice') this.make(x.text, false, this.voice, x.key[0] === 'f' ? 0 : 1);
+    for (const t of QUESTIONS) this.make(t, false, this.voice, 50); // y las preguntas, que son largas
+  }
+  /** Para la próxima vez. */
+  prepare(text) { if (this.ready) this.make(text, false, this.voice, 40); }
   /** Con cada nombre nuevo deja preparadas, en los ratos libres, las frases que lo mencionan. */
   learn(name, kids) {
     const key = `${name}|${kids}`; if (!this.ready || this.names.has(key)) return; this.names.add(key);
-    const rest = this.queue; this.queue = []; // antes que lo que no tiene prisa
-    for (const t of Object.values(LINES).flat()) if (/\{a\}/.test(t) && !/\{[bt]\}/.test(t) && !(kids && t[0] === '!')) this.make(t.replace(/^!/, '').replaceAll('{a}', name));
-    this.queue.push(...rest); this.next();
+    // Primero una de cada momento, luego la segunda de cada uno…
+    for (const l of Object.values(LINES)) for (const [i, t] of l.entries()) if (/\{a\}/.test(t) && !/\{[bt]\}/.test(t) && !(kids && t[0] === '!')) this.make(t.replace(/^!/, '').replaceAll('{a}', name), false, this.voice, 2 + i);
+    this.next();
   }
 }

@@ -124,3 +124,13 @@ test('las frases del presentador solo usan huecos que se rellenan', () => {
   for (const [k, l] of Object.entries(LINES)) for (const t of l) assert.ok([...t.matchAll(/\{(.*?)\}/g)].every((m) => ['a', 'b', 't'].includes(m[1])), `${k}: ${t}`);
   for (const k of ['join', 'flop', 'late', 'out', 'win', 'teamwin', 'mob', 'fooled']) assert.ok(LINES[k].some((t) => t[0] !== '!'), `${k} necesita una frase apta para peques`);
 });
+
+test('en un servidor lento el presentador no se calla: usa lo que ya tiene grabado', async () => {
+  const { Host } = await import('../server/host.js'), sent = [], had = new Set(LINES.ok.filter((t) => !/\{/.test(t)));
+  const voice = { wait: 30, has: (t) => had.has(t), soon: (t) => had.has(t), prepare() {}, say: async (t) => (had.has(t) ? [{ file: 'x.mp3', gap: 0 }] : null) };
+  const room = { opts: { host: true, sound: 2, kids: true }, audible: true, speed: 1, players: [{ id: 'a', name: 'Ana' }], tv: { send: (m) => sent.push(m) } }, h = new Host(room, voice);
+  await h.say('ok', { a: 'Ana' }); assert.ok(sent[0].clips && had.has(sent[0].text));
+  voice.soon = () => true; h.until = 0; h.recent = [...had]; for (let i = 0; i < 6; i++) { h.until = 0; await h.say('ok', { a: 'Ana' }); } // promete y no llega
+  assert.equal(sent.length, 7); assert.ok(sent.every((m) => m.clips));
+  for (const [k, l] of Object.entries(LINES)) if (!['heat', 'hello'].includes(k)) assert.ok(l.some((t) => t[0] !== '!' && !/\{/.test(t)), `${k} necesita una frase sin nombres`);
+});

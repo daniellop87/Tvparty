@@ -3,12 +3,13 @@
 import { randomInt } from 'node:crypto';
 import { LINES } from './content/host.js';
 import { cut, split } from './pieces.js';
-import TRIVIA from './content/trivia.js';
-import ESTIMATE from './content/estimate.js';
-import { SURVEY } from './content/teams.js';
+import { aloud, QUESTIONS } from './content/spoken.js';
 
+const long = (t) => 1000 + t.length * 62; // lo que se tarda en decirlo, en ms
 const pick = (l) => l[randomInt(l.length)];
-const QUESTIONS = new Set([...TRIVIA, ...ESTIMATE, ...SURVEY].map((q) => q[0])); // sin nombres de nadie, aunque alguien se llame Luna
+const HUSH = new Set(['intro', 'listen', 'clip', 'karaoke', 'pulse', 'awards']); // aquí hay que escuchar, o ya habla él
+const hush = (v) => (HUSH.has(v.type) && v.state !== 'end') || (v.type === 'simon' && v.play);
+const CALM = new Set(['quiz', 'order', 'zoom', 'cross', 'soup', 'hidden', 'letters', 'tutti', 'panel', 'codes', 'survey', 'wave', 'pairs', 'boggle', 'clue']); // se piensa más que se corre
 const WAIT = 2500; // (la gratuita pide algo más en `wait`) si la voz tarda más, la frase sale sin ella: un chiste tarde no es un chiste
 
 export class Host {
@@ -17,33 +18,43 @@ export class Host {
   get on() { return this.room.opts.host && !!this.room.tv; }
   name(id) { return this.room.players.find((p) => p.id === id)?.name; }
 
-  /** Elige una frase de `kind`. `prio` 2 se pone en cola; el resto se calla si ya está hablando. */
+  get heard() { return !!(this.voice && this.room.audible && this.room.opts.sound); }
+  fill(t, vars) { return t.replace(/^!/, '').replace(/\{(\w)\}/g, (_, k) => vars[k]); }
+  /** Elige una frase de `kind`; si el servidor va lento, una de las que ya están grabadas. `prio` 2 se pone en cola; el resto se calla si ya está hablando. */
   say(kind, vars = {}, prio = 1) {
     if (!this.on || (prio < 2 && Date.now() < this.until)) return;
     const kids = this.room.opts.kids, need = (t) => [...t.matchAll(/\{(\w)\}/g)].every((m) => vars[m[1]]);
-    const all = LINES[kind].filter((t) => need(t) && !(kids && t[0] === '!')), fresh = all.filter((t) => !this.recent.includes(t));
+    const all = LINES[kind].filter((t) => need(t) && !(kids && t[0] === '!')), quick = this.heard ? all.filter((t) => this.voice.soon?.(this.fill(t, vars)) ?? true) : all;
     if (!all.length) return;
-    const t = pick(fresh.length ? fresh : all); this.recent = [t, ...this.recent].slice(0, 40);
-    return this.speak(t.replace(/^!/, '').replace(/\{(\w)\}/g, (_, k) => vars[k]), { prio, pieces: /\{/.test(t) ? cut(t, vars) : null });
+    const l = quick.length ? quick : all, fresh = l.filter((t) => !this.recent.includes(t)), t = pick(fresh.length ? fresh : l); this.recent = [t, ...this.recent].slice(0, 60);
+    return this.speak(this.fill(t, vars), { prio, spare: kind, pieces: /\{/.test(t) ? cut(t, vars) : null });
   }
-  /** `quiet`: el texto ya está en pantalla, no hace falta el bocadillo. `view`: solo vale mientras siga esa pantalla. */
-  async speak(text, { prio = 1, quiet, view, pieces } = {}) {
+  /** `quiet`: el texto ya está en pantalla, no hace falta el bocadillo. `view`: solo vale mientras siga esa pantalla.
+   *  `spare`: de dónde sacar otra frase, ya grabada, si esta no llega a tiempo. */
+  async speak(text, { prio = 1, quiet, view, pieces, spare, vars } = {}) {
     if (!this.on || (prio < 2 && Date.now() < this.until)) return;
-    this.until = Math.max(Date.now(), prio > 1 ? this.until : 0) + (1800 + text.length * 62) / this.room.speed;
+    if (spare && vars && this.heard && this.voice.soon && !this.voice.soon(text)) { this.voice.prepare?.(text); return this.say(spare, vars, prio); } // para la próxima ya estará
+    this.until = Math.max(Date.now(), prio > 1 ? this.until : 0) + long(text) / this.room.speed;
     let clips = null; if (pieces === undefined && !QUESTIONS.has(text)) pieces = split(text, this.room.players.map((p) => p.name));
-    if (this.voice && this.room.audible && this.room.opts.sound) clips = await Promise.race([this.voice.say(text, pieces), new Promise((r) => { setTimeout(r, this.voice.wait || WAIT, null).unref(); })]);
+    if (this.heard) clips = await Promise.race([this.voice.say(text, pieces), new Promise((r) => { setTimeout(r, this.voice.wait || WAIT, null).unref(); })]);
     if (!this.on || (view && this.room.tvView !== view)) return;
+    if (!clips && spare && this.heard) { // no ha llegado: mejor otra frase que un silencio
+      const l = LINES[spare].filter((x) => !/\{/.test(x) && !(this.room.opts.kids && x[0] === '!')).map((x) => x.replace(/^!/, '')).filter((x) => this.voice.has?.(x));
+      if (l.length) { text = pick(l); quiet = false; clips = await this.voice.say(text, null); if (!this.on || (view && this.room.tvView !== view)) return; }
+    }
+    this.until = Math.max(this.until, Date.now() + long(text) / this.room.speed);
     this.room.tv.send({ t: 'say', text, clips: clips ? clips.map((c) => ({ u: `/audio/${c.file}`, g: c.gap })) : undefined, quiet, queue: prio > 1 || undefined });
   }
-  /** Como mucho una de cada `n` veces. */
-  maybe(n, ...a) { if (randomInt(n) === 0) this.say(...a); }
 
   // ---------- lo que ve ----------
   view(v) {
     if (!this.on) return;
     const N = (id) => this.name(id), ids = this.room.stage?.active.map((p) => p.id) || [];
     const once = (key) => { if (this.last[v.type] === key) return false; this.last[v.type] = key; return true; };
+    const round = v.round || [0, 0], fresh = v.type !== 'intro' && this.at !== round.join();
+    if (fresh) this.at = round.join();
     if (v.type === 'intro') {
+      this.at = null; this.until = 0; // la tele corta lo que viniera de la sala
       const d = this.room.stage.def; this.last = {}; this.speak(`¡${d.name.replace(/[¡!]/g, '')}! ${d.pitch}`, { prio: 2, quiet: true, view: v });
       if (ids.length > 1 && randomInt(2)) this.say('eye', { a: N(pick(ids)) }, 2);
     } else if (v.type === 'teams') {
@@ -51,35 +62,47 @@ export class Host {
       else if (v.win >= 0) { const of = (t) => pick(Object.keys(v.teams).filter((id) => v.teams[id] === t)); this.say('teamwin', { t: ['Sol', 'Luna'][v.win], a: N(of(v.win)), b: N(of(1 - v.win)) }, 2); }
     } else if (v.type === 'quiz') this.quiz(v, N, once);
     else if (v.type === 'numbers' && v.answers.length > 1 && once(v.text)) {
-      const l = v.answers; if (randomInt(2)) this.say('close', { a: N(l[0].id) }); else this.say('far', { a: N(l.at(-1).id) });
-    } else if (v.type === 'board') { if (v.say) this.speak(`${v.say}.`.replace(/([?!])\.$/, '$1'), { quiet: true }); }
+      const l = v.answers; if (randomInt(2)) this.say('close', { a: N(l[0].id) }, 2); else this.say('far', { a: N(l.at(-1).id) }, 2);
+    } else if (v.type === 'board') { const vars = { a: v.rows[0]?.score ? N(v.rows[0].id) : null }; if (v.say) this.speak(`${v.say}.`.replace(/([?!])\.$/, '$1'), { prio: 2, quiet: true, view: v, spare: 'lead', vars }); else this.say('lead', vars, 2); }
     else if (v.type === 'awards') { this.say('gala', {}, 2); for (const m of v.list) this.say('award', { t: m.title, a: N(m.id) }, 2); }
     else if (v.type === 'boggled') { const t = [...v.tops].sort((a, b) => b.word.length - a.word.length)[0]; if (t?.word.length > 4) this.say('word', { a: N(t.id) }); }
-    else if (v.type === 'heist' && v.over) { const p = v.plays?.filter((x) => x.text); if (p?.length) this.speak(pick(p).text); }
+    else if (v.type === 'heist' && v.over) { const p = v.plays?.filter((x) => x.text); if (p?.length) this.speak(pick(p).text, { spare: 'drama', vars: {} }); }
     else if (v.type === 'penalty' && v.over) this.say(v.over.goal ? 'goal' : 'save', { a: N(v.kicker), b: N(v.keeper) }, 2);
     else if (['turn', 'guessing', 'draw'].includes(v.type) && v.id && !v.over && once(v.id + (v.round || ''))) this.say('turn', { a: N(v.id) });
+    else if (v.type === 'listen' && v.reveal && !v.fast?.length) { if (once('nadie' + round)) this.say('none'); }
+    else if (hush(v)) return;
+    else if (v.type === 'simon' && v.all) { if (v.good.length) this.say('ok', { a: N(pick(v.good)) }); else this.say('none'); }
+    else if (v.type === 'pulse') { if (once('fin' + round)) this.say('done'); }
+    else if ((v.over || v.win != null) && v.type !== 'penalty') { if (once('fin' + round)) this.say('done'); }
+    else if (fresh && !v.count) this.say(round[0] > 1 ? (round[0] === round[1] ? 'last' : 'round') : 'go');
+  }
+  /** Un vistazo por segundo: si lleva un rato sin decir nada, anima a quien juega. */
+  idle() {
+    const v = this.room.tvView, now = Date.now(); if (!this.on || !v || hush(v) || now < this.until + 4000 / this.room.speed) return;
+    const left = (v.need || []).filter((id) => !v.done?.includes(id)), asking = v.need && v.timer && !v.reveal, ids = this.room.stage?.active.filter((p) => p.connected).map((p) => p.id) || [];
+    const who = asking ? left : ids; this.say(asking ? 'think' : v.timer && !CALM.has(v.type) ? 'live' : v.timer && CALM.has(v.type) && randomInt(2) ? 'think' : 'chat', { a: who.length && ids.length > 1 ? this.name(pick(who)) : null });
   }
   quiz(v, N, once) {
     const r = v.reveal;
-    if (!r) { if (v.timer && !v.big && once(v.text)) this.speak(v.text.replace(/_{3}/g, 'bip'), { prio: 1, quiet: true, view: v }); return; }
-    if (!r.correct.length) return;
+    if (!r) { if (v.timer && once(v.text)) { if (v.big) this.say('ask'); else this.speak(aloud(v.text), { prio: this.until - Date.now() < 3000 ? 2 : 1, quiet: true, view: v, spare: 'ask', vars: {} }); } return; }
+    if (!r.correct.length) return this.say('drama');
     const right = r.correct.flatMap((o) => r.picks[o] || []), wrong = Object.entries(r.picks).filter(([o]) => !r.correct.includes(o)).flatMap((e) => e[1]), n = right.length + wrong.length;
     const by = (o) => r.authors?.[o]?.find((id) => N(id));
     if (N(r.correct[0])) return this.say('voted', { a: N(r.correct[0]) });
     if (by(r.correct[0])) return this.say('best', { a: N(by(r.correct[0])) });
     const lie = Object.keys(r.picks).find((o) => by(o) && r.picks[o].length); if (lie) return this.say('fooled', { a: N(by(lie)), b: N(pick(r.picks[lie])) });
-    if (r.team || n < 2) return;
-    if (!right.length) this.say('none'); else if (n > 2 && right.length === 1) this.say('only', { a: N(right[0]) });
-    else if (n > 2 && wrong.length === 1) this.say('flop', { a: N(wrong[0]) }); else if (!wrong.length) this.maybe(2, 'all'); else this.maybe(2, 'ok', { a: N(pick(right)) });
+    if (r.team || n < 2) return this.say(right.length ? 'ok' : 'none', right.length ? { a: N(right[0]) } : {}, 2);
+    if (!right.length) this.say('none', {}, 2); else if (n > 2 && right.length === 1) this.say('only', { a: N(right[0]) }, 2);
+    else if (n > 2 && wrong.length === 1) this.say('flop', { a: N(wrong[0]) }, 2); else if (!wrong.length) this.say('all', {}, 2); else this.say('ok', { a: N(pick(right)) }, 2);
   }
   /** Mensajes en directo: jugarretas del Boggle y pillados en el escondite. */
   rt(m) {
-    if (m.k === 'ev' && m.e.p !== 'word') this.speak(m.e.text, { quiet: true });
+    if (m.k === 'ev' && m.e.p !== 'word') this.speak(m.e.text, { quiet: true, spare: 'drama', vars: {} });
     if (m.k === 'caught' && m.ids.length) this.say('caught', { a: this.name(pick(m.ids)) });
     if (m.k === 'rush') this.say('rush', {}, 2);
     if (m.k === 'goal' && m.by) this.say('goal', { a: this.name(m.by) });
   }
-  out(p) { this.maybe(2, 'out', { a: p.name }); }
+  out(p) { this.say('out', { a: p.name }); }
   late(p) { if (this.room.tvView?.type !== 'listen') this.say('late', { a: p.name }); }
   /** Deja el nombre grabado en cuanto se sabe, para que la primera frase no llegue tarde. */
   learn(p) { if (this.on && this.voice && this.room.audible && this.room.opts.sound) this.voice.learn(p.name, this.room.opts.kids); }

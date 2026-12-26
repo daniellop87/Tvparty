@@ -19,6 +19,10 @@ export class Speaker {
   }
   free() { if (!this.local) { this.local = new Local(); this.local.open(); } return this.local; }
   async say(text, pieces) { return this.engine ? this.engine.say(text, pieces) : null; }
+  has(text) { return !!this.engine?.has(text); }
+  /** Solo la gratuita puede ir justa: la otra contesta siempre igual de rápido. */
+  soon(text) { return this.engine?.soon ? this.engine.soon(text) : true; }
+  prepare(text) { this.engine?.prepare?.(text); }
   learn(name, kids) { this.engine?.learn(name, kids); }
   /** Para el botón de escuchar. Las gratuitas se pueden probar sin elegirlas, si el motor ya está en marcha. */
   async sample(which, text) {

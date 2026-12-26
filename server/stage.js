@@ -38,6 +38,10 @@ export class Stage {
   len(s, n, l) { return [s, n, l][this.opts.len]; }
 
   async play() {
+    this.chat = setInterval(() => (this.dead ? clearInterval(this.chat) : this.room.host.idle()), 1000 / this.room.speed); this.chat.unref();
+    try { await this.perform(); } finally { clearInterval(this.chat); }
+  }
+  async perform() {
     this.pads({ type: 'wait', title: this.def.name, sub: 'Mira la tele: ahí van las reglas.' });
     await this.show({ type: 'intro' }, 7500);
     await this.def.run(this);
