@@ -27,10 +27,10 @@ const anyId = (url) => trackId(url) || videoId(url), page = (id) => (id.startsWi
 const LIST = 'youtube.txt', read = (dir) => { try { return fs.readFileSync(path.join(dir, LIST), 'utf8').split(/\r?\n/); } catch { return []; } };
 function clip(line) {
   if (line.trim()[0] === '#') return null;
-  const [url, title, year, at] = line.split('|').map((x) => x.trim()), id = anyId(url), y = parseInt(year, 10);
-  return id && title ? { id, title: title.slice(0, 80), year: y > 1900 && y < 2100 ? y : null, at: Math.max(0, parseInt(at, 10) || 0) } : null;
+  const [url, title, year, at, marks = ''] = line.split('|').map((x) => x.trim()), id = anyId(url), y = parseInt(year, 10);
+  return id && title ? { id, title: title.slice(0, 80), year: y > 1900 && y < 2100 ? y : null, at: Math.max(0, parseInt(at, 10) || 0), ...(/mayores/i.test(marks) && { kids: false }), ...(/cantar/i.test(marks) && { sing: true }) } : null;
 }
-/** Líneas «enlace | título | año | segundo»; año y segundo son opcionales. Las que no se entienden se saltan. */
+/** Líneas «enlace | título | año | segundo | marcas»; todo menos enlace y título es opcional. Marcas: «mayores», no sale con peques; «cantar», solo en Karaoke. Las que no se entienden se saltan. */
 export const clips = (dir = SONGS_DIR) => read(dir).map(clip).filter(Boolean);
 /** Pregunta a YouTube o a SoundCloud el título y si se deja insertar. Sin conexión, devuelve lo que se pueda. */
 export async function lookup(id, base) {
@@ -53,6 +53,15 @@ export async function addClip({ url, title, year }, { dir = SONGS_DIR, base } = 
   const line = `${page(id)} | ${name} | ${parseInt(year, 10) || ''} | ${start(url) || ''}`;
   try { fs.mkdirSync(dir, { recursive: true }); fs.appendFileSync(path.join(dir, LIST), `${read(dir).at(-1) ? '\n' : ''}${line}\n`); } catch { return { error: 'No se puede escribir en la carpeta canciones.' }; }
   return clip(line);
+}
+/** Apunta de golpe una lista pegada, una línea por vídeo. No pregunta a nadie: lo que falle ya se verá en la tele. */
+export function addList(text, dir = SONGS_DIR) {
+  const old = clips(dir), has = new Set(old.map((c) => c.id)), good = [];
+  for (const l of String(text ?? '').replace(/[^\P{C}\n]/gu, ' ').split('\n')) { const c = clip(l); if (c && !has.has(c.id)) { has.add(c.id); good.push(l.trim()); } }
+  if (!good.length) return { error: 'No hay ninguna línea nueva que se entienda. Son así: enlace | título | año' };
+  if (old.length + good.length > 300) return { error: 'Como mucho caben 300 en la lista.' };
+  try { fs.mkdirSync(dir, { recursive: true }); fs.appendFileSync(path.join(dir, LIST), `${read(dir).at(-1) ? '\n' : ''}${good.join('\n')}\n`); } catch { return { error: 'No se puede escribir en la carpeta canciones.' }; }
+  return { added: good.length };
 }
 export function dropClip(id, dir = SONGS_DIR) { const l = read(dir), left = l.filter((x) => clip(x)?.id !== id); if (left.length < l.length) try { fs.writeFileSync(path.join(dir, LIST), left.join('\n')); } catch { /* carpeta de solo lectura */ } }
 export function serve(req, res, id) {

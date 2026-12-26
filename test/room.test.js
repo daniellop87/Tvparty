@@ -201,7 +201,7 @@ test('música: melodías, archivos propios, YouTube y pulso', async () => {
   const fs = await import('node:fs'), os = await import('node:os'), path = await import('node:path');
   const { MELODIES, HITS } = await import('../server/content/music.js'), { mine, clips } = await import('../server/songs.js'), { pulseOf } = await import('../server/games/music.js');
   assert.ok(MELODIES.length >= 30 && new Set(MELODIES.map((m) => m.title)).size === MELODIES.length); assert.equal(new Set(HITS.map((x) => x.title)).size, HITS.length);
-  const { RECORDINGS } = await import('../server/content/recordings.js'), credits = RECORDINGS.length ? fs.readFileSync(new URL('../public/musica/CREDITOS.txt', import.meta.url), 'utf8') : ''; const { VIDEOS } = await import('../server/content/videos.js'); assert.ok(VIDEOS.length > 80 && new Set(VIDEOS.map((v) => v.id)).size === VIDEOS.length && new Set(VIDEOS.map((v) => v.title)).size === VIDEOS.length); assert.ok(VIDEOS.every((v) => /^[\w-]{11}$/.test(v.id) && v.year > 1950 && v.year < 2030)); assert.ok(VIDEOS.filter((v) => v.kids).length >= 20);
+  const { RECORDINGS } = await import('../server/content/recordings.js'), credits = RECORDINGS.length ? fs.readFileSync(new URL('../public/musica/CREDITOS.txt', import.meta.url), 'utf8') : '';
   assert.ok(new Set(RECORDINGS.map((s) => s.title)).size === RECORDINGS.length);
   for (const s of RECORDINGS) { assert.ok(fs.statSync(new URL(`../public${s.file}`, import.meta.url)).size > 1e5, s.title); assert.ok(credits.includes(s.title), s.title); }
   for (const m of MELODIES) assert.ok(m.notes.every(([n, d]) => (n === null || (n > 52 && n < 90)) && d > 0), m.title);
@@ -217,6 +217,8 @@ test('música: melodías, archivos propios, YouTube y pulso', async () => {
   const sc = { url: 'https://soundcloud.com/un-grupo/mi-tema#t=1:05', title: 'Tema', year: 1999 }; assert.deepEqual(await addClip(sc, o), { id: 'sc:un-grupo/mi-tema', title: 'Tema', year: 1999, at: 65 }); assert.match((await addClip(sc, o)).error, /ya está/); dropClip('sc:un-grupo/mi-tema', dir);
   status = 401; assert.match((await addClip({ url: 'https://youtu.be/yyyyyyyyyyy' }, o)).error, /no se deja poner fuera de YouTube/); yt.close(); assert.equal((await addClip({ url: 'https://youtu.be/yyyyyyyyyyy', title: 'A mano' }, { ...o, base: 'http://127.0.0.1:9' })).title, 'A mano');
   assert.equal(clips(dir).length, 5); dropClip('zzzzzzzzzzz', dir); assert.equal(clips(dir).length, 4); assert.match(fs.readFileSync(path.join(dir, 'youtube.txt'), 'utf8'), /# lista/);
+  const { addList } = await import('../server/songs.js'); assert.deepEqual(addList('https://youtu.be/listalista1 | Uno | 1980 |  | mayores\r\nnada\nhttps://youtu.be/listalista2 | Dos | 1990 | 12 | cantar\nhttps://youtu.be/listalista1 | Otra', dir), { added: 2 });
+  assert.deepEqual(clips(dir).slice(-2), [{ id: 'listalista1', title: 'Uno', year: 1980, at: 0, kids: false }, { id: 'listalista2', title: 'Dos', year: 1990, at: 12, sing: true }]); assert.match(addList('https://youtu.be/listalista1 | Uno', dir).error, /ninguna/);
   const { port } = await room(1).then((r) => r.s); const u = `http://127.0.0.1:${port}`;
   const res = await fetch(u + s.file, { headers: { range: 'bytes=10-19' } }); assert.equal(res.status, 206); assert.equal((await res.text()).length, 10);
   assert.equal((await fetch(`${u}/canciones/youtube.txt`)).status, 404); assert.equal((await fetch(`${u}/canciones/..%2fpackage.json`)).status, 404); fs.rmSync(dir, { recursive: true });

@@ -6,9 +6,10 @@ VUESTRA MÚSICA
    Con cuatro o más, «¿Qué canción es?», «La intro» y «Canción estropeada» juegan con ellos.
 
 2. Vídeos de YouTube, para «Karaoke» y «¿De qué año es?»
-   Lo fácil: añádelos desde el móvil, en «Vídeos de YouTube».
+   Lo fácil: añádelos desde el móvil, o pega una lista entera en Ajustes.
    También puedes escribir aquí un youtube.txt con una línea por vídeo:
-       enlace | título | año | segundo en que empieza
-   Año y segundo son opcionales; sin año, el vídeo solo sale en Karaoke. Se ven en la tele con el reproductor de YouTube.
+       enlace | título | año | segundo en que empieza | marcas
+   Año y segundo son opcionales; sin año, el vídeo solo sale en Karaoke.
+   Marcas, también opcionales: «mayores» (no sale con peques) y «cantar» (solo en Karaoke). Se ven en la tele con el reproductor de YouTube.
 
 Lo que pongas aquí no se sube a Git ni a la imagen de Docker.

@@ -77,13 +77,14 @@
   }
   function music() {
     var bar = h('i'), pick = h('input', { type: 'file', accept: '.mp3,.m4a,.ogg,.wav', multiple: true, hidden: true, onchange: function () { send(pick.files, bar, add); } }), add = h('button.main', { type: 'button', onclick: function () { pick.click(); } }, 'Subir canciones');
-    var link = field({ id: 'yt', placeholder: 'Enlace de YouTube o SoundCloud' }), year = field({ id: 'yy', inputMode: 'numeric', maxLength: 4, placeholder: 'Año', style: { maxWidth: '110px' } }), n = S.songs.length;
+    var link = field({ id: 'yt', placeholder: 'Enlace de YouTube o SoundCloud' }), year = field({ id: 'yy', inputMode: 'numeric', maxLength: 4, placeholder: 'Año', style: { maxWidth: '110px' } }), n = S.songs.length, many = h('textarea', { id: 'many', rows: 4, spellcheck: false, placeholder: 'https://youtu.be/… | Título | 1985' });
     function drop(what, path) { return h('button', { type: 'button', 'aria-label': 'Quitar ' + what, onclick: function (e) { var b = e.currentTarget; if (b.textContent !== '¿Seguro?') { b.textContent = '¿Seguro?'; setTimeout(function () { b.textContent = 'Quitar'; }, 3000); return; } run(b, function () { return api('DELETE', path); }, 'Quitada'); } }, 'Quitar'); }
     return h('section', null, h('h2', null, 'Canciones'), h('p', null, 'El nombre del archivo es la respuesta, por ejemplo «Queen - Bohemian Rhapsody.mp3». Con cuatro o más, los juegos de adivinar usan las vuestras.'), pick, add, h('div.up', { hidden: true }, bar),
       n ? h('ul.list', null, S.songs.map(function (s) { return h('li', null, h('span', { title: s }, s), drop(s, '/cancion?nombre=' + encodeURIComponent(s))); })) : h('p.help', null, 'Todavía no hay ninguna: suenan melodías populares.'),
       h('p.help', null, 'Mientras suenan en una partida, quien esté en ella podría descargarlas. Sube solo música que puedas usar.'),
-      h('h3', null, 'YouTube y SoundCloud'), h('p', null, 'El karaoke y «¿De qué año es?» ya ponen éxitos al azar. Aquí puedes sumar los tuyos, si quieres.'),
+      h('h3', null, 'YouTube y SoundCloud'), h('p', null, 'El karaoke y «¿De qué año es?» sacan canciones de esta lista, al azar. Si está vacía, se juega sin música.'),
       h('form', form(function (b) { run(b, function () { return api('POST', '/video', { url: link.value, year: year.value }); }, 'Añadido'); }), h('div.row.stack', null, link, year, h('button.main', { type: 'submit' }, 'Añadir'))),
+      h('form', form(function (b) { run(b, function () { return api('POST', '/videos', { text: many.value }); }, 'Lista añadida'); }), h('label', { htmlFor: 'many' }, 'O pega una lista entera'), many, h('button.main', { type: 'submit' }, 'Añadir la lista'), h('p.help', null, 'Una canción por línea: enlace | título | año.')),
       S.clips.length ? h('ul.list', null, S.clips.map(function (c) { return h('li', null, h('span', { title: c.title }, c.title + (c.year ? ' (' + c.year + ')' : '')), drop(c.title, '/video?id=' + encodeURIComponent(c.id))); })) : null);
   }
 

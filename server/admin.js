@@ -1,7 +1,7 @@
 // La parte del servidor de /ajustes. Todo pide sesión salvo entrar.
 import fs from 'node:fs';
 import path from 'node:path';
-import { SONGS_DIR, TYPES, addClip, clips, dropClip } from './songs.js';
+import { SONGS_DIR, TYPES, addClip, addList, clips, dropClip } from './songs.js';
 
 const CHUNK = 768 * 1024, BIG = 40 * 1024 * 1024; // por trozos: muchos proxys no dejan pasar más de 1 MB
 const LINES = ['¡Ha llegado Lucía! Ya podemos empezar a perder la dignidad.', '¡Paradón de Martín! Cecilia no se lo cree.', 'Lucía, ¿te traigo un café mientras lo piensas?'];
@@ -55,6 +55,7 @@ export function admin({ settings, speaker, news }) {
       strong(m.pass); await settings.setPass(m.pass); return { enter: true };
     },
     'POST video': async (m) => { const r = await addClip(m); if (r.error) throw new Bad(r.error); return all(); },
+    'POST videos': (m) => { const r = addList(m.text); if (r.error) throw new Bad(r.error); return all(); },
     'DELETE video': (m, q) => { dropClip(q.get('id')); return all(); },
     'DELETE cancion': (m, q) => { const n = q.get('nombre'); if (!songs().includes(n)) throw new Bad('Esa canción ya no está.', 404); try { fs.unlinkSync(path.join(SONGS_DIR, n)); } catch { throw new Bad('No se puede borrar en la carpeta de canciones.', 500); } return all(); },
   };
@@ -80,7 +81,7 @@ export function admin({ settings, speaker, news }) {
       // Otra web no puede mandar esta cabecera sin permiso: evita que actúe en nombre de quien tiene la sesión.
       if (req.method !== 'GET' && !req.headers['x-tvparty']) throw new Bad('Petición no válida.', 403);
       if (where === 'cancion' && req.method === 'PUT') { if (!settings.valid(cookie(req))) throw new Bad('Entra otra vez.', 401); return reply(200, await upload(req, q)); }
-      let m = {}; if (req.method === 'POST') { try { m = JSON.parse((await body(req, 16384)).toString() || '{}') || {}; } catch (e) { throw e instanceof Bad ? e : new Bad('Petición no válida.'); } }
+      let m = {}; if (req.method === 'POST') { try { m = JSON.parse((await body(req, 65536)).toString() || '{}') || {}; } catch (e) { throw e instanceof Bad ? e : new Bad('Petición no válida.'); } }
       if (req.method === 'POST' && where === 'entrar') {
         if (settings.brake.on) throw new Bad('Demasiados intentos. Espera cinco minutos.', 429);
         settings.load();

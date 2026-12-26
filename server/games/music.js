@@ -1,12 +1,11 @@
 import { MELODIES, HUM, HUM_KIDS, HITS } from '../content/music.js';
 import { RECORDINGS } from '../content/recordings.js';
-import { VIDEOS } from '../content/videos.js';
 import { mine, clips } from '../songs.js';
 import { shuffle, sample, int } from '../stage.js';
 import { guessing } from './wordplay.js';
 
-/** Vuestra lista y la del juego, sin repetidos ni vídeos que hayan fallado en esta casa. */
-const films = (g, ok) => { const own = clips(), has = new Set(own.map((c) => c.title.toLowerCase())); return [...own, ...VIDEOS.filter((v) => ok(v) && !has.has(v.title.toLowerCase()))].filter((v) => !g.room.dud.has(v.id)); };
+/** Vuestra lista de Ajustes, sin los vídeos que hayan fallado en esta casa. */
+const films = (g, ok) => clips().filter((v) => ok(v) && !g.room.dud.has(v.id));
 const by = (g, id) => g.players.find((p) => p.id === id);
 /** Sin sonido no hay juego: se avisa y se espera un poco a que lo activen. */
 async function hear(g) {
@@ -82,7 +81,7 @@ export const hum = guessing({
 export const hits = {
   id: 'hits', name: '¿De qué año es?', min: 1, tag: 'Música',
   pitch: 'Un éxito, un año. Gana quien más se acerque.',
-  how: ['La tele dice una canción; suena un éxito al azar con su videoclip.', 'Escúchala bien: la época se nota.', 'Escribe en el móvil de qué año crees que es.'],
+  how: ['La tele dice una canción. Si habéis puesto vuestra lista en Ajustes, suena con su videoclip.', 'Escúchala bien: la época se nota.', 'Escribe en el móvil de qué año crees que es.'],
   async run(g) {
     await hear(g); const n = g.len(4, 7, 10), some = g.room.audible && g.room.opts.sound ? films(g, (v) => !v.sing).filter((c) => c.year).map((c) => ({ ...c, at: c.at || 40 })) : [], pool = some.length >= n ? some : HITS; // sin sonido, de memoria
     const seen = g.room.years ||= new Set(); let left = pool.filter((c) => !seen.has(c.title)); if (left.length < n) { seen.clear(); left = pool; }
@@ -103,7 +102,7 @@ export const karaoke = {
   pitch: 'Uno canta, los demás aplauden y luego ponen nota sin piedad.',
   how: ['Quien canta elige canción en su móvil.', 'Suena en la tele: cántala por encima, con ganas.', 'Los demás aplauden con el móvil y al final puntúan.'],
   async run(g) {
-    await hear(g); const own = g.room.audible && g.room.opts.sound ? films(g, (v) => !g.kids || v.kids) : [], n = Math.min(Math.max(g.active.length, 2), g.len(3, 6, 10)), order = shuffle(g.active);
+    await hear(g); const own = g.room.audible && g.room.opts.sound ? films(g, (v) => !g.kids || v.kids !== false) : [], n = Math.min(Math.max(g.active.length, 2), g.len(3, 6, 10)), order = shuffle(g.active);
     for (let r = 0; r < n; r++) {
       g.round = [r + 1, n]; const live = order.filter((p) => p.connected && !p.gone); if (live.length < 2) return; const star = live[r % live.length];
       const some = g.deal('karaoke', own.filter((v) => !g.room.dud.has(v.id)), 4), menu = [...some, ...g.deal(g.kids ? 'hum-k' : 'hum-s', g.kids ? HUM_KIDS : HUM, 4 - some.length).map((title) => ({ title }))], opts = menu.map((s, i) => ({ id: 'ABCD'[i], mark: i, label: s.title }));
