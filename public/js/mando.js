@@ -54,7 +54,7 @@
   /** En un Android sin la app: la descarga, a la vista y de un toque. */
   function getApp() {
     if (window.TVApp || !/Android/.test(navigator.userAgent)) return null;
-    return h('div.getapp', null, h('img', { src: '/icon.svg', alt: '' }), h('p', null, h('b', null, 'App Android'), h('a', { href: '/descargar#apps' }, 'Cómo instalar')), h('a.dl', { href: '/mando.apk', download: 'tvparty-mando.apk' }, 'Descargar'));
+    return h('div.getapp', null, h('img', { src: '/icon.svg', alt: '' }), h('p', null, h('b', null, 'App Android'), h('a', { href: '/descargar#apps' }, 'Cómo instalar')), h('a.dl', { href: '/app/mando', download: 'tvparty-mando.apk' }, 'Descargar'));
   }
   /** En la app, el lector de QR; en un iPhone, cómo ponerlo en la pantalla de inicio. */
   function extras() {

@@ -60,7 +60,8 @@ function route(req) {
     return /Tizen|Web0S|webOS/i.test(ua) ? '/tv.html' : '/inicio.html';
   }
   if (p === '/descargar' || p === '/apps') return '/inicio.html';
-  if (p === '/tele.apk' || p === '/mando.apk') return `/apps/tvparty${p.replace('/', '-')}`;
+  // Sin «.apk» en la dirección: hay proxys que bloquean esa terminación.
+  const app = /^\/(?:app\/)?(tele|mando)(?:\.apk)?$/.exec(p); if (app) return `/apps/tvparty-${app[1]}.apk`;
   if (p === '/tv') return '/tv.html';
   if (p === '/jugar' || /^\/j\/[A-Za-z]{4}$/.test(p)) return '/mando.html';
   return p;
@@ -100,7 +101,7 @@ export function createServer({ speed = 1, voice = null } = {}) {
       res.writeHead(200, {
         'content-type': MIME[path.extname(file)] || 'application/octet-stream',
         'cache-control': file.endsWith('.woff2') ? 'public, max-age=604800' : 'no-cache',
-        'x-content-type-options': 'nosniff',
+        'x-content-type-options': 'nosniff', ...(file.endsWith('.apk') && { 'content-disposition': `attachment; filename="${path.basename(file)}"` }),
         'content-security-policy': "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'self' ws: wss:; frame-src https://www.youtube-nocookie.com",
       });
       res.end(req.method === 'HEAD' ? undefined : data);
