@@ -20,15 +20,15 @@ export const CLASH = [
 
 /** Carta ganadora: la frase tiene un hueco y cada cual lo rellena con una carta de su mano. */
 export const BLANKS = [
-  'El médico me ha recetado ___ tres veces al día.', 'Mi abuela ha ganado un premio gracias a ___.', 'Última hora: ___ colapsa el centro de la ciudad.',
+  'El médico me ha recetado ___ tres veces al día.', 'Mi abuela ha ganado un premio gracias a ___.', 'Última hora: la policía busca ___ en el centro de la ciudad.',
   'En mi primera cita llevé ___ y no volvió a llamarme.', 'La nueva asignatura del colegio será ___.', 'Los vecinos se han quejado de ___.',
-  'No me caso si en el banquete no hay ___.', 'El secreto de un matrimonio feliz es ___.', 'Me han echado del gimnasio por culpa de ___.',
+  'En el banquete de mi boda quiero ___.', 'El secreto de un matrimonio feliz es ___.', 'Me han echado del gimnasio por culpa de ___.',
   'Los extraterrestres han venido a por ___.', 'Para dormir bien no hay nada como ___.', 'Mi signo del zodiaco es ___.',
   'El museo del pueblo está dedicado a ___.', 'Papá Noel ha cambiado los renos por ___.', 'En el maletero siempre llevo ___, por si acaso.',
   'El próximo disco se titula «___».', 'El astronauta miró por la ventanilla y vio ___.', 'Queda terminantemente prohibido entrar con ___.',
   'Lo que le falta a esta casa es ___.', 'He vendido el coche para comprarme ___.', 'El perro se ha comido ___ y está mejor que nunca.',
   'Mi terapeuta dice que tengo que dejar ___.', 'El truco de la tortilla de mi madre es ___.', 'Esta noche, en la tele: el apasionante mundo de ___.',
-  'El ladrón solo se llevó ___.', 'Si gano las elecciones, habrá ___ para todos.', 'Mi última voluntad es que me entierren con ___.',
+  'El ladrón solo se llevó ___.', 'Si gano las elecciones, lo primero será prohibir ___.', 'Mi última voluntad es que me entierren con ___.',
   'El director del colegio quiere hablar conmigo sobre ___.', 'Napoleón perdió la batalla por culpa de ___.', 'He soñado otra vez con ___.',
 ];
 /** Las cartas: cosas que casan mal con todo, que es de lo que se trata. */
@@ -51,11 +51,11 @@ export const CARDS = [
 
 /** Bocadillos: dónde están, qué dice {a} y el dibujo del fondo. {b} contesta. */
 export const COMICS = [
-  ['En un ascensor parado', 'Llevamos aquí tres horas. ¿Qué es ese ruido?', 'work'], ['En la consulta del médico', 'Lo suyo es muy raro. ¿Desde cuándo le pasa?', 'medkit'],
-  ['En una nave espacial', 'Comandante, hay algo pegado al cristal.', 'rocket'], ['En una isla desierta', 'Solo nos queda un coco. ¿Qué hacemos?', 'palm'],
-  ['En la cola del súper', 'Perdone, ¿eso que lleva en el carro se mueve?', 'cart'], ['En una cita a ciegas', 'Bueno, cuéntame algo de ti.', 'kiss'],
+  ['En un ascensor parado', 'Llevamos aquí tres horas. ¿Qué es ese ruido?', 'work'], ['En la consulta del médico', 'Lo suyo es muy raro. ¿Desde cuándo le pasa?', 'zoom'],
+  ['En una nave espacial', 'Comandante, hay algo pegado al cristal.', 'rocket'], ['En una isla desierta', 'Solo nos queda un coco. ¿Qué hacemos?', 'boats'],
+  ['En la cola del súper', 'Perdone, ¿eso que lleva en el carro se mueve?', 'pizza'], ['En una cita a ciegas', 'Bueno, cuéntame algo de ti.', 'kiss'],
   ['En casa, a las cuatro de la mañana', 'He oído algo en la cocina. ¿Eres tú?', 'moon'], ['En la peluquería', 'Ya está. ¿Qué tal se ve?', 'mirror'],
-  ['En una entrevista de trabajo', '¿Cuál diría que es su mayor defecto?', 'work'], ['En el campo', '¿Por qué nos mira así esa vaca?', 'sheepA'],
+  ['En una entrevista de trabajo', '¿Cuál diría que es su mayor defecto?', 'work'], ['En el campo', '¿Por qué nos mira así esa oveja?', 'sheepA'],
   ['En un restaurante carísimo', 'Señor, su plato lleva un rato mirándole.', 'fishB'], ['En la comisaría', '¿Dónde estaba usted el martes a las ocho?', 'eye'],
   ['En una boda', 'Si alguien tiene algo que decir, que hable ahora.', 'gift'], ['En el gimnasio', 'Venga, la última. ¿Cómo vas?', 'ball'],
   ['En una casa encantada', '¿Has sido tú quien me ha tocado el hombro?', 'ghostA'], ['En el coche, camino de la playa', '¿Seguro que lo hemos cogido todo?', 'carA'],

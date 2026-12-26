@@ -32,6 +32,9 @@ const read = (s) => 3000 + Math.min(70, s.length) * 38; // leerla y reírse
 /** Premio a quien más carcajadas ha provocado. */
 function clown(g, fun) { const [id, n] = [...fun].sort((a, b) => b[1] - a[1])[0] || []; if (n > 2) g.medal(by(g, id), 'Alma de la fiesta', `${n} carcajadas provocadas`, 'quip'); }
 
+/** Mete la carta en el hueco como se dice en español: «de» y «el» se juntan en «del», y «a» y «el» en «al». */
+export function fit(text, card) { return /^el /.test(card) && /(^|\s)(de|a) ___/i.test(text) ? [text.replace(/(^|\s)(de|a) ___/i, (_, s, w) => `${s}${w.toLowerCase() === 'a' ? 'al' : 'del'} ___`), card.slice(3)] : [text, card]; }
+
 /** Pasa las ocurrencias de una en una y luego se vota. Las cartas llevan { id, by, label, laughs }. */
 async function contest(g, cards, { text, view, fun, kicker }) {
   for (const [k, c] of cards.entries()) {
@@ -46,7 +49,7 @@ async function contest(g, cards, { text, view, fun, kicker }) {
   const picks = picksOf(votes), n = (c) => (picks[c.id] || []).length, top = Math.max(0, ...cards.map(n)), best = top ? cards.filter((c) => n(c) === top) : [];
   for (const c of cards) g.award(by(g, c.by), n(c) * 400 + (best.includes(c) ? 500 : 0) + c.laughs * LAUGH);
   await g.show({
-    type: 'quiz', kicker, text: best.length === 1 ? text.replace('___', best[0].label) : text, options: pub,
+    type: 'quiz', kicker, text: best.length === 1 ? fit(text, best[0].label).reduce((t, c) => t.replace('___', () => c)) : text, options: pub,
     reveal: { correct: best.map((c) => c.id), picks, authors: Object.fromEntries(cards.map((c) => [c.id, [c.by]])) },
   }, 6500, (p) => { const c = cards.find((x) => x.by === p.id); return { type: 'wait', title: best.includes(c) ? '¡La mejor!' : 'Resultados', sub: c ? `${n(c)} ${n(c) === 1 ? 'voto' : 'votos'} y ${c.laughs} ${c.laughs === 1 ? 'risa' : 'risas'}` : 'Mira la tele', ok: best.includes(c) }; });
 }
@@ -89,7 +92,7 @@ export const cards = {
       });
       for (const [id, a] of got) hands.set(id, hands.get(id).filter((c) => c !== a.v));
       if (got.size < 2) { await dry(g); continue; }
-      await contest(g, deck(got), { text: prompt, fun, kicker: 'Carta ganadora', view: (c) => ({ type: 'punch', text: prompt, fill: c.label }) });
+      await contest(g, deck(got), { text: prompt, fun, kicker: 'Carta ganadora', view: (c) => { const [text, fill] = fit(prompt, c.label); return { type: 'punch', text, fill }; } });
       await g.board();
     }
     clown(g, fun);

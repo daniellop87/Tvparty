@@ -223,3 +223,11 @@ test('los ajustes piden código la primera vez, contraseña después, y no suelt
   jar = ''; for (let i = 0; i < 10; i++) await go('POST', '/entrar', { pass: 'x' }); assert.equal((await go('POST', '/entrar', { pass: 'nueva-clave' }))[0], 429);
   tv.close(); again.close(); s.server.closeAllConnections(); await new Promise((r) => s.server.close(r)); fs.rmSync(dir, { recursive: true });
 });
+
+test('las cartas encajan en la frase con las contracciones del español', async () => {
+  const { fit } = await import('../server/games/laughs.js'), { BLANKS, CARDS } = await import('../server/content/laughs.js');
+  assert.deepEqual(fit('Por culpa de ___.', 'el gato'), ['Por culpa del ___.', 'gato']); assert.deepEqual(fit('Gracias a ___.', 'el gato'), ['Gracias al ___.', 'gato']);
+  assert.deepEqual(fit('Vienen a por ___.', 'el gato'), ['Vienen a por ___.', 'el gato']); assert.deepEqual(fit('Por culpa de ___.', 'un gato'), ['Por culpa de ___.', 'un gato']);
+  for (const b of BLANKS) { assert.equal(b.split('___').length, 2, b); for (const c of CARDS) assert.ok(!/ (de|a) el /.test(' ' + fit(b, c).reduce((t, x) => t.replace('___', x)))); }
+  assert.ok(CARDS.length >= 10 * 6 + 10 && new Set(CARDS).size === CARDS.length); // diez manos de seis, y para reponer
+});

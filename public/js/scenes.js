@@ -107,7 +107,7 @@
   S.comic = function (v, root) {
     var reply = v.card ? h('p.bub.b2.slam2', null, v.card) : h('p.bub.b2.dots', null, h('i'), h('i'), h('i'));
     var act = function (id, cls, mood) { return h('div.actor.' + cls, null, who(id, mood), h('b', null, P(id).name)); }, b;
-    fill(root, h('div.comic', null, h('div.cell', null, h('span.where', null, v.at), ART.icon(v.art, 'prop'), h('i.ground'), act(v.a, 'a1', v.card ? 'wow' : 'smile'), act(v.b, 'a2', v.card ? 'happy' : 'idle'), h('p.bub.b1', null, v.line), b = reply), v.card ? steps(v.step) : h('p.kicker', null, '¿Qué contesta ' + P(v.b).name + '? Escríbelo en el móvil')));
+    fill(root, h('div.comic', null, h('div.cell', null, h('span.where', null, v.at), h('i.ground'), ART.icon(v.art, 'prop'), act(v.a, 'a1', v.card ? 'wow' : 'smile'), act(v.b, 'a2', v.card ? 'happy' : 'idle'), h('p.bub.b1', null, v.line), b = reply), v.card ? steps(v.step) : h('p.kicker', null, '¿Qué contesta ' + P(v.b).name + '? Escríbelo en el móvil')));
     if (!v.card) return; SFX.play('smack'); return { rt: meter(root, v, b) };
   };
   /** Cara a cara: dos respuestas enfrentadas y los votos cayendo a cada lado. */
