@@ -8,8 +8,8 @@
   var room = null, games = null, view = null, current = null, stopTimer = null, bar = null, joined = false, menu = false, sure = false, opened = '';
 
   var link = TP.Link({
-    up: function (l) { net.className = ''; if (session) l.send({ t: 'join', code: session.code, token: session.token, resume: true }); else home(); },
-    down: function () { net.className = 'on'; },
+    up: function (l) { net.className = ''; if (session) l.send({ t: 'join', code: session.code, token: session.token, resume: true }); else if (!pad.querySelector('.enter')) home(); },
+    down: function () { net.className = session ? 'on' : 'on bar'; net.textContent = session ? 'Reconectando…' : 'Sin conexión con el juego. Reintentando…'; },
     message: function (m) {
       if (m.t === 'joined') { joined = true; games = m.games; session = { code: m.code, token: m.token, id: m.id }; TP.store.set('session', session); view = null; keepAwake(); }
       else if (m.t === 'room') { room = m; onRoom(); }
@@ -48,13 +48,17 @@
       e.preventDefault(); me.name = n.value.trim(); code = c.value.trim().toUpperCase(); TP.store.set('me', me);
       if (code.length !== 4) return TP.toast('El código tiene 4 letras y sale en la tele'); if (!me.name) { n.focus(); return TP.toast('Escribe tu nombre'); }
       if (!link.send({ t: 'join', code: code, name: me.name, avatar: me.avatar })) TP.toast('Sin conexión. Prueba otra vez');
-    } }, h('h1', null, 'TV Party'), h('label', { htmlFor: 'c' }, 'Código de la tele'), c, h('label', { htmlFor: 'n' }, 'Nombre'), n, h('p.lab', null, 'Tu personaje'), f, h('button.main', { type: 'submit' }, 'Entrar'), extras()));
+    } }, h('h1', null, 'TV Party'), getApp(), h('label', { htmlFor: 'c' }, 'Código de la tele'), c, h('label', { htmlFor: 'n' }, 'Nombre'), n, h('p.lab', null, 'Tu personaje'), f, h('button.main', { type: 'submit' }, 'Entrar'), extras()));
   }
 
+  /** En un Android sin la app: la descarga, a la vista y de un toque. */
+  function getApp() {
+    if (window.TVApp || !/Android/.test(navigator.userAgent)) return null;
+    return h('div.getapp', null, h('img', { src: '/icon.svg', alt: '' }), h('p', null, h('b', null, 'App Android'), h('a', { href: '/descargar#apps' }, 'Cómo instalar')), h('a.dl', { href: '/mando.apk', download: 'tvparty-mando.apk' }, 'Descargar'));
+  }
   /** En la app, el lector de QR; en un iPhone, cómo ponerlo en la pantalla de inicio. */
   function extras() {
     if (window.TVApp) return h('div.extras', null, h('button.alt', { type: 'button', onclick: function () { TVApp.scan(); } }, 'Escanear el QR de la tele'), h('button.alt', { type: 'button', onclick: function () { TVApp.setup(); } }, 'Cambiar de servidor'));
-    if (/Android/.test(navigator.userAgent)) return h('a.more', { href: '/descargar#apps' }, 'Descargar la app');
     var ios = /iPhone|iPod/.test(navigator.userAgent); if (!ios || navigator.standalone) return null;
     return h('p.tip', null, h('b', null, 'Tenlo como una app: '), 'pulsa Compartir y luego «Añadir a pantalla de inicio».');
   }
@@ -144,4 +148,5 @@
       h('div.start', null, h('p', null, sel.pitch), h('button.main', { onclick: function () { cmd('start'); } }, 'Jugar a ' + sel.name))));
     pad.scrollTop = keep;
   }
+  if (!session) home(); // la entrada se ve aunque aún no haya conexión
 })();
