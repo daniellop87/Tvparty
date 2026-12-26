@@ -227,7 +227,7 @@ Hacen lo mismo que el navegador, con más comodidad. El servidor tiene que segui
 
 **iPhone**: abre el mando en Safari, pulsa Compartir y «Añadir a pantalla de inicio». Queda con icono y a pantalla completa, y se entra con el código de cuatro letras de la tele.
 
-La clave de firma (`android/casa.p12`) está en el repositorio para que cada versión se instale encima de la anterior. Vale para casa: si algún día publicas las apps o el repositorio, crea otra y guárdala aparte.
+La clave de firma no está en el repositorio: guárdala aparte, porque sin ella una versión nueva no se instala encima de la anterior. Para que GitHub firme al compilar, añade los secretos `FIRMA` (el `.p12` en base64) y `FIRMA_CLAVE` (su contraseña). La clave que hubo aquí hasta diciembre de 2026 ya no se usa: quien tenga una app de entonces debe desinstalarla antes de poner la nueva.
 
 ## Ajustes desde la web
 

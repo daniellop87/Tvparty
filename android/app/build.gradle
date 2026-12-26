@@ -14,9 +14,10 @@ android {
         tv { dimension 'uso'; applicationId 'casa.tvparty.tv'; minSdk 21 }
         mando { dimension 'uso'; applicationId 'casa.tvparty.mando'; minSdk 24 }
     }
-    // Firma fija y pública: solo sirve para que una versión nueva se instale encima de la anterior.
-    signingConfigs { casa { storeFile file('../casa.p12'); storeType 'PKCS12'; storePassword 'tvparty'; keyAlias 'casa'; keyPassword 'tvparty' } }
-    buildTypes { release { signingConfig signingConfigs.casa; minifyEnabled true; shrinkResources true; proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard.pro' } }
+    // La clave no está en el repositorio: llega por el entorno. Sin ella, los APK salen sin firmar.
+    def llave = System.getenv('FIRMA_ARCHIVO')
+    signingConfigs { if (llave) casa { storeFile file(llave); storeType 'PKCS12'; storePassword System.getenv('FIRMA_CLAVE'); keyAlias 'casa'; keyPassword System.getenv('FIRMA_CLAVE') } }
+    buildTypes { release { signingConfig llave ? signingConfigs.casa : null; minifyEnabled true; shrinkResources true; proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard.pro' } }
     sourceSets { main { assets.srcDirs += ['../../public/fonts'] } }
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
     lint { checkReleaseBuilds false }

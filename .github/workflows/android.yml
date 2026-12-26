@@ -15,9 +15,19 @@ jobs:
         with: { distribution: temurin, java-version: '17' }
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: '8.11.1' }
-      - run: gradle --no-daemon assembleRelease -Pnumero=${{ github.run_number }}
+      # Secretos del repositorio: FIRMA (el .p12 en base64) y FIRMA_CLAVE. Sin ellos se compila igual,
+      # para ver que todo va, y se publican los APK ya firmados de public/apps.
+      - run: |
+          if [ -n "$FIRMA" ]; then echo "$FIRMA" | base64 -d > "$RUNNER_TEMP/firma.p12"; export FIRMA_ARCHIVO="$RUNNER_TEMP/firma.p12"; fi
+          gradle --no-daemon assembleRelease -Pnumero=${{ github.run_number }}
+          mkdir ../apk; cp ../public/apps/*.apk ../apk/
+          if [ -n "$FIRMA" ]; then
+            cp app/build/outputs/apk/tv/release/app-tv-release.apk ../apk/tvparty-tele.apk
+            cp app/build/outputs/apk/mando/release/app-mando-release.apk ../apk/tvparty-mando.apk
+          fi
+          rm -f "$RUNNER_TEMP/firma.p12"; ls -l ../apk
         working-directory: android
-      - run: mkdir apk && cp android/app/build/outputs/apk/tv/release/app-tv-release.apk apk/tvparty-tele.apk && cp android/app/build/outputs/apk/mando/release/app-mando-release.apk apk/tvparty-mando.apk && ls -l apk
+        env: { FIRMA: '${{ secrets.FIRMA }}', FIRMA_CLAVE: '${{ secrets.FIRMA_CLAVE }}' }
       - uses: actions/upload-artifact@v4
         with: { name: apk, path: apk }
       - name: Dejar los APK en Releases, siempre en la misma página
