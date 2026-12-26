@@ -32,12 +32,13 @@
     var s = { 37: -1, 38: -3, 39: 1, 40: 3 }[c]; if (s && at + s >= 0 && at + s < 12) { e.preventDefault(); at += s; drawPin(); }
   }
 
+  var told = false; // ¿sabe ya el servidor que hay sonido?
   var link = TP.Link({
-    up: function (l) { l.send({ t: 'tv', token: TP.store.get('tv'), pin: TP.store.get('pin') }); if (SFX.ready()) l.send({ t: 'audio' }); },
+    up: function (l) { l.send({ t: 'tv', token: TP.store.get('tv'), pin: TP.store.get('pin') }); },
     down: function () { TP.toast('Sin conexión con el servidor. Reintentando…'); },
     message: function (m) {
       if (m.t === 'pin') askPin(m.bad);
-      else if (m.t === 'hello') { info = m; pin = null; TP.store.set('tv', m.token); }
+      else if (m.t === 'hello') { info = m; pin = null; told = false; TP.store.set('tv', m.token); tell(); }
       else if (m.t === 'room') { var was = room; room = m; onRoom(was); }
       else if (m.t === 'view') show(m.v);
       else if (m.t === 'rt') { if (m.k === 'done') { done = m.ids; SFX.play('done'); drawBars(); if (current && current.done) current.done(done); } else if (current && current.rt) current.rt(m); }
@@ -191,7 +192,10 @@
   // ---------- mando de la tele o teclado ----------
   addEventListener('click', function () { wake(); });
   /** El navegador solo deja sonar tras un toque: al conseguirlo se avisa al servidor para que grabe voces. */
-  function wake() { var r = SFX.ready(); SFX.unlock(); if (!r) setTimeout(function () { if (SFX.ready()) link.send({ t: 'audio' }); refresh(); }, 250); return r; }
+  // El servidor solo pone música y voz si sabe que aquí suena. Hay teles que tardan segundos en activar el sonido: se mira hasta que lo esté.
+  function tell() { if (!told && info && SFX.ready() && link.send({ t: 'audio' })) { told = true; refresh(); } }
+  function wake() { var r = SFX.ready(); SFX.unlock(); if (!r) setTimeout(tell, 100); return r; }
+  setInterval(tell, 500);
   if (/TVPartyTele/.test(navigator.userAgent)) wake(); // la app sí puede sonar sin que nadie toque nada
   function refresh() { if (room && room.phase === 'lobby') drawLobby(); }
   addEventListener('keydown', function (e) {
