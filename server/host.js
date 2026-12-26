@@ -9,7 +9,7 @@ import { aloud, QUESTIONS, solution, SOLUTIONS } from './content/spoken.js';
 const long = (t) => 800 + plain(t).length * 66 + (t.split('|').length - 1) * 400 + (/</.test(t) ? 500 : 0); // lo que se tarda en decirlo, en ms
 const pick = (l) => l[randomInt(l.length)];
 const HUSH = new Set(['intro', 'listen', 'clip', 'karaoke', 'pulse', 'awards']); // aquí hay que escuchar, o ya habla él
-const hush = (v) => (HUSH.has(v.type) && v.state !== 'end') || (v.type === 'simon' && v.play);
+const hush = (v) => v.hush || (HUSH.has(v.type) && v.state !== 'end') || (v.type === 'simon' && v.play);
 const CALM = new Set(['quiz', 'order', 'zoom', 'cross', 'soup', 'hidden', 'letters', 'tutti', 'panel', 'codes', 'survey', 'wave', 'pairs', 'boggle', 'clue']); // se piensa más que se corre
 /** Lo que hace falta decir aunque se acaben las frases: se repite la que haga más que no se oye. El resto, antes callar que cansar. */
 const NEEDED = new Set(['hello', 'turn', 'win', 'champ', 'teamwin', 'award', 'gala', 'goal', 'save', 'out', 'rush']);
@@ -76,6 +76,9 @@ export class Host {
       if (v.win == null) this.say('teams');
       else if (v.win >= 0) { const of = (t) => pick(Object.keys(v.teams).filter((id) => v.teams[id] === t)); this.say('teamwin', { t: ['Sol', 'Luna'][v.win], a: N(of(v.win)), b: N(of(1 - v.win)) }, 2); }
     } else if (v.type === 'quiz') this.quiz(v, N, once);
+    else if (v.read && once(v.read)) this.speak(aloud(v.read), { prio: 2, quiet: true, view: v });
+    else if (v.type === 'faceoff') { const r = v.reveal; if (r) this.say(v.sweep ? 'sweep' : r.correct.length === 1 ? 'best' : 'drama', { a: N(r.authors[r.correct[0]]?.[0]) }, 2); }
+    else if (v.type === 'verdict') this.say({ 'Por unanimidad': 'unison', 'Y lo reconoce': 'confess' }[v.stamp] || 'voted', { a: N(v.ids[0]) }, 2);
     else if (v.type === 'numbers' && v.answers.length > 1 && once(v.text)) {
       const l = v.answers; if (randomInt(2)) this.say('close', { a: N(l[0].id) }, 2); else this.say('far', { a: N(l.at(-1).id) }, 2);
     } else if (v.type === 'board') this.board(v, N);
@@ -117,6 +120,7 @@ export class Host {
   }
   quiz(v, N, once) {
     const r = v.reveal;
+    if (!r && v.mute) return;
     if (!r) { if (v.timer && once(v.text)) { this.asked = Date.now(); if (v.big) this.say('ask'); else this.speak(aloud(v.text), { prio: this.until - Date.now() < 3000 ? 2 : 1, quiet: true, view: v, spare: 'ask', vars: {} }); } return; }
     if (!r.correct.length) return this.say('drama');
     const right = r.correct.flatMap((o) => r.picks[o] || []), wrong = Object.entries(r.picks).filter(([o]) => !r.correct.includes(o)).flatMap((e) => e[1]), n = right.length + wrong.length;
@@ -136,6 +140,7 @@ export class Host {
   rt(m) {
     if (m.k === 'ev' && m.e.p !== 'word') this.speak(m.e.text, { quiet: true, spare: 'drama', vars: {} });
     if (m.k === 'caught' && m.ids.length) this.say('caught', { a: this.name(pick(m.ids)) });
+    if (m.k === 'laughs' && m.of) { const f = m.n / m.of; if (f >= 0.6 && randomInt(3)) this.say('funny'); else if (!m.n && randomInt(2)) this.say('flat'); } // casi nunca dos seguidas
     if (m.k === 'rush') this.say('rush', {}, 2);
     if (m.k === 'goal' && m.by) this.say('goal', { a: this.name(m.by) });
   }

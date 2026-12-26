@@ -49,6 +49,7 @@ export class Bot extends Client {
       const go = (x) => this.send({ t: 'in', v: x, a: v.ask });
       switch (v.type) {
         case 'choice': go(pick(v.options).id); break;
+        case 'react': go(pick(['ja', 'love', 'wow', 'zz'])); break;
         case 'text': go('respuesta ' + pick(['azul', 'verde', 'roja', this.id])); break;
         case 'number': go(/año/.test(v.title) ? String(1960 + Math.floor(Math.random() * 65)) : String(Math.floor(Math.random() * 100))); break;
         case 'secret': go(1); break;

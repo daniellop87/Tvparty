@@ -95,13 +95,24 @@
       if (b) { b.classList.remove('ouch'); void b.offsetWidth; b.classList.add('ouch'); }
     });
   }
-  window.TV = { dud: function (id) { link.send({ t: 'dud', id: id }); }, P: P, game: game, flood: flood };
+  window.TV = { dud: function (id) { link.send({ t: 'dud', id: id }); }, P: P, game: game, flood: flood,
+    accent: function () { return view && info ? game(view.game).color : '#FFC91F'; },
+    /** El asiento de alguien en la fila de abajo o, si no está, donde se le vea. */
+    seat: function (id) { return bars.querySelector('[data-p="' + id + '"]') || spot(id); } };
+  // El fondo y quien espera en la sala se mueven con la música.
+  if (deco.animate) SFX.onbeat(function (n) {
+    if (document.hidden) return;
+    deco.animate([{ transform: 'scale(1.05)' }, { transform: 'scale(1)' }], { duration: 420, easing: 'ease-out' });
+    if (app.className === 'lobby') Array.prototype.forEach.call(bars.querySelectorAll('.who'), function (e, i) { if ((i + n) % 2) e.animate([{ transform: 'none' }, { transform: 'translateY(-.7rem) rotate(' + (i % 2 ? 5 : -5) + 'deg)' }, { transform: 'none' }], { duration: 380, easing: 'ease-out' }); });
+  });
 
   function onRoom(was) {
-    room.players.forEach(function (p) { if (!known[p.id]) { known[p.id] = 1; if (was) SFX.play('join'); } });
+    var fresh = []; room.players.forEach(function (p) { if (!known[p.id]) { known[p.id] = 1; if (was) { SFX.play('join'); fresh.push(p); } } });
     SFX.level(room.opts.sound); if (was && was.opts.sound !== room.opts.sound) TP.toast(['Sonido apagado', 'Sin música', 'Música y efectos'][room.opts.sound]);
     if (room.phase === 'lobby') { view = null; SFX.music('lobby'); SFX.hurry(1); if (was && was.phase !== 'lobby') SFX.hush(); drawLobby(); } else if (was && was.phase === 'lobby') SFX.play('start');
     drawBars();
+    fresh.forEach(function (p) { var e = TV.seat(p.id); FX.ring(e, p.color, 12); FX.burst(e, { n: 34, colors: [p.color, '#fff', ART.INK], v: 52 }); });
+    if (was && was.phase === 'game' && room.phase === 'game') room.players.forEach(function (p) { var o = was.players.filter(function (x) { return x.id === p.id; })[0], n = o && Number(p.score) - Number(o.score), e = n >= 50 && bars.querySelector('[data-p="' + p.id + '"]'); if (e) FX.gain(e, n); });
   }
   function clear() { if (current && current.stop) current.stop(); current = null; if (stopTimer) stopTimer(); stopTimer = null; }
 
@@ -118,14 +129,14 @@
     current = (SCENES[v.type] || SCENES.big)(v, scene) || {};
     if (v.timer) stopTimer = TP.countdown(v.timer, function (f, s, changed) {
       bar.style.transform = 'scaleX(' + f + ')'; clock.textContent = s;
-      top.className = s <= 5 ? 'hurry' : '';
+      top.className = s <= 5 ? 'hurry' : ''; app.classList.toggle('alarm', s <= 5 && s > 0);
       if (changed && s === 10 && v.timer) SFX.hurry(1.12);
       if (changed && s <= 5 && s > 0) SFX.play('tick');
     }); else top.className = '';
     drawBars(); sound(v);
   }
   // ---------- banda sonora ----------
-  var TUNES = { reflex: 'sneaky', stop: null, memory: null, thieves: 'sneaky', impostor: 'sneaky', bluff: 'sneaky', codes: 'think', wave: 'think', duel: 'think', boggle: 'groove', bomb: 'action', splat: 'action', boats: 'action', soccer: 'action', tug: 'action', count: 'think', penalty: 'action', whosaid: 'sneaky' };
+  var TUNES = { clash: 'action', saga: 'sneaky', tone: 'sneaky',  reflex: 'sneaky', stop: null, memory: null, thieves: 'sneaky', impostor: 'sneaky', bluff: 'sneaky', codes: 'think', wave: 'think', duel: 'think', boggle: 'groove', bomb: 'action', splat: 'action', boats: 'action', soccer: 'action', tug: 'action', count: 'think', penalty: 'action', whosaid: 'sneaky' };
   var BY_TAG = { Palabras: 'think', Saber: 'think', 'Acción': 'action', 'Música': null };
   function sound(v) {
     var g = game(v.game), key = v.type === 'final' || v.type === 'awards' ? 'final' : v.type === 'intro' ? 'groove' : g.id in TUNES ? TUNES[g.id] : g.tag in BY_TAG ? BY_TAG[g.tag] : 'groove';
@@ -206,7 +217,7 @@
     var ok = k === 'Enter' || code === 13;
     if (room.phase === 'lobby') {
       if (ok) { e.preventDefault(); if (!was) return; return cmd('start'); }
-      var step = { 37: -1, 38: -12, 39: 1, 40: 12 }[code]; if (!step) return;
+      var step = { 37: -1, 38: -13, 39: 1, 40: 13 }[code]; if (!step) return;
       e.preventDefault();
       var i = info.games.indexOf(game(room.selected)) + step;
       if (i >= 0 && i < info.games.length) { SFX.play('move'); cmd('select', { game: info.games[i].id }); }

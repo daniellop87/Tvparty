@@ -14,8 +14,14 @@
     if (v.buzz) buzz([80, 40, 160]); else if (v.ok) buzz(25);
     fill(root, h('div.wait' + (v.ok ? '.ok' : ''), null, teamTag(v), v.art ? ART.icon(v.art) : me(v.ok ? 'happy' : v.bad ? 'dizzy' : 'idle', v.ok || v.bad ? null : [0, -1]), h('h1', null, v.title), v.sub ? h('p', null, v.sub) : null));
   };
+  /** Reacciones en directo: cuatro botones que se pueden machacar. */
+  PADS.react = function (v, root, send) {
+    fill(root, h('div.react', null, h('h2', null, '¿Qué te parece?'), h('div.four', null, [['ja', 'Me parto'], ['love', 'Me encanta'], ['wow', '¿Perdona?'], ['zz', 'Zzz']].map(function (x) {
+      var b = h('button', { 'aria-label': x[1] }, ART.icon('r_' + x[0]), h('b', null, x[1])); b.addEventListener('pointerdown', press(function () { send(x[0]); buzz(15); b.classList.remove('hit'); void b.offsetWidth; b.classList.add('hit'); })); return b;
+    }))));
+  };
   PADS.choice = function (v, root, send) {
-    fill(root, h('div.choice', null, teamTag(v), title(v.title), h('div.list' + (v.options.length > 5 ? '.two' : ''), null, v.options.map(function (o, i) {
+    fill(root, h('div.choice', null, teamTag(v), title(v.title), h('div.list' + (v.cards ? '.two.hand' : v.options.length > 5 ? '.two' : ''), null, v.options.map(function (o, i) {
       return h('button', { style: { animationDelay: i * 0.03 + 's' }, onclick: function () { send(o.id); } }, o.mark != null ? h('em', { style: { backgroundColor: TP.MARKS[o.mark] } }, o.id) : o.color ? ART.who(o) : o.art ? ART.icon(o.art) : null, h('span', null, o.label, o.sub ? h('small', null, o.sub) : null));
     }))));
   };

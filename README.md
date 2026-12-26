@@ -1,6 +1,6 @@
 # TV Party
 
-57 minijuegos para jugar en familia en la tele, de 1 a 10 jugadores. Cada móvil es un mando: se entra escaneando un QR, sin instalar nada ni crear cuentas.
+62 minijuegos para jugar en familia en la tele, de 1 a 10 jugadores. Cada móvil es un mando: se entra escaneando un QR, sin instalar nada ni crear cuentas.
 
 ## Ponerlo en marcha
 
@@ -42,11 +42,20 @@ Hace falta un navegador equivalente a Chrome 68 o posterior: en LG, los modelos 
 
 ## Juegos
 
-### Palabras
+### Risas
 
-### Palabras
+Las respuestas salen de una en una en la tele y cada móvil reacciona en directo: las risas llenan el risómetro y puntúan.
 
-### Palabras
+| Juego | De qué va | Mando | Mín. |
+|---|---|---|---|
+| Frase loca | Completa la frase con la mayor tontería. Se vota la mejor | Teclado | 3 |
+| Carta ganadora | Una frase con un hueco y seis cartas absurdas. Suelta la más bestia | Cartas | 3 |
+| Bocadillos | Dos de vosotros salís en una viñeta. ¿Qué contesta el segundo? | Teclado | 3 |
+| Duelo de frases | Dos ingenios, una misma frase y el público decide quién gana | Teclado y votación | 3 |
+| El culebrón | Cada cual escribe un trozo sin ver el resto y alguien lee la historia en voz alta | Teclado | 3 |
+| Con sentimiento | Di una frase tonta como un pirata o en plan telenovela. ¿Lo pillarán? | Papel secreto y respuestas | 3 |
+| ¿A quién le pega? | ¿Quién de la familia haría eso? Señala sin piedad | Votación | 3 |
+| ¿Quién lo ha dicho? | Confesiones anónimas. Descubre de quién es cada una | Teclado y nombres | 3 |
 
 ### Palabras
 
@@ -95,10 +104,7 @@ Hace falta un navegador equivalente a Chrome 68 o posterior: en LG, los modelos 
 | Manos largas | Roba, vigila o trabaja. Todos eligen a la vez y nadie es de fiar | Objetivos | 3 |
 | Trola | Inventa una mentira creíble y descubre la verdad | Teclado | 2 |
 | El impostor | Todos saben la palabra secreta… menos uno, que disimula | Carta secreta | 3 |
-| Frase loca | Completa la frase con la mayor tontería. Se vota la mejor | Teclado | 3 |
-| ¿A quién le pega? | ¿Quién de la familia haría eso? Señala sin piedad | Votación | 3 |
 | Garabatos | Dibuja con el dedo en el móvil; sale en directo en la tele | Lienzo táctil | 2 |
-| ¿Quién lo ha dicho? | Confesiones anónimas. Descubre de quién es cada una | Teclado y nombres | 3 |
 | ¿Me conoces? | Una pregunta sobre alguien de la sala. ¿Sabes qué contestará? | Respuestas | 3 |
 
 ### Acción
@@ -240,7 +246,7 @@ Detrás de un proxy inverso hay que permitir WebSocket en `/ws` y reenviar `X-Fo
 - **Pantallas de tele** en `public/js/scenes.js` y **mandos** en `public/js/pads.js`. El código de la tele se mantiene en ES2017 por los navegadores de teles antiguas.
 
 ```bash
-npm test   # juega los 57 juegos enteros con bots, con 10 jugadores y con el mínimo
+npm test   # juega los 62 juegos enteros con bots, con 10 jugadores y con el mínimo
 ```
 
 Fuente Gabarito, con licencia OFL (texto en `public/fonts/`).

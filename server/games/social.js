@@ -1,6 +1,4 @@
 import BLUFF from '../content/bluff.js';
-import { QUIP, LIKELY } from '../content/prompts.js';
-import { likely as asked } from '../content/spoken.js';
 import { IMPOSTOR } from '../content/words.js';
 import { shuffle, sample, norm } from '../stage.js';
 
@@ -56,65 +54,6 @@ export const bluff = {
       for (const o of all) if (o.by.length) view.reveal.authors[o.id] = o.by;
       await g.show(view, 5000);
       await g.board();
-    }
-  },
-};
-
-export const quip = {
-  id: 'quip', name: 'Frase loca', min: 3, tag: 'Adivinar',
-  pitch: 'Completa la frase con la mayor tontería. Se vota la mejor.',
-  how: ['Todos contestáis a la misma frase.', 'Las respuestas salen sin nombre en la tele.', 'Vota la que más gracia te haga (la tuya no vale).'],
-  async run(g) {
-    const ps = g.deal('quip', QUIP, g.len(3, 4, 6));
-    for (const [i, prompt] of ps.entries()) {
-      g.round = [i + 1, ps.length];
-      const got = await g.ask({
-        ms: 75000, tv: { type: 'quiz', kicker: 'Escribe la mejor respuesta', text: prompt },
-        pad: { type: 'text', title: prompt, max: 80, area: true, button: 'Enviar' }, check: text(80),
-      });
-      if (got.size < 2) { await g.show({ type: 'big', title: 'Nos hemos quedado sin ideas', sub: 'Vamos con otra' }, 2500); continue; }
-      const cards = shuffle([...got]).map(([pid, a], k) => ({ id: 'c' + k, by: pid, label: a.v }));
-      const pub = cards.map(({ id, label }) => ({ id, label }));
-      const votes = await g.ask({
-        ms: 45000, tv: { type: 'quiz', kicker: 'Vota tu favorita', text: prompt, options: pub },
-        pad: (p) => ({ type: 'choice', title: 'Vota tu favorita', options: pub.filter((_, k) => cards[k].by !== p.id) }),
-        check: (p, v) => cards.some((c) => c.id === v && c.by !== p.id) && { v }, sent: '¡Votado!',
-      });
-      const picks = picksOf(votes);
-      const top = Math.max(0, ...cards.map((c) => (picks[c.id] || []).length));
-      const best = top ? cards.filter((c) => (picks[c.id] || []).length === top) : [];
-      for (const c of cards) g.award(g.players.find((p) => p.id === c.by), (picks[c.id] || []).length * 400 + (best.includes(c) ? 500 : 0));
-      await g.show({
-        type: 'quiz', kicker: 'Y la mejor es…', text: prompt, options: pub,
-        reveal: { correct: best.map((c) => c.id), picks, authors: Object.fromEntries(cards.map((c) => [c.id, [c.by]])) },
-      }, 8000, { type: 'wait', title: 'Resultados', sub: 'Mira la tele' });
-      await g.board();
-    }
-  },
-};
-
-export const likely = {
-  id: 'likely', name: '¿A quién le pega?', min: 3, tag: 'Adivinar',
-  pitch: '¿Quién de la familia haría eso? Señala sin piedad.',
-  how: ['La tele plantea una situación.', 'Vota a quien más le pegue (puedes votarte).', 'Puntúas si coincides con la mayoría.'],
-  async run(g) {
-    const ps = g.deal('likely', LIKELY, g.len(5, 8, 12));
-    for (const [i, what] of ps.entries()) {
-      g.round = [i + 1, ps.length];
-      const q = asked(what);
-      const opts = playerOpts(g.active);
-      const votes = await g.ask({
-        ms: 25000, tv: { type: 'quiz', kicker: 'Vota en el móvil', text: q, options: opts },
-        pad: { type: 'choice', title: q, options: opts }, check: (p, v) => opts.some((o) => o.id === v) && { v }, sent: '¡Votado!',
-      });
-      const picks = picksOf(votes);
-      const top = Math.max(0, ...Object.values(picks).map((x) => x.length));
-      const best = Object.keys(picks).filter((k) => picks[k].length === top);
-      for (const k of best) for (const pid of picks[k]) g.award(g.players.find((p) => p.id === pid), 500);
-      await g.show({ type: 'quiz', kicker: 'La familia ha hablado', text: q, options: opts, reveal: { correct: best, picks } }, 6000, (p) => ({
-        type: 'wait', title: best.includes(p.id) ? '¡Te ha tocado!' : 'Resultado', sub: best.includes(votes.get(p.id)?.v) ? 'Coincides con la mayoría: +500' : 'Mira la tele', ok: best.includes(votes.get(p.id)?.v),
-      }));
-      if ((i + 1) % 4 === 0 && i + 1 < ps.length) await g.board();
     }
   },
 };

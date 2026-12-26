@@ -78,7 +78,7 @@ class Room {
     this.hub = hub; this.dud = new Set(); // vídeos que no se dejan ver aquí
     this.code = code; this.speed = hub.speed;
     this.tvToken = token(); this.tv = null; this.players = [];
-    this.phase = 'lobby'; this.selected = GAMES[0].id;
+    this.phase = 'lobby'; this.selected = 'boggle'; // se puede jugar sin compañía
     this.opts = { len: 1, kids: false, sound: 2, host: true }; // sonido: 0 nada, 1 sin música, 2 todo
     this.stage = null; this.tvView = null; this.decks = new Map(); this.marathon = null; this.played = [];
     this.emptyAt = 0; this.seq = 0; this.king = null; this.clown = null;

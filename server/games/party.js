@@ -135,7 +135,7 @@ export const penalty = {
 
 // ---------- quién lo ha dicho ----------
 export const whosaid = {
-  id: 'whosaid', name: '¿Quién lo ha dicho?', min: 3, tag: 'Adivinar',
+  id: 'whosaid', name: '¿Quién lo ha dicho?', min: 3, tag: 'Risas',
   pitch: 'Confesiones anónimas. Descubre de quién es cada una.',
   how: ['Todos contestáis a la misma pregunta, con la verdad.', 'Las respuestas salen una a una, sin nombre.', 'Suma por acertar de quién es, y por despistar a los demás.'],
   async run(g) {

@@ -46,27 +46,100 @@
   // ---------- pantallas de texto ----------
   S.intro = function (v, root) {
     var g = TV.game(v.game); TV.flood(g.color);
-    fill(root, ART.rays(), h('div.intro', null, ART.icon(g.id), h('div', null, h('h1', null, g.name), h('ol', null, g.how.map(function (t, i) { return h('li', { style: { animationDelay: 0.25 + i * 0.14 + 's' } }, h('b', null, i + 1), h('span', null, t)); })))));
+    fill(root, ART.rays(), h('div.intro', null, ART.icon(g.id), h('div', null, h('h1', null, FX.words(g.name, 0.25)), h('ol', null, g.how.map(function (t, i) { return h('li', { style: { animationDelay: 0.25 + i * 0.14 + 's' } }, h('b', null, i + 1), h('span', null, t)); })))));
+    var tm = setTimeout(function () { var i = root.querySelector('.intro .art'); FX.ring(i, '#fff', 24); FX.burst(i, { n: 34, colors: ['#fff', INK, g.color], v: 62 }); }, 330);
+    return { stop: function () { clearTimeout(tm); } };
   };
-  S.big = function (v, root) { fill(root, h('div.big', null, v.art ? ART.icon(v.art) : v.ids ? h('div.trio', null, v.ids.slice(0, 5).map(function (i) { return who(i, 'happy'); })) : null, h('h1', null, v.title), v.sub ? h('p', null, v.sub) : null)); };
+  S.big = function (v, root) { fill(root, h('div.big', null, v.art ? ART.icon(v.art) : v.ids ? h('div.trio', null, v.ids.slice(0, 5).map(function (i) { return who(i, 'happy'); })) : null, h('h1', null, FX.words(v.title)), v.sub ? h('p', null, v.sub) : null)); };
   S.order = function (v, root) { fill(root, h('div.big', null, h('h1', null, v.title), h('p', null, v.sub), h('ol.turns', null, v.ids.map(function (i, k) { return h('li', null, h('em', null, k + 1), who(i), P(i).name); })))); };
 
   S.quiz = function (v, root) {
     var r = v.reveal, n = v.options ? v.options.length : 0;
     if (r) { if (r.correct.length) SFX.play('good'); else if (r.out && r.out.length) SFX.play('bad'); }
     fill(root, v.score ? versus(v.score) : null, h('div.quiz' + (n ? n > 6 ? '.many' : '' : '.solo') + (v.score ? '.team' : ''), null, h('p.kicker', null, v.kicker),
-      h('div.ask', null, v.art ? ART.icon(v.art) : null, h('h1' + (v.big ? '.huge' : v.text.length > 90 ? '.long' : ''), null, blanks(v.text))),
+      h('div.ask', null, v.star ? who(v.star, r ? 'happy' : 'wow', 'star') : v.art ? ART.icon(v.art) : null, h('h1' + (v.big ? '.huge' : v.text.length > 90 ? '.long' : ''), null, r ? blanks(v.text) : blanks(v.text, true))),
       n ? h('div.opts.n' + (n <= 4 ? 4 : n <= 6 ? 6 : 10), null, v.options.map(function (o, i) {
         var ok = r && r.correct.indexOf(o.id) >= 0, off = r && (r.correct.length ? !ok : r.out && r.out.indexOf(o.id) < 0), picks = r && r.picks[o.id], by = r && r.authors && r.authors[o.id];
         return h('div.opt' + (r ? '' : '.in') + (ok ? '.ok' : '') + (off ? '.off' : ''), { style: { animationDelay: i * 0.05 + 's' } },
           o.mark != null ? h('em', { style: { backgroundColor: TP.MARKS[o.mark] } }, o.id) : o.color ? ART.who(o, ok ? 'happy' : 'idle') : null,
-          h('span.lab', null, o.label, by ? h('small', null, by.map(function (i) { return P(i).name; }).join(' y ')) : null),
+          h('span.lab', null, o.label, by ? h('small', null, by.map(function (i) { return P(i).name; }).join(', ')) : null),
           r && r.team ? h('span.marks', { style: { '--a': GOLD } }, [0, 1].map(function (t) { return r.team[t] === o.id ? ART.icon(t ? 'moon' : 'sun') : null; })) : null,
           picks && picks.length ? h('span.faces', null, picks.map(function (i) { return who(i, r.correct.length ? (ok ? 'happy' : 'sad') : 'wow'); })) : null);
       })) : null));
+    if (r && r.correct.length) return cheer(root, r, v.options);
   };
+  /** Al destaparse la buena: destello en la respuesta y un cometa hasta cada persona que ha acertado. */
+  function cheer(root, r, options) {
+    var tm = setTimeout(function () {
+      var ok = root.querySelector('.opt.ok'), hit = []; r.correct.forEach(function (o) { (r.picks[o] || []).forEach(function (id) { hit.push(id); }); });
+      if (ok) { FX.ring(ok, TV.accent(), 20); FX.burst(ok, { n: hit.length || r.team ? 30 : 8, wide: true, v: 40 }); }
+      if (!hit.length && !r.team) FX.quake();
+      hit.slice(0, 10).forEach(function (id, i) { var to = TV.seat(id); FX.fly(root.querySelector('.opt.ok [data-p="' + id + '"]') || ok, to, P(id).color, function () { FX.burst(to, { n: 9, v: 24, colors: [P(id).color, '#fff', INK], s: 0.7 }); FX.restart(to, 'hopp'); }, i * 0.07); });
+    }, 260);
+    return { stop: function () { clearTimeout(tm); } };
+  }
   /** El hueco de «___» se dibuja como una raya limpia. */
-  function blanks(t) { var out = []; t.split('___').forEach(function (s, i) { if (i) out.push(h('i.blank')); out.push(s); }); return out; }
+  function blanks(t, kinetic, put) { var out = [], n = 0; t.split('___').forEach(function (s, i) { if (i) out.push(put ? h('mark.put', null, put) : h('i.blank')); if (kinetic) { FX.words(s, n * 0.045).forEach(function (w) { out.push(w); }); n += s.split(' ').length; } else out.push(s); }); return out; }
+
+  // ---------- frases para reírse ----------
+  /** Risómetro: sube con cada persona que se ríe, y las caras de la gente salen volando. */
+  function meter(root, v, box) {
+    var fillEl = h('i'), face = h('span.mface', null, ART.icon('r_zz')), best = 0, el = h('div.meter', null, h('div.tube', null, fillEl), face), flying = 0; root.appendChild(el);
+    function set(n) { var f = v.of ? n / v.of : 0; fillEl.style.transform = 'scaleY(' + f + ')'; var k = f >= 0.6 ? 2 : f > 0 ? 1 : 0; if (k > best) { best = k; fill(face, ART.icon(k === 2 ? 'r_ja' : 'r_love')); FX.restart(face, 'pop'); } }
+    return function (m) {
+      if (m.k === 'react') {
+        set(m.n); SFX.play(m.e === 'zz' ? 'move' : 'pop2'); FX.restart(box, 'jolt'); var seat = TV.seat(m.id); FX.restart(seat, 'hopp');
+        if (flying > 16) return true; var a = FX.at(seat), e = ART.icon('r_' + m.e, 'float'); if (!a) return true; flying++;
+        e.style.left = a.x + 'px'; e.style.top = a.y - a.h + 'px'; e.style.setProperty('--dx', (Math.random() * 14 - 7) + 'rem'); e.style.setProperty('--r', (Math.random() * 50 - 25) + 'deg'); document.body.appendChild(e); setTimeout(function () { document.body.removeChild(e); flying--; }, 1700); return true;
+      }
+      if (m.k === 'laughs') { var f = m.of ? m.n / m.of : 0; if (f >= 0.6) { SFX.play('goal'); FX.burst(box, { n: 60, wide: true, v: 70 }); FX.quake(); } else if (!m.n) { SFX.play('bad'); box.classList.add('sink'); } else FX.burst(box, { n: 18, wide: true }); return true; }
+    };
+  }
+  var steps = function (s) { return s ? h('p.kicker', null, s[0] + ' de ' + s[1]) : null; };
+  /** Una ocurrencia a solas en el escenario, en una carta o dentro del hueco de la frase. */
+  S.punch = function (v, root) {
+    var b = v.fill ? h('div.slam', null, h('h1' + (v.text.length + v.fill.length > 80 ? '.long' : ''), null, blanks(v.text, false, v.fill))) : h('div.slam', null, h('h1' + (v.card.length > 44 ? '.long' : ''), null, v.card));
+    var tilt = v.step && v.step[0] % 2 ? -1.6 : 1.4; b.style.setProperty('--t', tilt + 'deg');
+    fill(root, h('div.punch' + (v.fill ? '.filled' : ''), null, steps(v.step), v.fill ? null : h('h2', null, blanks(v.text)), b)); SFX.play('smack');
+    var tm = setTimeout(function () { FX.ring(b, TV.accent(), 26); }, 180), rt = meter(root, v, b); return { rt: rt, stop: function () { clearTimeout(tm); } };
+  };
+  /** Viñeta con dos personas de la sala: una ya ha hablado y la otra contesta. */
+  S.comic = function (v, root) {
+    var reply = v.card ? h('p.bub.b2.slam2', null, v.card) : h('p.bub.b2.dots', null, h('i'), h('i'), h('i'));
+    var act = function (id, cls, mood) { return h('div.actor.' + cls, null, who(id, mood), h('b', null, P(id).name)); }, b;
+    fill(root, h('div.comic', null, h('div.cell', null, h('span.where', null, v.at), ART.icon(v.art, 'prop'), h('i.ground'), act(v.a, 'a1', v.card ? 'wow' : 'smile'), act(v.b, 'a2', v.card ? 'happy' : 'idle'), h('p.bub.b1', null, v.line), b = reply), v.card ? steps(v.step) : h('p.kicker', null, '¿Qué contesta ' + P(v.b).name + '? Escríbelo en el móvil')));
+    if (!v.card) return; SFX.play('smack'); return { rt: meter(root, v, b) };
+  };
+  /** Cara a cara: dos respuestas enfrentadas y los votos cayendo a cada lado. */
+  S.faceoff = function (v, root) {
+    var r = v.reveal, total = r ? keys(r.picks).reduce(function (n, k) { return n + r.picks[k].length; }, 0) : 0;
+    var side = function (o, i) {
+      var win = r && r.correct.length === 1 && r.correct[0] === o.id, n = r ? (r.picks[o.id] || []).length : 0;
+      return h('div.side2.v' + i + (r ? '.still' : '') + (win ? '.win' : r && r.correct.length === 1 ? '.lose' : ''), null, h('div.shot', null, h('h1' + (o.label.length > 34 ? '.long' : ''), null, o.label)),
+        r ? h('div.votes', null, h('b', null, total ? Math.round(n / total * 100) + ' %' : '0 %'), h('span.faces', null, (r.picks[o.id] || []).map(function (id, k) { var e = who(id, 'happy'); e.style.animationDelay = 0.25 + k * 0.12 + 's'; return e; }))) : null,
+        r ? h('p.auth', null, who(r.authors[o.id][0], win ? 'happy' : 'sad'), P(r.authors[o.id][0]).name) : null);
+    };
+    var kids = []; v.options.forEach(function (o, i) { if (i) kids.push(h('span.vs', null, ART.icon('spark'), h('b', null, 'vs'))); kids.push(side(o, i)); });
+    fill(root, h('div.faceoff.x' + v.options.length, null, h('p.kicker', null, 'Duelo ' + v.step[0] + ' de ' + v.step[1] + (v.vote ? '. ¡Votad!' : '')), h('h2', null, r || v.vote ? v.text : FX.words(v.text)), h('div.ring2' + (v.vote ? '.set' : ''), null, kids), v.sweep ? h('span.stamp', null, 'Paliza') : null));
+    var tm; if (!r && !v.vote) { SFX.play('whoosh'); tm = setTimeout(function () { SFX.play('hit'); FX.burst(root.querySelector('.vs'), { n: 30, colors: ['#FFC02E', '#fff', INK], v: 60 }); FX.quake(); }, 720); }
+    else if (r) { SFX.play(v.sweep ? 'win' : 'good'); tm = setTimeout(function () { var w = root.querySelector('.win .shot'); if (w) { FX.ring(w, TV.accent(), 22); FX.burst(w, { n: v.sweep ? 80 : 36, wide: true, v: 62 }); } if (v.sweep) FX.quake(true); }, 650); }
+    return { stop: function () { clearTimeout(tm); } };
+  };
+  /** El culebrón: la historia sale trozo a trozo mientras alguien la lee. */
+  S.saga = function (v, root) {
+    var size = v.lines.reduce(function (n, l) { return n + Math.ceil((l.pre.length + l.text.length) / 38); }, 0), list = h('ol.tale' + (size > 9 ? '.tight' : '')), put = function (l, i) { list.appendChild(h('li' + (i === v.lines.length - 1 ? '.end' : ''), null, h('span', null, l.pre), h('b', null, FX.words(l.text, 0.15)))); }, n = v.upto;
+    if (!n) { fill(root, h('div.big', null, who(v.reader, 'wow'), h('h1', null, FX.words('Lee ' + P(v.reader).name)), h('p', null, 'En voz alta y ' + v.voice))); SFX.play('drum'); return; }
+    v.lines.slice(0, n).forEach(put); var box = h('div.book', null, list);
+    fill(root, h('div.saga', null, h('div.reader', null, who(v.reader, 'wow'), h('b', null, P(v.reader).name), h('small', null, v.voice)), box)); var rt = meter(root, v, box);
+    return { rt: function (m) { if (m.k === 'line') { while (n < m.n) put(v.lines[n], n++); SFX.play('flip'); return; } rt(m); } };
+  };
+  /** Veredicto: foco, sello y las caras de quienes han señalado. */
+  S.verdict = function (v, root) {
+    var n = 0, stamp, mine = v.ids.slice(0, 3); mine.forEach(function (id) { n += (v.picks[id] || []).length; });
+    fill(root, h('div.verdict' + (mine.length > 1 ? '.tie' : ''), null, h('i.beam'), h('h2', null, v.text), h('div.trio.w' + mine.length, null, mine.map(function (id) { return h('div', null, who(id, v.stamp === 'Y lo reconoce' ? 'happy' : 'wow'), h('b', null, P(id).name)); })), stamp = h('span.stamp', null, v.stamp),
+      h('div.jury', null, keys(v.picks).filter(function (k) { return mine.indexOf(k) >= 0; }).reduce(function (l, k) { return l.concat(v.picks[k]); }, []).map(function (id, i) { var e = who(id, 'happy'); e.style.animationDelay = 1 + i * 0.09 + 's'; return e; }), h('b', null, n + (n === 1 ? ' voto' : ' votos')))));
+    SFX.play('drum'); var tm = setTimeout(function () { SFX.play('smack'); FX.quake(true); FX.burst(stamp, { n: 44, wide: true, v: 64 }); }, 780); return { stop: function () { clearTimeout(tm); } };
+  };
 
   S.numbers = function (v, root) {
     SFX.play('good');
@@ -91,7 +164,8 @@
     }));
     fill(root, h('div.board', null, v.say ? h('p.say', null, v.say) : null, list));
     tm = setTimeout(function () {
-      SFX.play('board'); els.forEach(function (e) { e.el.style.transform = 'translateY(' + e.y + 'rem)'; e.bar.style.transform = 'scaleX(' + e.b / max + ')'; });
+      SFX.play('board'); var top = els[0], up = old[0] !== v.rows[0]; if (up) setTimeout(function () { if (!top.el.parentNode || !top.el.isConnected) return; var w = top.el.querySelector('.who'); FX.ring(w, P(v.rows[0].id).color, 12); FX.burst(w, { n: 40, v: 55 }); }, 900);
+      els.forEach(function (e) { e.el.style.transform = 'translateY(' + e.y + 'rem)'; e.bar.style.transform = 'scaleX(' + e.b / max + ')'; });
       (function f(t) { raf = requestAnimationFrame(f); if (!t) return; t0 = t0 || t; var k = Math.min(1, (t - t0) / 900), q = 1 - Math.pow(1 - k, 3); els.forEach(function (e) { e.num.textContent = Math.round(e.a + (e.b - e.a) * q); }); if (k === 1) cancelAnimationFrame(raf); })();
     }, 500);
     return { stop: function () { clearTimeout(tm); cancelAnimationFrame(raf); } };
@@ -113,8 +187,8 @@
         h('small', null, champ ? 'Gana el maratón' : win[0] && !win[0].score ? 'Nadie ha puntuado' : win.length > 1 ? 'Ganan' : 'Gana'), h('h1' + (win.length > 1 ? '.long' : ''), null, (!champ && win[0] && !win[0].score ? 'Empate a cero' : names.join(', ')) || 'Nadie'), win[0] ? h('p', null, note(win[0]) + (champ ? '' : '  ·  +' + win[0].stars + ' estrellas')) : null),
       rest.length ? h('ol', null, rest.map(function (r, i) { return h('li', { style: { animationDelay: 0.5 + i * 0.07 + 's' } }, h('em', null, r.place), who(r.id, 'smile'), h('span', null, P(r.id).name), h('b', null, champ ? r.stars : r.score)); })) : null));
     root.appendChild(h('p.after', null, v.marathon && v.marathon.left ? 'Maratón: ' + (v.marathon.left === 1 ? 'queda un juego' : 'quedan ' + v.marathon.left + ' juegos') + '. El siguiente empieza enseguida' : 'Repetid o cambiad de juego desde el móvil'));
-    var w = h('div.confetti'); root.appendChild(w);
-    for (var i = 0; i < 40; i++) w.appendChild(h('i' + ['.a', '.b', '.c'][i % 3], { style: { left: i * 2.5 + Math.random() * 2 + '%', animationDelay: Math.random() * 1.8 + 's', animationDuration: 2.8 + Math.random() * 2 + 's', backgroundColor: ['#fff', '#15151F', '#FF5D5D', '#4C9BFF', '#2FBF71', '#A583FF'][i % 6] } }));
+    var shots = 0, iv, tm = setTimeout(function bang() { FX.cannons(); shots++; }, 900); iv = setInterval(function () { if (shots++ < 5) FX.cannons(); else clearInterval(iv); }, 3200);
+    return { stop: function () { clearTimeout(tm); clearInterval(iv); } };
   };
 
   // ---------- equipos ----------
@@ -125,7 +199,7 @@
         h('div.crew', null, keys(v.teams).filter(function (id) { return v.teams[id] === t; }).map(function (id) { return h('span', null, who(id, v.win === t ? 'happy' : v.win >= 0 ? 'sad' : 'smile'), P(id).name); })));
     })));
   };
-  S.turn = function (v, root) { fill(root, versus(v.score, v.team), h('div.big', null, who(v.id, 'smile'), h('h1', null, 'Turno de ' + P(v.id).name), h('p', null, v.sub))); };
+  S.turn = function (v, root) { fill(root, v.score ? versus(v.score, v.team) : null, h('div.big', null, who(v.id, 'smile'), h('h1', null, 'Turno de ' + P(v.id).name), h('p', null, v.sub))); };
   S.guessing = function (v, root) {
     var score = h('div'), log = h('ul.log'), n = h('strong', null, '0'), good = 0;
     function put(e) { if (e.kind === 'ok') { good++; n.textContent = good; } log.insertBefore(h('li.' + e.kind, null, h('span', null, e.w), h('small', null, { ok: 'acertada', pass: 'pasada', foul: 'falta' }[e.kind])), log.firstChild); }

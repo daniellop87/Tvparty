@@ -37,6 +37,12 @@ export const LINES = {
   champ: ['¡{a} gana el maratón! Hacedle un pasillo.', '¡Se acabó el maratón! ¡Menuda fiesta!'],
   rush: ['¡Hora loca! ¡Todo vale doble!'],
   hello: ['¡Bienvenidos a la fiesta! Sacad el móvil y escanead el código.'],
+  // El risómetro.
+  funny: ['<laugh> Vale, | esa ha sido muy buena.', '¡Se me caen las lágrimas! <laugh>', '¡Sala en pie! | Bueno, | en el sofá.', '<laugh> Perdón. | Es que no puedo.', '¡Eso merece un marco!', '¿Quién ha escrito esto? | Que se lo mire.', '<laugh> ¡Pero qué barbaridad!', '¡El risómetro echa humo!'],
+  flat: ['<sigh> Silencio. | He oído un grillo.', 'Bueno. | La intención es lo que cuenta.', 'Esa la reímos mañana.', 'Alguien ha tosido. | Lo cuento como risa.', 'Esa ha caído a plomo. | Pero con dignidad.', 'Vale. | Hacemos como que no la hemos leído.'],
+  sweep: ['¡Paliza! | Que alguien llame a una ambulancia.', '¡Todos los votos! | Eso no es ganar, eso es abusar.', '¡Pleno al mismo lado! | Qué momento.', '¡{a} arrasa!'],
+  unison: ['¡Por unanimidad! | Ni un juicio tan rápido.', 'Todos a la vez. | Eso es que os conocéis.', 'Qué unión. | Qué pena que sea para esto.'],
+  confess: ['¡Confesión voluntaria! | Así da gusto.', '<laugh> Se ha votado sin pestañear.', 'Quien se señala, se ahorra el disgusto.'],
   // Momentos sin protagonista, y charla mientras se juega.
   go: ['¡Empezamos!', '¡Vamos allá!', '¡Dentro juego!', '¡Atentos, que arranca!', '¡A jugar! Y que gane el mejor, o el que tenga más suerte.', '¡Que empiece el espectáculo!', '¡Manos al móvil!', '¡Ya estamos en marcha!', 'A ver, | manos calientes, móvil cargado… | ¡y vamos!'],
   round: ['¡Siguiente ronda!', 'Vamos con otra.', 'Otra más, que esto va rápido.', 'Seguimos. No os relajéis.', '¡Nueva ronda! Aún se puede remontar.', '¡Otra, otra!', 'Y vamos con la siguiente.', 'Esto no para.', '¿Listos? Pues otra.', 'Venga, | otra.', 'Bueno. | Borrón y cuenta nueva.'],

@@ -32,6 +32,7 @@
     win: function () { run([523, 523, 523, 698, 880, 1047], 0.13, 0.35, 'square'); }, goal: function () { run([523, 659, 784, 1047, 784, 1047], 0.09, 0.25, 'square'); },
     simon: function (i) { note([330, 440, 554, 659][i], 0, 0.3, 'triangle', 0.3); },
   };
+  fx.pop2 = function () { var f = 420 + Math.random() * 380; note(f, 0, 0.07, 'sine', 0.13, f * 1.6); };
   fx.flip = function () { note(520, 0, 0.05, 'triangle', 0.12); };
   fx.whoosh = function () { note(300, 0, 0.35, 'sine', 0.1, 900); }; fx.splat = function () { noise(0.22, 0.8); note(180, 0, 0.18, 'sine', 0.3, 60); };
   fx.smack = function () { noise(0.07, 1); note(900, 0, 0.05, 'square', 0.12, 200); }; fx.kiss = function () { note(700, 0, 0.12, 'sine', 0.2, 1500); };
@@ -94,9 +95,9 @@
   function pump() {
     if (!song || !ctx || ctx.state !== 'running') return;
     if (next < ctx.currentTime - 0.3) next = ctx.currentTime + 0.05;
-    while (next < ctx.currentTime + 0.28) { var S = SONGS[song], len = 15 / (S.bpm * hurry); beat(S, step, next + (step % 2 ? S.swing * len : 0), len); next += len; step++; }
+    while (next < ctx.currentTime + 0.28) { var S = SONGS[song], len = 15 / (S.bpm * hurry); beat(S, step, next + (step % 2 ? S.swing * len : 0), len); if (onbeat && step % 4 === 0) setTimeout(onbeat, Math.max(0, (next - ctx.currentTime) * 1000), step / 4); next += len; step++; }
   }
-  var tape = null, faded = [];
+  var tape = null, faded = [], onbeat = null;
   function fade(a) { faded.push(a); var iv = setInterval(function () { a.volume = Math.max(0, a.volume - 0.06); if (a.volume <= 0) { clearInterval(iv); a.pause(); a.removeAttribute('src'); faded.splice(faded.indexOf(a), 1); } }, 40); }
   function tapeVol() { return Math.min(1, (SONGS[want] ? SONGS[want].vol : 0.4) * 0.9) * (talking ? 0.3 : 1); }
   function level() { if (!ctx) return; var v = song ? SONGS[song].vol * (talking ? 0.3 : 1) : 0; bus.gain.cancelScheduledValues(ctx.currentTime); bus.gain.setTargetAtTime(v, ctx.currentTime, song ? 0.08 : 0.12); if (tape) tape.volume = tapeVol(); if (floor) floor.gain.setTargetAtTime(talking ? 0.25 : 0.9, ctx.currentTime, 0.08); if (disc) disc.volume = talking ? 0.3 : 0.9; }
@@ -207,6 +208,7 @@
   function hush() { line = []; if (voice) { voice.onended = voice.onerror = null; voice.pause(); } if (over) over(); }
 
   window.SFX = {
+    onbeat: function (f) { onbeat = f; },
     play: function (n, a) { var now = Date.now(); if (n !== 'simon' && now - (last[n] || 0) < 60) return; last[n] = now; if (!on || !ctx || ctx.state !== 'running') return; if (bufs[n]) clip(bufs[n]); else fx[n](a); },
     loud: function () { return on; }, unlock: unlock, ready: function () { return !!ctx && ctx.state === 'running'; },
     /** 0 nada, 1 sin música, 2 todo. */

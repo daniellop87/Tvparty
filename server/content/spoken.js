@@ -5,11 +5,14 @@ import BLUFF from './bluff.js';
 import { SURVEY } from './teams.js';
 import { LIKELY, QUIP } from './prompts.js';
 import { SECRETS } from './party.js';
+import { CLASH, BLANKS, COMICS } from './laughs.js';
 
 export const likely = (x) => `¿Quién tiene más pinta de ${x}?`;
+/** Una viñeta: el sitio, una pausa y lo que dice quien habla primero. */
+export const scene = ([where, line]) => `${where}. | ${line}`;
 /** En los huecos se oye un pitido. */
 export const aloud = (t) => t.replace(/_{3}/g, 'bip');
-export const QUESTIONS = new Set([...[...TRIVIA, ...ESTIMATE, ...BLUFF, ...SURVEY].map((q) => q[0]), ...QUIP, ...LIKELY.map(likely), ...SECRETS].map(aloud));
+export const QUESTIONS = new Set([...[...TRIVIA, ...ESTIMATE, ...BLUFF, ...SURVEY].map((q) => q[0]), ...QUIP, ...LIKELY.map(likely), ...SECRETS, ...CLASH, ...BLANKS, ...COMICS.map(scene)].map(aloud));
 /** La solución, en voz alta. */
 export const solution = (x) => { const t = String(x).replace(/[.]$/, ''); return `${t[0].toLocaleUpperCase('es')}${t.slice(1)}.`; };
 export const SOLUTIONS = new Set([...TRIVIA, ...BLUFF].map((q) => solution(q[1])));
