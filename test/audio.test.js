@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { EventEmitter } from 'node:events';
 import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
@@ -10,6 +11,7 @@ process.env.AUDIO_DIR = dir;
 const { catalog, hash } = await import('../server/audio.js');
 const { record, writeManifest } = await import('../scripts/audio.mjs');
 const { client, Voice } = await import('../server/voice.js');
+const { Local } = await import('../server/local-voice.js');
 const { cut, split } = await import('../server/pieces.js');
 const { LINES } = await import('../server/content/host.js');
 const { createServer } = await import('../server/index.js');
@@ -84,6 +86,18 @@ test('el presentador graba cada frase una sola vez y respeta el tope diario', as
   assert.equal(await v.speak('Una frase bastante más larga que el tope'), null); assert.equal(f.seen.length, 2); await f.close();
   const g = await fake((res) => res.writeHead(401, { 'content-type': 'application/json' }).end('{"detail":{"status":"invalid_api_key","message":"mal"}}'));
   const w = new Voice({ call: g.call, dir, voice: 'x', log() {} }); assert.equal(await w.speak('uno'), null); assert.equal(await w.speak('dos'), null); assert.equal(g.seen.length, 1); await g.close();
+});
+
+test('la voz gratuita guarda cada frase, atiende primero lo urgente y no rompe nada si se cae', async () => {
+  const w = new EventEmitter(), asked = []; let hold = null;
+  w.send = (m) => { asked.push(m.text); hold = () => { fs.writeFileSync(m.file, 'x'); w.emit('message', { id: m.id }); }; };
+  const v = new Local({ dir, voice: 'mujer', log() {}, start: async () => w });
+  assert.equal(await v.say('Aún no está'), null); await v.open(); v.stock = () => {}; w.emit('message', { ready: true });
+  v.learn('LUCÍA', true); await new Promise((r) => setTimeout(r, 20)); const warm = asked.length; assert.equal(warm, 1); assert.match(asked[0], /Lucía/);
+  const p = v.say('Leo le roba +350'); hold(); assert.equal(asked[1], 'Leo le roba más 350'); hold(); const [c] = await p; assert.match(c.file, /^local-mujer-[\w-]+\.mp3$/);
+  assert.deepEqual(await v.say('Leo le roba +350'), [c]); assert.equal(asked.filter((t) => /roba/.test(t)).length, 1);
+  assert.ok(v.queue.every((j) => !/\{|^!/.test(j.text)));
+  v.falls = 9; const q = v.say('Se cae'); w.emit('exit'); assert.equal(await q, null); assert.equal(await v.say('Otra'), null);
 });
 
 test('con alguien nuevo solo se graba su nombre', async () => {

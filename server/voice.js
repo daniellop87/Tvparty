@@ -68,6 +68,8 @@ export class Voice {
     })().finally(() => this.busy.delete(name)));
     return this.busy.get(name);
   }
+  /** Deja el nombre grabado en cuanto se sabe. */
+  learn(name) { this.say(name, [{ text: name, name: true, gap: 0 }]); }
   /** Para la partida: nunca falla. Sin voz disponible devuelve null y habla la tele. */
   async speak(text, pieces) { return (await this.say(text, pieces))?.[0].file ?? null; }
   /** Igual, por trozos: [{ file, gap }]. Si la frase entera ya está grabada, se usa esa, que suena mejor. */

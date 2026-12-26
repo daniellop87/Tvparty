@@ -9,6 +9,7 @@ import QRCode from 'qrcode';
 import './env.js';
 import { AUDIO_DIR } from './audio.js';
 import { fromEnv } from './voice.js';
+import { free } from './local-voice.js';
 import { serve as song } from './songs.js';
 import { Hub } from './room.js';
 
@@ -148,7 +149,7 @@ export function createServer({ speed = 1, voice = null } = {}) {
 
 if (process.argv[1] && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const port = Number(process.env.PORT) || 3000;
-  const { server, wss } = createServer({ voice: fromEnv() });
+  const { server, wss } = createServer({ voice: fromEnv() || free() });
   server.listen(port, () => {
     const url = process.env.PUBLIC_URL || `http://${lanAddress()}:${port}`;
     console.log(`\n  TV Party en marcha\n\n  Abre esto en la tele:  ${url}\n  Los móviles entran escaneando el QR que aparece en pantalla.\n`);

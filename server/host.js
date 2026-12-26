@@ -9,7 +9,7 @@ import { SURVEY } from './content/teams.js';
 
 const pick = (l) => l[randomInt(l.length)];
 const QUESTIONS = new Set([...TRIVIA, ...ESTIMATE, ...SURVEY].map((q) => q[0])); // sin nombres de nadie, aunque alguien se llame Luna
-const WAIT = 2500; // si la voz tarda más, la frase sale sin ella: un chiste tarde no es un chiste
+const WAIT = 2500; // (la gratuita pide algo más en `wait`) si la voz tarda más, la frase sale sin ella: un chiste tarde no es un chiste
 
 export class Host {
   constructor(room, voice) { this.room = room; this.voice = voice; this.until = 0; this.recent = []; this.last = {}; this.hits = []; }
@@ -30,7 +30,7 @@ export class Host {
     if (!this.on || (prio < 2 && Date.now() < this.until)) return;
     this.until = Math.max(Date.now(), prio > 1 ? this.until : 0) + (1800 + text.length * 62) / this.room.speed;
     let clips = null; if (pieces === undefined && !QUESTIONS.has(text)) pieces = split(text, this.room.players.map((p) => p.name));
-    if (this.voice && this.room.audible && this.room.opts.sound) clips = await Promise.race([this.voice.say(text, pieces), new Promise((r) => { setTimeout(r, WAIT, null).unref(); })]);
+    if (this.voice && this.room.audible && this.room.opts.sound) clips = await Promise.race([this.voice.say(text, pieces), new Promise((r) => { setTimeout(r, this.voice.wait || WAIT, null).unref(); })]);
     if (!this.on || (view && this.room.tvView !== view)) return;
     this.room.tv.send({ t: 'say', text, clips: clips ? clips.map((c) => ({ u: `/audio/${c.file}`, g: c.gap })) : undefined, quiet, queue: prio > 1 || undefined });
   }
@@ -81,7 +81,7 @@ export class Host {
   out(p) { this.maybe(2, 'out', { a: p.name }); }
   late(p) { if (this.room.tvView?.type !== 'listen') this.say('late', { a: p.name }); }
   /** Deja el nombre grabado en cuanto se sabe, para que la primera frase no llegue tarde. */
-  learn(p) { if (this.on && this.voice && this.room.audible && this.room.opts.sound) this.voice.say(p.name, [{ text: p.name, name: true, gap: 0 }]); }
+  learn(p) { if (this.on && this.voice && this.room.audible && this.room.opts.sound) this.voice.learn(p.name, this.room.opts.kids); }
   join(p) { this.learn(p); this.say('join', { a: p.name }, 2); }
   thrown(a, b) {
     const now = Date.now(); this.hits = this.hits.filter((x) => now - x.at < 9000).concat({ at: now, to: b.id });

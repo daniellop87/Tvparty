@@ -157,14 +157,16 @@ Hace falta un navegador equivalente a Chrome 68 o posterior: en LG, los modelos 
 
 Un micrófono con pajarita comenta la partida y se mete con vosotros por vuestro nombre: quién entra, quién acierta en solitario, quién tarda, quién falla el penalti, quién gana. Se quita desde el móvil con el interruptor «Presentador», y en modo peques es más amable.
 
-Con una clave de [ElevenLabs](https://elevenlabs.io) habla con voz de verdad:
+**Voz gratuita, de serie**: habla con [Supertonic 3](https://github.com/supertone-inc/supertonic), una voz neuronal con acento de España que funciona dentro del servidor, sin claves y sin enviar los nombres a nadie. La primera vez se baja sola (130 MB, en la carpeta de audio; hacen falta `tar` y `bzip2`). Cada frase se guarda y se reutiliza. `VOZ=mujer` cambia de voz y `VOZ=no` la quita. Pide un sistema de 64 bits con glibc: con la imagen de Docker de este repositorio, que es Alpine, no funciona y habla la tele.
+
+Con una clave de [ElevenLabs](https://elevenlabs.io) suena aún más natural, y sustituye a la gratuita:
 
 ```bash
 echo "ELEVENLABS_API_KEY=tu_clave" >> .env        # y reinicia el servidor
 npm run audio -- --voces                          # voces de tu cuenta, para ELEVENLABS_VOICE_ID
 ```
 
-Nada se graba dos veces. Las frases van por trozos: lo fijo («suma y sigue») y los nombres se guardan cada uno en su archivo, y se juntan al hablar. Con alguien nuevo solo se graba su nombre (`nombre-lucia-….mp3`), que sirve ya para todas las frases y todas las partidas, también tras reiniciar. Para dejar grabado de antemano todo lo fijo: `npm run audio -- --solo=voces` (con Docker, `docker compose exec tvparty npm run audio -- --solo=voces`). Si prefieres la entonación de la frase entera, aunque gaste más, pon `ELEVENLABS_WHOLE=1`. Si cambias de voz o de modelo, se graba de nuevo. Sin clave, habla la voz española del navegador de la tele si tiene alguna; si no, se lee en un bocadillo. El navegador exige un toque para dejar sonar: pulsad OK en el mando de la tele al empezar.
+Nada se graba dos veces. Las frases van por trozos: lo fijo («suma y sigue») y los nombres se guardan cada uno en su archivo, y se juntan al hablar. Con alguien nuevo solo se graba su nombre (`nombre-lucia-….mp3`), que sirve ya para todas las frases y todas las partidas, también tras reiniciar. Para dejar grabado de antemano todo lo fijo: `npm run audio -- --solo=voces` (con Docker, `docker compose exec tvparty npm run audio -- --solo=voces`). Si prefieres la entonación de la frase entera, aunque gaste más, pon `ELEVENLABS_WHOLE=1`. Si cambias de voz o de modelo, se graba de nuevo. Si no hay ninguna de las dos, habla la voz española del navegador de la tele si tiene alguna; si no, se lee en un bocadillo. El navegador exige un toque para dejar sonar: pulsad OK en el mando de la tele al empezar.
 
 **Privacidad y gasto**: con clave, las frases, con los nombres que os pongáis, se envían a ElevenLabs. Hay un tope diario de caracteres nuevos (`ELEVENLABS_DAILY_CHARS`). La clave se queda en el servidor.
 
@@ -215,7 +217,8 @@ La clave de firma (`android/casa.p12`) está en el repositorio para que cada ver
 | `PUBLIC_URL` | la que abre la tele | Dirección que se pone en el QR |
 | `AUDIO_DIR` | `audio` | Carpeta de las grabaciones |
 | `SONGS_DIR` | `canciones` | Vuestras canciones y la lista de YouTube |
-| `ELEVENLABS_API_KEY` | | Da voz al presentador |
+| `VOZ` | `hombre` | Voz gratuita: `hombre`, `mujer` o `no` |
+| `ELEVENLABS_API_KEY` | | Voz de ElevenLabs en lugar de la gratuita |
 | `ELEVENLABS_VOICE_ID` | la primera en español | Voz del presentador |
 | `ELEVENLABS_VOICE_MODEL` | `eleven_flash_v2_5` | Modelo de voz |
 | `ELEVENLABS_WHOLE` | | Con `1`, graba frases enteras en vez de trozos: más natural y más caro |

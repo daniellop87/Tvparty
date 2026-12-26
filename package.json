@@ -18,5 +18,9 @@
     "an-array-of-spanish-words": "^2.0.0",
     "qrcode": "^1.5.4",
     "ws": "^8.23.4"
+  },
+  "optionalDependencies": {
+    "sherpa-onnx-node": "^2.0.4",
+    "wasm-media-encoders": "^0.7.0"
   }
 }
