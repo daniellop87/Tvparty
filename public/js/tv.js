@@ -8,11 +8,36 @@
   function fit() { document.documentElement.style.fontSize = Math.min(innerWidth / 96, innerHeight / 54) + 'px'; }
   addEventListener('resize', fit); fit();
 
+  // ---------- PIN para abrir salas ----------
+  var pin = null, at = 0;
+  /** Se escribe con las cifras del mando o moviéndose por el teclado de la pantalla. */
+  function askPin(bad) {
+    pin = ''; at = 0; TP.store.set('pin', null); app.className = 'pinned'; fill(top); fill(document.getElementById('bars'));
+    fill(scene, h('div.pinbox', null, h('div.pinsay', null, h('h1', null, 'Escribe el PIN'), h('p', { id: 'pinbad' }, bad || 'Solo hace falta una vez en esta tele.'), h('div.dots', { id: 'dots' })),
+      h('div.keys', null, ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'Borrar', '0', 'Entrar'].map(function (k, i) { return h('button' + (i > 8 && i !== 10 ? '.word' : ''), { type: 'button', onclick: function () { at = i; pinKey(k); } }, k); }))));
+    drawPin();
+  }
+  function drawPin() {
+    var d = document.getElementById('dots'), l = []; for (var i = 0; i < Math.max(4, pin.length); i++) l.push(h('i' + (i < pin.length ? '.on' : ''))); fill(d, l);
+    Array.prototype.forEach.call(document.querySelectorAll('.keys button'), function (b, i) { b.className = b.className.replace(/ ?sel/, '') + (i === at ? ' sel' : ''); });
+  }
+  function pinKey(k) {
+    if (k === 'Borrar') pin = pin.slice(0, -1); else if (k === 'Entrar') { if (pin.length > 3) { TP.store.set('pin', pin); link.send({ t: 'tv', token: TP.store.get('tv'), pin: pin }); } } else if (pin.length < 8) pin += k;
+    drawPin();
+  }
+  function pinMove(e) {
+    var c = e.keyCode, d = e.key >= '0' && e.key <= '9' && e.key.length === 1 ? e.key : c >= 96 && c <= 105 ? String(c - 96) : null;
+    if (d) return pinKey(d); if (c === 8) { e.preventDefault(); return pinKey('Borrar'); }
+    if (c === 13) { e.preventDefault(); return pinKey(document.querySelectorAll('.keys button')[at].textContent); }
+    var s = { 37: -1, 38: -3, 39: 1, 40: 3 }[c]; if (s && at + s >= 0 && at + s < 12) { e.preventDefault(); at += s; drawPin(); }
+  }
+
   var link = TP.Link({
-    up: function (l) { l.send({ t: 'tv', token: TP.store.get('tv') }); if (SFX.ready()) l.send({ t: 'audio' }); },
+    up: function (l) { l.send({ t: 'tv', token: TP.store.get('tv'), pin: TP.store.get('pin') }); if (SFX.ready()) l.send({ t: 'audio' }); },
     down: function () { TP.toast('Sin conexión con el servidor. Reintentando…'); },
     message: function (m) {
-      if (m.t === 'hello') { info = m; TP.store.set('tv', m.token); }
+      if (m.t === 'pin') askPin(m.bad);
+      else if (m.t === 'hello') { info = m; pin = null; TP.store.set('tv', m.token); }
       else if (m.t === 'room') { var was = room; room = m; onRoom(was); }
       else if (m.t === 'view') show(m.v);
       else if (m.t === 'rt') { if (m.k === 'done') { done = m.ids; SFX.play('done'); drawBars(); if (current && current.done) current.done(done); } else if (current && current.rt) current.rt(m); }
@@ -171,6 +196,7 @@
   function refresh() { if (room && room.phase === 'lobby') drawLobby(); }
   addEventListener('keydown', function (e) {
     var k = e.key, code = e.keyCode, was = wake();
+    if (pin !== null) return pinMove(e);
     if (!room) return;
     if (k === 'm' || k === 'M') return cmd('opts', { sound: (room.opts.sound + 2) % 3 });
     var ok = k === 'Enter' || code === 13;

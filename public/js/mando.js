@@ -69,7 +69,7 @@
     bar = h('i'); if (view && view.timer && current) bar.style.transform = 'scaleX(0)';
     fill(top, h('div.time', null, bar), ART.who(p, 'smile'), h('b', null, p.name), h('span.pts', null, room.phase === 'game' ? p.score : p.stars + (p.stars === 1 ? ' estrella' : ' estrellas')),
       h('button.menu' + (menu ? '.open' : ''), { 'aria-label': 'Menú', 'aria-expanded': menu, onclick: function () { menu = !menu; sure = false; drawTop(); } }, h('i'), h('i')),
-      menu ? h('div.sheet', null, boss() && room.phase === 'game' ? [item(room.opts.sound === 2 ? 'Quitar la música' : 'Poner la música', function () { cmd('opts', { sound: room.opts.sound === 2 ? 1 : 2 }); }), item('Saltar esta fase', function () { cmd('skip'); }), sure ? item('Sí, terminar para todos', function () { cmd('lobby'); }) : h('button', { onclick: function () { sure = true; drawTop(); } }, 'Terminar el juego')] : null, item('Salir de la sala', function () { link.send({ t: 'leave' }); })) : null);
+      menu ? h('div.sheet', null, boss() && room.phase === 'game' ? [item(room.opts.sound === 2 ? 'Quitar la música' : 'Poner la música', function () { cmd('opts', { sound: room.opts.sound === 2 ? 1 : 2 }); }), item('Saltar esta fase', function () { cmd('skip'); }), sure ? item('Sí, terminar para todos', function () { cmd('lobby'); }) : h('button', { onclick: function () { sure = true; drawTop(); } }, 'Terminar el juego')] : null, h('button', { onclick: function () { location.href = '/ajustes'; } }, 'Ajustes'), item('Salir de la sala', function () { link.send({ t: 'leave' }); })) : null);
   }
   function item(t, fn) { return h('button', { onclick: function () { menu = false; sure = false; fn(); if (room) drawTop(); } }, t); }
 

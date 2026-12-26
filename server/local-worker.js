@@ -5,7 +5,7 @@ import path from 'node:path';
 import { createRequire } from 'node:module';
 
 const need = createRequire(import.meta.url), S = need('sherpa-onnx-node'), { createMp3Encoder } = need('wasm-media-encoders');
-const [, , dir, sid] = process.argv, at = (f) => path.join(dir, f);
+const [, , dir] = process.argv, at = (f) => path.join(dir, f);
 try { os.setPriority(10); } catch { /* sin permiso: va a la prioridad normal */ }
 process.on('disconnect', () => process.exit());
 
@@ -24,9 +24,9 @@ function level(x) {
   for (const v of x) if (Math.abs(v) > peak * 0.05) { sum += v * v; n++; }
   const k = Math.min(0.95 / peak, 0.16 / Math.sqrt(sum / n)); return x.map((v) => v * k);
 }
-process.on('message', ({ id, text, file }) => {
+process.on('message', ({ id, sid, text, file }) => {
   try {
-    const a = tts.generate({ text, enableExternalBuffer: false, generationConfig: new S.GenerationConfig({ sid: Number(sid), speed: 1.18, numSteps: 8, extra: { lang: 'es' } }) });
+    const a = tts.generate({ text, enableExternalBuffer: false, generationConfig: new S.GenerationConfig({ sid, speed: 1.18, numSteps: 8, extra: { lang: 'es' } }) });
     if (a.samples.length < a.sampleRate * 0.2) throw new Error('ha salido vacío');
     mp3.configure({ sampleRate: a.sampleRate, channels: 1, bitrate: 80 });
     const out = [Buffer.from(mp3.encode([level(a.samples)])), Buffer.from(mp3.finalize())];

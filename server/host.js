@@ -12,7 +12,8 @@ const QUESTIONS = new Set([...TRIVIA, ...ESTIMATE, ...SURVEY].map((q) => q[0]));
 const WAIT = 2500; // (la gratuita pide algo más en `wait`) si la voz tarda más, la frase sale sin ella: un chiste tarde no es un chiste
 
 export class Host {
-  constructor(room, voice) { this.room = room; this.voice = voice; this.until = 0; this.recent = []; this.last = {}; this.hits = []; }
+  constructor(room, voice) { this.room = room; this.voice = voice; // lo que hay detrás puede cambiar en marcha
+    this.until = 0; this.recent = []; this.last = {}; this.hits = []; }
   get on() { return this.room.opts.host && !!this.room.tv; }
   name(id) { return this.room.players.find((p) => p.id === id)?.name; }
 

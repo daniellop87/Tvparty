@@ -10,6 +10,7 @@
   },
   "scripts": {
     "start": "node server/index.js",
+    "clave": "node scripts/clave.mjs",
     "audio": "node scripts/audio.mjs",
     "dev": "node --watch server/index.js",
     "test": "node --test test/*.test.js"

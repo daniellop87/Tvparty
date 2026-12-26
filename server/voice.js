@@ -34,7 +34,7 @@ export function client({ key, base = 'https://api.elevenlabs.io', pause = 1500, 
 
 export class Voice {
   constructor({ call, dir = AUDIO_DIR, voice, model = 'eleven_flash_v2_5', limit = 20000, whole = false, log = console.error }) {
-    Object.assign(this, { call, dir, voice, model, limit, whole, log }); this.spent = 0; this.day = 0; this.rest = 0; this.busy = new Map();
+    Object.assign(this, { call, dir, voice, model, limit, whole, log }); this.fault = ''; this.spent = 0; this.day = 0; this.rest = 0; this.busy = new Map();
   }
   /** La voz elegida o, si no hay, la primera de la cuenta que hable español. */
   async who() {
@@ -68,6 +68,7 @@ export class Voice {
     })().finally(() => this.busy.delete(name)));
     return this.busy.get(name);
   }
+  get today() { return this.day === Math.floor(Date.now() / 864e5) ? this.spent : 0; }
   /** Deja el nombre grabado en cuanto se sabe. */
   learn(name) { this.say(name, [{ text: name, name: true, gap: 0 }]); }
   /** Para la partida: nunca falla. Sin voz disponible devuelve null y habla la tele. */
@@ -82,19 +83,13 @@ export class Voice {
       const cost = l.reduce((n, p) => n + (this.has(p.text, p.name) ? 0 : p.text.length), 0);
       if (cost && this.spent + cost > this.limit) return null;
       const files = await Promise.all(l.map((p) => this.make(p.text, p.name)));
-      return l.map((p, i) => ({ file: files[i], gap: p.gap }));
+      this.fault = ''; return l.map((p, i) => ({ file: files[i], gap: p.gap }));
     } catch (e) {
       // Con la clave mala o sin créditos no se insiste en cada frase.
-      this.rest = now + (e instanceof Fatal ? 600000 : 15000); this.log(`Presentador: ${e.message}`); return null;
+      this.rest = now + (e instanceof Fatal ? 600000 : 15000); this.fault = e.message; this.log(`Presentador: ${e.message}`); return null;
     }
   }
 }
 
 /** Cómo se manda un nombre: con entonación de presentador y sin que TODO MAYÚSCULAS se deletree. */
 const said = (n) => (/^\d+$/.test(n) ? n : `¡${n.length > 3 && n === n.toLocaleUpperCase('es') ? n[0] + n.slice(1).toLocaleLowerCase('es') : n}!`);
-
-/** La voz configurada en el entorno, o null. */
-export function fromEnv() {
-  const e = process.env; if (!e.ELEVENLABS_API_KEY) return null;
-  return new Voice({ call: client({ key: e.ELEVENLABS_API_KEY, base: e.ELEVENLABS_BASE_URL, tries: 1, pause: 400, timeout: 8000 }), voice: e.ELEVENLABS_VOICE_ID, model: e.ELEVENLABS_VOICE_MODEL || undefined, limit: Number(e.ELEVENLABS_DAILY_CHARS) || undefined, whole: e.ELEVENLABS_WHOLE === '1' });
-}

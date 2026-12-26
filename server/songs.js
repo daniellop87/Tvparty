@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { hash } from './audio.js';
 
 export const SONGS_DIR = process.env.SONGS_DIR || path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'canciones');
-const TYPES = { '.mp3': 'audio/mpeg', '.m4a': 'audio/mp4', '.ogg': 'audio/ogg', '.wav': 'audio/wav' };
+export const TYPES = { '.mp3': 'audio/mpeg', '.m4a': 'audio/mp4', '.ogg': 'audio/ogg', '.wav': 'audio/wav' };
 const files = new Map();
 
 /** El nombre del archivo es la respuesta; la dirección que ve la tele no la revela. */

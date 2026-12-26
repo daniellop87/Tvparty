@@ -1,5 +1,9 @@
 import test, { afterEach } from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { createServer } from '../server/index.js';
 import { boot, Client, Bot } from './bot.js';
 import { norm } from '../server/stage.js';
 import { makeSum } from '../server/games/quiz.js';
@@ -193,4 +197,24 @@ test('música: melodías, archivos propios, YouTube y pulso', async () => {
   assert.equal((await fetch(`${u}/canciones/youtube.txt`)).status, 404); assert.equal((await fetch(`${u}/canciones/..%2fpackage.json`)).status, 404); fs.rmSync(dir, { recursive: true });
   const at = (gap, n = 12) => Array.from({ length: n }, (_, i) => i * gap);
   assert.equal(pulseOf(at(500), 500).err, 0); assert.equal(pulseOf(at(1000), 500).err, 0); assert.ok(pulseOf(at(550), 500).err > 9); assert.equal(pulseOf(at(500, 3), 500), null);
+});
+
+test('los ajustes piden código la primera vez, contraseña después, y no sueltan la clave', async () => {
+  const { Settings } = await import('../server/settings.js'), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ajustes-')), file = path.join(dir, '.ajustes.json');
+  const settings = new Settings(file), voice = { apply() { this.n = (this.n || 0) + 1; }, status: { state: 'ready' }, sample: async () => 'local-x.mp3', say: async () => null, learn() {} };
+  const s = createServer({ settings, voice }); await new Promise((r) => s.server.listen(0, r)); const at = `http://127.0.0.1:${s.server.address().port}/api/ajustes`; let jar = '';
+  const go = async (method, p, m, head = { 'x-tvparty': '1' }) => { const r = await fetch(at + p, { method, headers: { ...head, cookie: jar }, body: m && JSON.stringify(m) }), c = r.headers.get('set-cookie'); if (c) { assert.match(c, /HttpOnly; SameSite=Strict/); jar = c.split(';')[0]; } return [r.status, await r.json()]; };
+  assert.deepEqual(await go('GET', ''), [401, { error: 'Entra otra vez.', first: true }]); assert.equal((await go('POST', '', { voice: 'no' }))[0], 401);
+  assert.equal((await go('POST', '/entrar', { code: 'NO', pass: 'secreto123' }))[0], 403); const code = settings.code(); assert.equal((await go('POST', '/entrar', { code, pass: 'corta' }))[0], 400);
+  assert.equal((await go('POST', '/entrar', { code: code.toLowerCase(), pass: 'secreto123' }))[0], 200); assert.equal((await go('POST', '/entrar', { code, pass: 'otra-clave' }))[0], 403);
+  assert.equal((await go('POST', '', { voice: 'mujer' }, {}))[0], 403); assert.equal((await go('POST', '', { voice: 'mujer' }))[1].voice, 'mujer'); assert.equal(voice.n, 1);
+  for (const bad of [{ pin: '12' }, { pin: 'abcd' }, { limit: 5 }, { url: 'javascript:1' }, { voice: 'x' }]) assert.equal((await go('POST', '', bad))[0], 400);
+  settings.save({ elevenKey: 'sk_supersecreta' }); const seen = await go('POST', '', { pin: '2468', url: 'https://tv.example.com/' }); assert.ok(seen[1].hasKey && !JSON.stringify(seen).includes('supersecreta')); assert.equal(seen[1].url, 'https://tv.example.com');
+  assert.equal(fs.statSync(file).mode & 0o777, 0o600); assert.ok(!fs.readFileSync(file, 'utf8').includes('secreto123')); assert.equal((await fetch(at.replace('/api/ajustes', '/audio/.ajustes.json'))).status, 404);
+  // abrir sala: con PIN; quien ya tiene sala vuelve sin él
+  const tv = await new Client(s.server.address().port).open({ t: 'tv' }); await tv.until((m) => m.t === 'pin'); tv.send({ t: 'tv', pin: '1111' }); assert.match((await tv.until((m) => m.t === 'pin')).bad, /no es/); tv.send({ t: 'tv', pin: '2468' }); const hi = await tv.until((m) => m.t === 'hello'); assert.match(hi.url || JSON.stringify(hi), /tv\.example\.com/);
+  const again = await new Client(s.server.address().port).open({ t: 'tv', token: hi.token }); await again.until((m) => m.t === 'hello');
+  assert.equal((await go('POST', '/clave', { old: 'mal', pass: 'nueva-clave' }))[0], 403); const old = jar; assert.equal((await go('POST', '/clave', { old: 'secreto123', pass: 'nueva-clave' }))[0], 200); assert.equal((await go('GET', ''))[0], 200); jar = old; assert.equal((await go('GET', ''))[0], 401);
+  jar = ''; for (let i = 0; i < 10; i++) await go('POST', '/entrar', { pass: 'x' }); assert.equal((await go('POST', '/entrar', { pass: 'nueva-clave' }))[0], 429);
+  tv.close(); again.close(); s.server.closeAllConnections(); await new Promise((r) => s.server.close(r)); fs.rmSync(dir, { recursive: true });
 });

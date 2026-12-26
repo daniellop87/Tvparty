@@ -1,4 +1,5 @@
 import { Host } from './host.js';
+import { Brake } from './settings.js';
 import { addClip, clips, dropClip } from './songs.js';
 import { randomBytes, randomInt } from 'node:crypto';
 import { GAMES, byId } from './games/index.js';
@@ -17,7 +18,7 @@ const clean = (s, n) => String(s ?? '').replace(/[\p{C}]/gu, '').replace(/\s+/g,
 const CATALOG = GAMES.map(({ id, name, min, tag, pitch, how, kids }) => ({ id, name, color: ACCENT[tag], min, tag, pitch, how, kids: !!kids }));
 
 export class Hub {
-  constructor({ speed, voice = null }) { this.rooms = new Map(); this.speed = speed; this.voice = voice; }
+  constructor({ speed, voice = null, settings = null }) { this.settings = settings; this.brake = new Brake(20, 10 * 60000); this.rooms = new Map(); this.speed = speed; this.voice = voice; }
 
   message(conn, m) {
     if (m.t === 'ping') return conn.send({ t: 'pong' });
@@ -32,6 +33,9 @@ export class Hub {
   openTv(conn, m) {
     let room = [...this.rooms.values()].find((r) => r.tvToken === m.token);
     if (!room) {
+      const pin = this.settings?.pin; // solo para abrir salas: los móviles entran con el código
+      if (pin && m.pin !== pin) { const wait = this.brake.on; if (m.pin && !wait) this.brake.hit(); return conn.send({ t: 'pin', bad: wait ? 'Demasiados intentos. Espera diez minutos.' : m.pin ? 'Ese PIN no es' : '' }); }
+      if (pin && this.brake.on) return conn.send({ t: 'pin', bad: 'Demasiados intentos. Espera diez minutos.' });
       if (this.rooms.size >= MAX_ROOMS) return conn.send({ t: 'err', m: 'El servidor está lleno. Prueba más tarde.' });
       let code;
       do code = Array.from({ length: 4 }, () => LETTERS[randomInt(LETTERS.length)]).join(''); while (this.rooms.has(code));

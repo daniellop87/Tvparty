@@ -208,6 +208,12 @@ Hacen lo mismo que el navegador, con más comodidad. El servidor tiene que segui
 
 La clave de firma (`android/casa.p12`) está en el repositorio para que cada versión se instale encima de la anterior. Vale para casa: si algún día publicas las apps o el repositorio, crea otra y guárdala aparte.
 
+## Ajustes desde la web
+
+En `/ajustes` (también en la portada y en el menú del móvil) se cambia todo sin tocar archivos ni reiniciar: la voz del presentador, con botón para escucharla; la clave, la voz y el tope de ElevenLabs; un PIN para que solo vosotros abráis salas; la dirección del QR; las canciones y los vídeos.
+
+La primera vez pide un código que sale en el registro del servidor al arrancar (`journalctl -u tvparty` o `docker logs tvparty`) y deja elegir contraseña. Si se olvida, `npm run clave` da un código nuevo. Se guarda todo en `.ajustes.json`, dentro de la carpeta de audio, y manda sobre las variables de abajo.
+
 ## Configuración
 
 | Variable | Por defecto | Para qué |

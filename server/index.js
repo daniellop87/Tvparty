@@ -8,8 +8,9 @@ import { WebSocketServer } from 'ws';
 import QRCode from 'qrcode';
 import './env.js';
 import { AUDIO_DIR } from './audio.js';
-import { fromEnv } from './voice.js';
-import { free } from './local-voice.js';
+import { Settings } from './settings.js';
+import { Speaker } from './speaker.js';
+import { admin } from './admin.js';
 import { serve as song } from './songs.js';
 import { Hub } from './room.js';
 
@@ -43,8 +44,8 @@ function qrCells(url) {
 }
 
 /** Dirección que abrirán los móviles, a partir de la que ha usado la tele. */
-function baseUrl(req, port) {
-  if (process.env.PUBLIC_URL) return process.env.PUBLIC_URL.replace(/\/+$/, '');
+function baseUrl(req, port, fixed) {
+  if (fixed || process.env.PUBLIC_URL) return (fixed || process.env.PUBLIC_URL).replace(/\/+$/, '');
   const host = String(req.headers['x-forwarded-host'] || req.headers.host || '').split(',')[0].trim();
   const proto = String(req.headers['x-forwarded-proto'] || 'http').split(',')[0].trim() === 'https' ? 'https' : 'http';
   if (!/^[\w.\-:[\]]+$/.test(host) || /^(localhost|127\.|\[::1\])/.test(host)) return `http://${lanAddress()}:${port}`;
@@ -60,6 +61,7 @@ function route(req) {
     // LG y Samsung van directas al juego: ahí no hay app que instalar. El resto elige.
     return /Tizen|Web0S|webOS/i.test(ua) ? '/tv.html' : '/inicio.html';
   }
+  if (p === '/ajustes') return '/ajustes.html';
   if (p === '/descargar' || p === '/apps') return '/inicio.html';
   // Sin «.apk» en la dirección: hay proxys que bloquean esa terminación.
   const app = /^\/(?:app\/)?(tele|mando)(?:\.apk)?$/.exec(p); if (app) return `/apps/tvparty-${app[1]}.apk`;
@@ -86,9 +88,10 @@ function audio(req, res, name) {
   });
 }
 
-export function createServer({ speed = 1, voice = null } = {}) {
-  const hub = new Hub({ speed, voice });
+export function createServer({ speed = 1, voice = null, settings = null } = {}) {
+  const hub = new Hub({ speed, voice, settings }), adjust = settings && admin({ settings, speaker: voice });
   const server = http.createServer((req, res) => {
+    const api = adjust && /^\/api\/ajustes(?:\/(\w+))?(?:\?|$)/.exec(req.url); if (api) return adjust(req, res, api[1] || '', new URL(req.url, 'http://x').searchParams);
     let file;
     try { file = path.normalize(path.join(PUBLIC, route(req))); } catch { res.writeHead(400).end(); return; }
     if (route(req) === '/salud') { res.writeHead(200, { 'content-type': 'text/plain' }).end('ok'); return; }
@@ -114,13 +117,12 @@ export function createServer({ speed = 1, voice = null } = {}) {
     ws.alive = true;
     ws.on('pong', () => { ws.alive = true; });
     ws.on('error', () => {});
-    const base = baseUrl(req, server.address()?.port);
     const conn = {
       room: null, player: null, tv: false, budget: 200,
       send: (m) => { if (ws.readyState === 1) ws.send(JSON.stringify(m)); },
       close: () => ws.close(),
       joinInfo: (code) => {
-        const url = `${base}/j/${code}`;
+        const base = baseUrl(req, server.address()?.port, settings?.url), url = `${base}/j/${code}`;
         return { url, base: base.replace(/^https?:\/\//, ''), qr: qrCells(url) };
       },
     };
@@ -148,11 +150,12 @@ export function createServer({ speed = 1, voice = null } = {}) {
 }
 
 if (process.argv[1] && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const port = Number(process.env.PORT) || 3000;
-  const { server, wss } = createServer({ voice: fromEnv() || free() });
+  const port = Number(process.env.PORT) || 3000, settings = new Settings();
+  const { server, wss } = createServer({ settings, voice: new Speaker(settings) });
   server.listen(port, () => {
-    const url = process.env.PUBLIC_URL || `http://${lanAddress()}:${port}`;
+    const url = settings.url || `http://${lanAddress()}:${port}`;
     console.log(`\n  TV Party en marcha\n\n  Abre esto en la tele:  ${url}\n  Los móviles entran escaneando el QR que aparece en pantalla.\n`);
+    if (!settings.claimed) try { console.log(`  Ajustes: entra en ${url}/ajustes con el código ${settings.code()} y elige una contraseña.\n`); } catch (e) { console.error(`  Ajustes: no se puede guardar en ${settings.file}: ${e.message}`); }
   });
   const stop = () => { for (const c of wss.clients) c.terminate(); server.close(() => process.exit(0)); };
   process.on('SIGTERM', stop); process.on('SIGINT', stop);
