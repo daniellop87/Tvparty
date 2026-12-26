@@ -19,7 +19,7 @@ if (todo.length) {
   const w = fork(fileURLToPath(new URL('../server/local-worker.js', import.meta.url)), [await model(AUDIO_DIR, console.log, () => {})]), until = () => new Promise((r, j) => { w.once('message', r); w.once('exit', () => j(new Error('La voz se ha cerrado.'))); });
   w.setMaxListeners(0); await until(); let bad = 0;
   for (const [i, x] of todo.entries()) {
-    const m = until(); w.send({ id: i, sid: x.sid, text: x.t, file: path.join(VOCES, x.name), rate: 64, steps: 12, takes: once.has(x.t) ? 1 : 3 });
+    const m = until(); w.send({ id: i, sid: x.sid, text: x.t, file: path.join(VOCES, x.name), rate: 64, steps: 12, takes: once.has(x.t) ? 1 : 4, calm: once.has(x.t) });
     const r = await m; if (r.error) { bad++; console.log(`${x.t}: ${r.error}`); }
     if (i % 50 === 49) console.log(`${i + 1}/${todo.length}`);
   }

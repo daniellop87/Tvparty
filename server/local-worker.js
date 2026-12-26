@@ -33,23 +33,25 @@ function tone({ samples, sampleRate }) {
     for (let l = Math.floor(sr / 400); l <= sr / 70 && l < N; l++) { let c = 0, q = 0; for (let j = 0; j < N; j++) { c += x[i + j] * x[i + j + l]; q += x[i + j + l] ** 2; } const r = c / Math.sqrt(e * q + 1e-9); if (r > best) { best = r; at = l; } }
     if (best > 0.6) f.push(12 * Math.log2(sr / at));
   }
-  if (f.length < 8) return 0; f.sort((a, b) => a - b);
-  const c = f.slice(Math.floor(f.length * 0.05), Math.ceil(f.length * 0.95)), m = c.reduce((a, b) => a + b, 0) / c.length; return Math.sqrt(c.reduce((a, b) => a + (b - m) ** 2, 0) / c.length);
+  if (f.length < 8) return { sd: 0, st: 0 }; f.sort((a, b) => a - b);
+  const c = f.slice(Math.floor(f.length * 0.05), Math.ceil(f.length * 0.95)), m = c.reduce((a, b) => a + b, 0) / c.length; return { sd: Math.sqrt(c.reduce((a, b) => a + (b - m) ** 2, 0) / c.length), st: m };
 }
-/** Varias tomas del mismo trozo y se queda la más viva; por encima de 5 semitonos ya sería teatro. */
+/** Con exclamación la voz sube y gana energía. El remate, tras la pausa, se queda serio: ahí está la gracia. */
+const lift = (t, i) => (i || /[…?!»]|<sigh>/.test(t) ? t : t.replace(/^((?:<\w+>\s*)?)(.*?)\.(\s*(?:<\w+>)?)$/s, '$1¡¡$2!!$3'));
+/** Varias tomas del mismo trozo y se queda la más viva: la que más sube y baja y la más alta. Pasado de 6 semitonos ya sería teatro. */
 function best(text, sid, takes, numSteps) {
   let out = null, top = -Infinity;
   for (let i = 0; i < takes; i++) {
-    const a = tts.generate({ text, enableExternalBuffer: false, generationConfig: new S.GenerationConfig({ sid, speed: 1.1, numSteps, extra: { lang: 'es' } }) });
-    const t = takes > 1 ? tone(a) : 1, score = t > 5 ? 10 - t : t; if (score > top) { top = score; out = a; }
+    const a = tts.generate({ text, enableExternalBuffer: false, generationConfig: new S.GenerationConfig({ sid, speed: 1.12, numSteps, extra: { lang: 'es' } }) });
+    const t = takes > 1 ? tone(a) : { sd: 0, st: 0 }, score = (t.sd > 6 ? 12 - t.sd : t.sd) + t.st * 0.35; if (score > top) { top = score; out = a; }
   }
   if (out.samples.length < out.sampleRate * 0.15) throw new Error('ha salido vacío'); return out;
 }
-process.on('message', ({ id, sid, text, file, rate = 80, takes = 1, steps = 8 }) => {
+process.on('message', ({ id, sid, text, file, rate = 80, takes = 1, steps = 8, calm }) => {
   try {
     const bits = []; let hz = 44100;
-    for (const t of text.split('|').map((x) => x.trim()).filter((x) => /[\p{L}\d]/u.test(x))) { // cada barra es un silencio con intención
-      const a = best(t, sid, takes, steps); hz = a.sampleRate; if (bits.length) bits.push(new Float32Array(Math.round(hz * (0.22 + Math.random() * 0.2)))); bits.push(level(a.samples));
+    for (const [n, t] of text.split('|').map((x) => x.trim()).filter((x) => /[\p{L}\d]/u.test(x)).entries()) { // cada barra es un silencio con intención
+      const a = best(calm ? t : lift(t, n), sid, takes, steps); hz = a.sampleRate; if (bits.length) bits.push(new Float32Array(Math.round(hz * (0.22 + Math.random() * 0.2)))); bits.push(level(a.samples));
     }
     const all = new Float32Array(bits.reduce((n, b) => n + b.length, 0)); let i = 0; for (const b of bits) { all.set(b, i); i += b.length; }
     mp3.configure({ sampleRate: hz, channels: 1, bitrate: rate });
