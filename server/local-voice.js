@@ -10,6 +10,7 @@ import { promisify } from 'node:util';
 import { AUDIO_DIR, hash } from './audio.js';
 import { GAMES } from './games/index.js';
 import { FIXED, title } from './host.js';
+import { spell } from './numbers.js';
 import { LINES } from './content/host.js';
 import { QUESTIONS, SOLUTIONS } from './content/spoken.js';
 
@@ -21,6 +22,7 @@ export const VOICES = { hombre: 5, mujer: 1 };
 /** Todo lo que no lleva nombres viene ya grabado con el juego (`npm run voces`). */
 export const VOCES = fileURLToPath(new URL('../public/voces', import.meta.url));
 export const script = () => [...new Set([...GAMES.map(title), ...GAMES.map((g) => `${title(g)} | ${g.pitch}`), ...FIXED, ...SOLUTIONS, ...QUESTIONS])];
+export const SLOW = 0.92;
 const KEEP = 4000; // frases guardadas como mucho, unos 150 MB
 
 export async function model(root, log, tell) {
@@ -36,6 +38,9 @@ export async function model(root, log, tell) {
     fs.renameSync(path.join(tmp, MODEL), dir); return dir;
   } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
 }
+
+/** Una palabra suelta, a la velocidad de una frase, dura un suspiro y no se entiende. */
+export const brief = (t) => t.replace(/<\w+>/g, '').trim().length <= 16;
 
 export class Local {
   constructor({ dir = AUDIO_DIR, base = VOCES, voice = 'hombre', log = console.log, start = null } = {}) {
@@ -70,13 +75,13 @@ export class Local {
     for (const j of this.queue) if (j.live && Date.now() - j.live > this.wait) j.live = 0;
     const i = this.queue.findIndex((j) => j.live), wait = 1500 - (Date.now() - this.live);
     if (i < 0 && wait > 0) { this.later = setTimeout(() => this.next(), wait); this.later.unref?.(); return; }
-    const [j] = this.queue.splice(Math.max(0, i), 1); this.now = j; j.from = Date.now(); this.worker.send({ id: ++this.seq, sid: VOICES[j.voice], text: j.text, file: path.join(this.dir, j.name) });
+    const [j] = this.queue.splice(Math.max(0, i), 1); this.now = j; j.from = Date.now(); this.worker.send({ id: ++this.seq, speed: brief(j.text) ? SLOW : undefined, sid: VOICES[j.voice], text: j.text, file: path.join(this.dir, j.name) });
   }
   get steady() { return true; }
   file(text, voice = this.voice) {
     // Con mayúsculas se deletrea, y los signos sueltos no se leen.
-    const t = text.replace(/\p{Lu}{4,}/gu, (w) => w[0] + w.slice(1).toLocaleLowerCase('es')).replace(/[−-](?=\d)/g, 'menos ').replace(/\+(?=\d)/g, 'más ').trim();
-    return { t, name: `local-${voice}-${hash(t)}-${hash(`${t.length}${t}`)}.mp3` };
+    const t = spell(text.replace(/\p{Lu}{4,}/gu, (w) => w[0] + w.slice(1).toLocaleLowerCase('es')).replace(/[−-](?=\d)/g, 'menos ').replace(/\+(?=\d)/g, 'más ').trim());
+    return { t, name: `local-${voice}-${hash(t)}-${hash(`${t.length}${t}`)}${brief(t) ? '-b' : ''}.mp3` }; // las cortas van más despacio desde la segunda grabación
   }
   got(name) { return fs.existsSync(path.join(this.base, name)) || fs.existsSync(path.join(this.dir, name)); }
   has(text) { return this.got(this.file(text).name); }

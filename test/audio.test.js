@@ -94,7 +94,7 @@ test('la voz gratuita guarda cada frase, atiende primero lo urgente y no rompe n
   const v = new Local({ dir, voice: 'mujer', log() {}, start: async () => w });
   assert.equal(await v.say('Aún no está'), null); await v.open(); v.stock = () => {}; w.emit('message', { ready: true });
   v.learn('LUCÍA', true); await new Promise((r) => setTimeout(r, 20)); const warm = asked.length; assert.equal(warm, 1); assert.match(asked[0], /Lucía/);
-  const p = v.say('Leo le roba +350'); hold(); assert.equal(asked[1], 'Leo le roba más 350'); hold(); const [c] = await p; assert.match(c.file, /^local-mujer-[\w-]+\.mp3$/);
+  const p = v.say('Leo le roba +350'); hold(); assert.equal(asked[1], 'Leo le roba más trescientos cincuenta'); hold(); const [c] = await p; assert.match(c.file, /^local-mujer-[\w-]+\.mp3$/);
   assert.deepEqual(await v.say('Leo le roba +350'), [c]); assert.equal(asked.filter((t) => /roba/.test(t)).length, 1);
   assert.ok(v.queue.every((j) => !/\{|^!/.test(j.text)));
   v.falls = 9; const q = v.say('Se cae'); w.emit('exit'); assert.equal(await q, null); assert.equal(await v.say('Otra'), null);
@@ -163,4 +163,10 @@ test('pasa lista una sola vez y reparte los nombres entre todo el mundo', async 
   const n = new Map(players.map((p) => [p.id, 0])), ids = players.map((p) => p.id);
   for (let i = 0; i < 40; i++) { const id = h.who(ids); n.set(id, n.get(id) + 1); h.called ||= new Map(); h.called.set(id, (h.called.get(id) || 0) + 1); }
   assert.deepEqual([...n.values()], [10, 10, 10, 10]);
+});
+
+test('los números y las siglas se le dan a la voz con letras', async () => {
+  const { spell, words } = await import('../server/numbers.js');
+  for (const [n, t] of [[0, 'cero'], [16, 'dieciséis'], [21, 'veintiuno'], [56, 'cincuenta y seis'], [100, 'cien'], [206, 'doscientos seis'], [1024, 'mil veinticuatro'], [1969, 'mil novecientos sesenta y nueve'], [21000, 'veintiún mil'], [100000, 'cien mil']]) assert.equal(words(n), t);
+  for (const [a, b] of [['1989.', 'Mil novecientos ochenta y nueve.'], ['A 100 °C.', 'A cien grados.'], ['¿Cuánto es 7 × 8?', '¿Cuánto es siete por ocho?'], ['del 1 al 20', 'del uno al veinte'], ['W.', 'Uve doble.'], ['«www»', '«uve doble, uve doble, uve doble»'], ['21 puntos', 'Veintiún puntos'], ['1.500 más', 'Mil quinientos más'], ['El 3,5 y el 1º', 'El 3,5 y el 1º'], ['J2 y Wanda', 'J2 y Wanda'], ['¡Ana!', '¡Ana!']]) assert.equal(spell(a), b);
 });

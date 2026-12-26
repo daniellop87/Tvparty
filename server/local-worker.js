@@ -39,19 +39,19 @@ function tone({ samples, sampleRate }) {
 /** Con exclamación la voz sube y gana energía. El remate, tras la pausa, se queda serio: ahí está la gracia. */
 const lift = (t, i) => (i || /[…?!»]|<sigh>/.test(t) ? t : t.replace(/^((?:<\w+>\s*)?)(.*?)\.(\s*(?:<\w+>)?)$/s, '$1¡¡$2!!$3'));
 /** Varias tomas del mismo trozo y se queda la más viva: la que más sube y baja y la más alta. Pasado de 6 semitonos ya sería teatro. */
-function best(text, sid, takes, numSteps) {
+function best(text, sid, takes, numSteps, speed) {
   let out = null, top = -Infinity;
   for (let i = 0; i < takes; i++) {
-    const a = tts.generate({ text, enableExternalBuffer: false, generationConfig: new S.GenerationConfig({ sid, speed: 1.12, numSteps, extra: { lang: 'es' } }) });
+    const a = tts.generate({ text, enableExternalBuffer: false, generationConfig: new S.GenerationConfig({ sid, speed, numSteps, extra: { lang: 'es' } }) });
     const t = takes > 1 ? tone(a) : { sd: 0, st: 0 }, score = (t.sd > 6 ? 12 - t.sd : t.sd) + t.st * 0.35; if (score > top) { top = score; out = a; }
   }
   if (out.samples.length < out.sampleRate * 0.15) throw new Error('ha salido vacío'); return out;
 }
-process.on('message', ({ id, sid, text, file, rate = 80, takes = 1, steps = 8, calm }) => {
+process.on('message', ({ id, sid, text, file, rate = 80, takes = 1, steps = 8, calm, speed = 1.12 }) => {
   try {
     const bits = []; let hz = 44100;
     for (const [n, t] of text.split('|').map((x) => x.trim()).filter((x) => /[\p{L}\d]/u.test(x)).entries()) { // cada barra es un silencio con intención
-      const a = best(calm ? t : lift(t, n), sid, takes, steps); hz = a.sampleRate; if (bits.length) bits.push(new Float32Array(Math.round(hz * (0.22 + Math.random() * 0.2)))); bits.push(level(a.samples));
+      const a = best(calm ? t : lift(t, n), sid, takes, steps, speed); hz = a.sampleRate; if (bits.length) bits.push(new Float32Array(Math.round(hz * (0.22 + Math.random() * 0.2)))); bits.push(level(a.samples));
     }
     const all = new Float32Array(bits.reduce((n, b) => n + b.length, 0)); let i = 0; for (const b of bits) { all.set(b, i); i += b.length; }
     mp3.configure({ sampleRate: hz, channels: 1, bitrate: rate });
