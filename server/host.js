@@ -2,8 +2,13 @@
 // Con ElevenLabs la voz se graba al momento; sin él, habla la síntesis del navegador de la tele.
 import { randomInt } from 'node:crypto';
 import { LINES } from './content/host.js';
+import { cut, split } from './pieces.js';
+import TRIVIA from './content/trivia.js';
+import ESTIMATE from './content/estimate.js';
+import { SURVEY } from './content/teams.js';
 
 const pick = (l) => l[randomInt(l.length)];
+const QUESTIONS = new Set([...TRIVIA, ...ESTIMATE, ...SURVEY].map((q) => q[0])); // sin nombres de nadie, aunque alguien se llame Luna
 const WAIT = 2500; // si la voz tarda más, la frase sale sin ella: un chiste tarde no es un chiste
 
 export class Host {
@@ -18,16 +23,16 @@ export class Host {
     const all = LINES[kind].filter((t) => need(t) && !(kids && t[0] === '!')), fresh = all.filter((t) => !this.recent.includes(t));
     if (!all.length) return;
     const t = pick(fresh.length ? fresh : all); this.recent = [t, ...this.recent].slice(0, 40);
-    return this.speak(t.replace(/^!/, '').replace(/\{(\w)\}/g, (_, k) => vars[k]), { prio });
+    return this.speak(t.replace(/^!/, '').replace(/\{(\w)\}/g, (_, k) => vars[k]), { prio, pieces: /\{/.test(t) ? cut(t, vars) : null });
   }
   /** `quiet`: el texto ya está en pantalla, no hace falta el bocadillo. `view`: solo vale mientras siga esa pantalla. */
-  async speak(text, { prio = 1, quiet, view } = {}) {
+  async speak(text, { prio = 1, quiet, view, pieces } = {}) {
     if (!this.on || (prio < 2 && Date.now() < this.until)) return;
     this.until = Math.max(Date.now(), prio > 1 ? this.until : 0) + (1800 + text.length * 62) / this.room.speed;
-    let file = null;
-    if (this.voice && this.room.audible && this.room.opts.sound) file = await Promise.race([this.voice.speak(text), new Promise((r) => { setTimeout(r, WAIT, null).unref(); })]);
+    let clips = null; if (pieces === undefined && !QUESTIONS.has(text)) pieces = split(text, this.room.players.map((p) => p.name));
+    if (this.voice && this.room.audible && this.room.opts.sound) clips = await Promise.race([this.voice.say(text, pieces), new Promise((r) => { setTimeout(r, WAIT, null).unref(); })]);
     if (!this.on || (view && this.room.tvView !== view)) return;
-    this.room.tv.send({ t: 'say', text, url: file ? `/audio/${file}` : undefined, quiet, queue: prio > 1 || undefined });
+    this.room.tv.send({ t: 'say', text, clips: clips ? clips.map((c) => ({ u: `/audio/${c.file}`, g: c.gap })) : undefined, quiet, queue: prio > 1 || undefined });
   }
   /** Como mucho una de cada `n` veces. */
   maybe(n, ...a) { if (randomInt(n) === 0) this.say(...a); }
@@ -75,7 +80,9 @@ export class Host {
   }
   out(p) { this.maybe(2, 'out', { a: p.name }); }
   late(p) { if (this.room.tvView?.type !== 'listen') this.say('late', { a: p.name }); }
-  join(p) { this.say('join', { a: p.name }, 2); }
+  /** Deja el nombre grabado en cuanto se sabe, para que la primera frase no llegue tarde. */
+  learn(p) { if (this.on && this.voice && this.room.audible && this.room.opts.sound) this.voice.say(p.name, [{ text: p.name, name: true, gap: 0 }]); }
+  join(p) { this.learn(p); this.say('join', { a: p.name }, 2); }
   thrown(a, b) {
     const now = Date.now(); this.hits = this.hits.filter((x) => now - x.at < 9000).concat({ at: now, to: b.id });
     if (this.hits.filter((x) => x.to === b.id).length >= 3) { this.hits = []; this.say('mob', { a: a.name, b: b.name }); }

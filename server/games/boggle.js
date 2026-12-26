@@ -43,7 +43,7 @@ export const POWERS = {
   mirror: { self: true, say: ['{a} saca el espejo. Ojito'] },
   turbo: { self: true, s: 12, say: ['{a} mete el turbo: todo le vale doble'] },
 };
-const REBOUND = ['¡Rebota! {a} se lo come con patatas', 'Espejito, espejito: le cae a {a}'];
+export const REBOUND = ['¡Rebota! {a} se lo come con patatas', 'Espejito, espejito: le cae a {a}'];
 
 export const boggle = {
   id: 'boggle', name: 'Letras en guerra', min: 1, tag: 'Palabras',

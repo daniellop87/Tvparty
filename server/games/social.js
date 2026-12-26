@@ -174,7 +174,7 @@ export const impostor = {
 };
 
 // ---------- manos largas ----------
-const HEIST = {
+export const HEIST = {
   steal: ['{a} vacía la hucha de {b}: +{n}', '{b} dormía. {a} no: +{n}', '{a} se lleva {n} de casa de {b} silbando', '{b} pregunta quién ha sido. {a} mira al techo: +{n}'],
   trap: ['{b} esperaba a {a} con la zapatilla: −{n}', '{a} tropieza con la alarma de {b}: −{n}', '{b} pilla a {a} con las manos en la masa: −{n}'],
   bored: ['{a} vigiló toda la noche para nada', 'Nadie quiso robar a {a}. Qué humillante'],

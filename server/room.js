@@ -136,7 +136,7 @@ class Room {
   // ---------- mensajes ----------
   message(conn, m) {
     const p = conn.player;
-    if (m.t === 'audio' && conn.tv) { this.audible = true; if (this.phase === 'lobby' && !this.players.length) this.host.say('hello'); return; }
+    if (m.t === 'audio' && conn.tv) { this.audible = true; for (const p of this.players) this.host.learn(p); if (this.phase === 'lobby' && !this.players.length) this.host.say('hello'); return; }
     if (m.t === 'in' && p) return this.stage?.input(p, m.v, m.a);
     if (m.t === 'throw' && p) return this.throwAt(p, m);
     if (m.t === 'leave' && p) return this.remove(p);

@@ -154,7 +154,7 @@ echo "ELEVENLABS_API_KEY=tu_clave" >> .env        # y reinicia el servidor
 npm run audio -- --voces                          # voces de tu cuenta, para ELEVENLABS_VOICE_ID
 ```
 
-Cada frase se graba al momento la primera vez y después se reutiliza. Sin clave, habla la voz española del navegador de la tele si tiene alguna; si no, se lee en un bocadillo. El navegador exige un toque para dejar sonar: pulsad OK en el mando de la tele al empezar.
+Nada se graba dos veces. Las frases van por trozos: lo fijo («suma y sigue») y los nombres se guardan cada uno en su archivo, y se juntan al hablar. Con alguien nuevo solo se graba su nombre (`nombre-lucia-….mp3`), que sirve ya para todas las frases y todas las partidas, también tras reiniciar. Para dejar grabado de antemano todo lo fijo: `npm run audio -- --solo=voces` (con Docker, `docker compose exec tvparty npm run audio -- --solo=voces`). Si prefieres la entonación de la frase entera, aunque gaste más, pon `ELEVENLABS_WHOLE=1`. Si cambias de voz o de modelo, se graba de nuevo. Sin clave, habla la voz española del navegador de la tele si tiene alguna; si no, se lee en un bocadillo. El navegador exige un toque para dejar sonar: pulsad OK en el mando de la tele al empezar.
 
 **Privacidad y gasto**: con clave, las frases, con los nombres que os pongáis, se envían a ElevenLabs. Hay un tope diario de caracteres nuevos (`ELEVENLABS_DAILY_CHARS`). La clave se queda en el servidor.
 
@@ -207,6 +207,7 @@ La clave de firma (`android/casa.p12`) está en el repositorio para que cada ver
 | `ELEVENLABS_API_KEY` | | Da voz al presentador |
 | `ELEVENLABS_VOICE_ID` | la primera en español | Voz del presentador |
 | `ELEVENLABS_VOICE_MODEL` | `eleven_flash_v2_5` | Modelo de voz |
+| `ELEVENLABS_WHOLE` | | Con `1`, graba frases enteras en vez de trozos: más natural y más caro |
 | `ELEVENLABS_DAILY_CHARS` | `20000` | Tope diario de caracteres nuevos |
 
 Detrás de un proxy inverso hay que permitir WebSocket en `/ws` y reenviar `X-Forwarded-Proto` y `Host`. No hay contraseñas: quien sepa el código de la sala puede entrar. Las salas viven en memoria y se pierden al reiniciar.

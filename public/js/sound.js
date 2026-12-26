@@ -171,6 +171,28 @@
     return l.sort(function (a, b) { return rank(a) - rank(b); })[0];
   }
   if (window.speechSynthesis) speechSynthesis.getVoices();
+  // Trozos de frase ya descifrados: los nombres y las coletillas se repiten mucho.
+  var said = {}, order = [];
+  function piece(u) {
+    if (said[u]) return said[u];
+    if (order.length > 80) delete said[order.shift()];
+    order.push(u);
+    return said[u] = fetch(u).then(function (r) { if (!r.ok) throw 0; return r.arrayBuffer(); }).then(function (b) { return new Promise(function (ok, no) { ctx.decodeAudioData(b, ok, no); }); }).then(function (a) {
+      // Fuera el silencio de los bordes, que al pegar trozos se nota.
+      var d = a.getChannelData(0), i = 0, j = d.length - 1, max = 0, k; for (k = 0; k < d.length; k += 8) max = Math.max(max, Math.abs(d[k])); while (i < j && Math.abs(d[i]) < max * 0.02) i++; while (j > i && Math.abs(d[j]) < max * 0.02) j--;
+      var pad = a.sampleRate * 0.02; i = Math.max(0, i - pad); j = Math.min(d.length, j + pad * 2); return { b: a, at: i / a.sampleRate, len: (j - i) / a.sampleRate };
+    }).catch(function (e) { delete said[u]; order = order.filter(function (x) { return x !== u; }); throw e; });
+  }
+  /** Los toca seguidos, como una sola frase. Devuelve algo que se puede parar. */
+  function chain(list, done) {
+    var out = ctx.createGain(), src = [], dead = false; out.connect(master);
+    Promise.all(list.map(function (c) { return piece(c.u); })).then(function (l) {
+      if (dead) return; var t = ctx.currentTime + 0.03;
+      l.forEach(function (p, i) { var s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = p.b; s.connect(g); g.connect(out); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(1, t + 0.008); g.gain.setValueAtTime(1, t + p.len - 0.012); g.gain.linearRampToValueAtTime(0, t + p.len); s.start(t, p.at, p.len); src.push(s); t += p.len + (list[i].g || 0); });
+      src[src.length - 1].onended = function () { if (!dead) done(); };
+    }).catch(function () { if (!dead) done(); });
+    return { pause: function () { dead = true; src.forEach(function (s) { try { s.stop(); } catch (e) { /* ya había acabado */ } }); out.disconnect(); } };
+  }
   var line = [], over = null;
   /** Habla el presentador: grabación si la hay, si no la voz de la tele, y si tampoco, solo el bocadillo. */
   function speak(m, start, end) {
@@ -178,7 +200,7 @@
     var fin = false, t = null, finish = function () { if (fin) return; fin = true; over = null; clearTimeout(t); voice = null; talking = false; level(); end(); var n; do n = line.shift(); while (n && Date.now() - n[3] > 7000); if (n) speak(n[0], n[1], n[2]); };
     var ms = 1500 + m.text.length * 65, live = on && ctx && ctx.state === 'running', v; over = finish; talking = true; start(!!live);
     if (live) level();
-    if (live && m.url) { var a = voice = new Audio(m.url); a.onended = a.onerror = finish; t = setTimeout(finish, 20000); var p = a.play(); if (p && p.catch) p.catch(finish); return; }
+    if (live && m.clips) { t = setTimeout(finish, 20000); voice = chain(m.clips, finish); return; }
     if (live && (v = native())) { var u = new SpeechSynthesisUtterance(m.text); u.voice = v; u.lang = v.lang; u.rate = 1.08; u.pitch = 1.12; u.onend = u.onerror = finish; voice = { pause: function () { speechSynthesis.cancel(); } }; t = setTimeout(finish, ms * 2.2); speechSynthesis.speak(u); return; }
     talking = false; level(); talking = true; t = setTimeout(finish, ms);
   }

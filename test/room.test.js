@@ -160,7 +160,7 @@ test('el reloj de los juegos en directo va a tiempo real, sea cual sea su ritmo'
 
 test('el presentador llama a la gente por su nombre y se calla si se lo piden', async () => {
   const { tv, ps, s } = await room(2); tv.send({ t: 'audio' });
-  await settle(); const m = tv.msgs.find((x) => x.t === 'say' && /J[01]/.test(x.text)); assert.ok(!m.url && !/[{}!]{2}|\{/.test(m.text));
+  await settle(); const m = tv.msgs.find((x) => x.t === 'say' && /J[01]/.test(x.text)); assert.ok(!m.clips && !/[{}!]{2}|\{/.test(m.text));
   ps[0].send({ t: 'cmd', c: 'opts', host: false }); await settle(); let said = 0; tv.on = (x) => { if (x.t === 'say') said++; };
   [...s.hub.rooms.values()][0].host.say('join', { a: 'J0' }, 2); await settle(); assert.equal(said, 0);
 });

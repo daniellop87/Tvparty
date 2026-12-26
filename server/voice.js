@@ -1,4 +1,4 @@
-// Voz del presentador con ElevenLabs. Cada frase se graba una vez y queda en AUDIO_DIR.
+// Voz del presentador con ElevenLabs. Cada trozo fijo y cada nombre se graban una vez y quedan en AUDIO_DIR.
 import fs from 'node:fs';
 import path from 'node:path';
 import './env.js';
@@ -33,8 +33,8 @@ export function client({ key, base = 'https://api.elevenlabs.io', pause = 1500, 
 }
 
 export class Voice {
-  constructor({ call, dir = AUDIO_DIR, voice, model = 'eleven_flash_v2_5', limit = 20000, log = console.error }) {
-    Object.assign(this, { call, dir, voice, model, limit, log }); this.spent = 0; this.day = 0; this.rest = 0; this.busy = new Map();
+  constructor({ call, dir = AUDIO_DIR, voice, model = 'eleven_flash_v2_5', limit = 20000, whole = false, log = console.error }) {
+    Object.assign(this, { call, dir, voice, model, limit, whole, log }); this.spent = 0; this.day = 0; this.rest = 0; this.busy = new Map();
   }
   /** La voz elegida o, si no hay, la primera de la cuenta que hable español. */
   async who() {
@@ -47,15 +47,19 @@ export class Voice {
     })().finally(() => { this.finding = null; });
     return this.finding;
   }
-  file(text) { return `voz-${hash(`${this.voice}|${this.model}|${text}`)}-${hash(text)}.mp3`; }
-  has(text) { return !!this.voice && fs.existsSync(path.join(this.dir, this.file(text))); }
+  /** Los nombres llevan el suyo en el archivo y no distinguen mayúsculas: LUCÍA y Lucía son la misma grabación. */
+  file(text, name) {
+    if (name) { const n = text.trim().replace(/\s+/g, ' ').toLocaleLowerCase('es'), slug = n.normalize('NFD').replace(/[^a-z0-9]+/g, '').slice(0, 24); return `${/^\d+$/.test(n) ? 'cifra' : 'nombre'}-${slug || 'x'}-${hash(`${this.voice}|${this.model}|${n}`)}.mp3`; }
+    return `voz-${hash(`${this.voice}|${this.model}|${text}`)}-${hash(text)}.mp3`;
+  }
+  has(text, name) { return !!this.voice && fs.existsSync(path.join(this.dir, this.file(text, name))); }
   /** Graba la frase si hace falta y devuelve su archivo. */
-  async make(text) {
+  async make(text, isName) {
     await this.who();
-    const name = this.file(text), file = path.join(this.dir, name);
+    const name = this.file(text, isName), file = path.join(this.dir, name);
     if (fs.existsSync(file)) return name;
     if (!this.busy.has(name)) this.busy.set(name, (async () => {
-      const body = { text, model_id: this.model, voice_settings: { stability: 0.35, similarity_boost: 0.8, style: 0.5, use_speaker_boost: true } };
+      const body = { text: isName ? said(text) : text, model_id: this.model, voice_settings: { stability: 0.35, similarity_boost: 0.8, style: 0.5, use_speaker_boost: true } };
       if (/v2_5|v3/.test(this.model)) body.language_code = 'es';
       const res = await this.call(`/v1/text-to-speech/${encodeURIComponent(this.voice)}?output_format=mp3_44100_128`, body), data = Buffer.from(await res.arrayBuffer());
       if (!/^audio\//.test(res.headers.get('content-type') || '') || data.length < 200) throw new Error('la respuesta no es audio');
@@ -65,19 +69,30 @@ export class Voice {
     return this.busy.get(name);
   }
   /** Para la partida: nunca falla. Sin voz disponible devuelve null y habla la tele. */
-  async speak(text) {
+  async speak(text, pieces) { return (await this.say(text, pieces))?.[0].file ?? null; }
+  /** Igual, por trozos: [{ file, gap }]. Si la frase entera ya está grabada, se usa esa, que suena mejor. */
+  async say(text, pieces) {
     const now = Date.now(), day = Math.floor(now / 864e5); if (day !== this.day) { this.day = day; this.spent = 0; }
     if (now < this.rest) return null;
-    if (!this.has(text) && this.spent + text.length > this.limit) return null;
-    try { return await this.make(text); } catch (e) {
+    try {
+      await this.who();
+      const l = !pieces?.length || this.whole || this.has(text) ? [{ text, gap: 0 }] : pieces;
+      const cost = l.reduce((n, p) => n + (this.has(p.text, p.name) ? 0 : p.text.length), 0);
+      if (cost && this.spent + cost > this.limit) return null;
+      const files = await Promise.all(l.map((p) => this.make(p.text, p.name)));
+      return l.map((p, i) => ({ file: files[i], gap: p.gap }));
+    } catch (e) {
       // Con la clave mala o sin créditos no se insiste en cada frase.
       this.rest = now + (e instanceof Fatal ? 600000 : 15000); this.log(`Presentador: ${e.message}`); return null;
     }
   }
 }
 
+/** Cómo se manda un nombre: con entonación de presentador y sin que TODO MAYÚSCULAS se deletree. */
+const said = (n) => (/^\d+$/.test(n) ? n : `¡${n.length > 3 && n === n.toLocaleUpperCase('es') ? n[0] + n.slice(1).toLocaleLowerCase('es') : n}!`);
+
 /** La voz configurada en el entorno, o null. */
 export function fromEnv() {
   const e = process.env; if (!e.ELEVENLABS_API_KEY) return null;
-  return new Voice({ call: client({ key: e.ELEVENLABS_API_KEY, base: e.ELEVENLABS_BASE_URL, tries: 1, pause: 400, timeout: 8000 }), voice: e.ELEVENLABS_VOICE_ID, model: e.ELEVENLABS_VOICE_MODEL || undefined, limit: Number(e.ELEVENLABS_DAILY_CHARS) || undefined });
+  return new Voice({ call: client({ key: e.ELEVENLABS_API_KEY, base: e.ELEVENLABS_BASE_URL, tries: 1, pause: 400, timeout: 8000 }), voice: e.ELEVENLABS_VOICE_ID, model: e.ELEVENLABS_VOICE_MODEL || undefined, limit: Number(e.ELEVENLABS_DAILY_CHARS) || undefined, whole: e.ELEVENLABS_WHOLE === '1' });
 }

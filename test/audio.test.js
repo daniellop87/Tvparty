@@ -10,6 +10,7 @@ process.env.AUDIO_DIR = dir;
 const { catalog, hash } = await import('../server/audio.js');
 const { record, writeManifest } = await import('../scripts/audio.mjs');
 const { client, Voice } = await import('../server/voice.js');
+const { cut, split } = await import('../server/pieces.js');
 const { LINES } = await import('../server/content/host.js');
 const { createServer } = await import('../server/index.js');
 test.after(() => fs.rmSync(dir, { recursive: true, force: true }));
@@ -83,6 +84,26 @@ test('el presentador graba cada frase una sola vez y respeta el tope diario', as
   assert.equal(await v.speak('Una frase bastante más larga que el tope'), null); assert.equal(f.seen.length, 2); await f.close();
   const g = await fake((res) => res.writeHead(401, { 'content-type': 'application/json' }).end('{"detail":{"status":"invalid_api_key","message":"mal"}}'));
   const w = new Voice({ call: g.call, dir, voice: 'x', log() {} }); assert.equal(await w.speak('uno'), null); assert.equal(await w.speak('dos'), null); assert.equal(g.seen.length, 1); await g.close();
+});
+
+test('con alguien nuevo solo se graba su nombre', async () => {
+  const f = await fake((res) => sound(res)), v = new Voice({ call: f.call, dir, voice: 'n1', log() {} }), sent = () => f.seen.splice(0).map((x) => x.body.text).sort();
+  const say = (t, vars) => v.say(t.replace(/\{(\w)\}/g, (_, k) => vars[k]), cut(t, vars));
+  const T = '¡{a} y {b} están a un suspiro!';
+  const l = await say(T, { a: 'Lucía', b: 'Leo' }); assert.deepEqual(sent(), ['están a un suspiro!', 'y', '¡Leo!', '¡Lucía!'].sort()); assert.equal(l.length, 4); assert.match(l[0].file, /^nombre-lucia-\w+\.mp3$/);
+  await say(T, { a: 'Leo', b: 'LUCÍA' }); assert.deepEqual(sent(), []);
+  await say(T, { a: 'Leo', b: 'Noa' }); assert.deepEqual(sent(), ['¡Noa!']);
+  await say('{a} suma y sigue.', { a: 'Noa' }); assert.deepEqual(sent(), ['suma y sigue.']);
+  // otro arranque del servidor, misma carpeta
+  await new Voice({ call: f.call, dir, voice: 'n1', log() {} }).say('Leo suma y sigue.', cut('{a} suma y sigue.', { a: 'Leo' })); assert.deepEqual(sent(), []);
+  const s = split('Ana le roba 350 a Ana María', ['Ana', 'Ana María', 'Al']); assert.deepEqual(s.map((p) => [p.text, !!p.name]), [['Ana', true], ['le roba', false], ['350', true], ['a', false], ['Ana María', true]]);
+  assert.equal(split('Analiza esto', ['Ana']), null);
+  await f.close();
+});
+
+test('todo lo fijo del presentador se puede dejar grabado de antemano', () => {
+  const all = new Set(catalog().filter((x) => x.kind === 'voice').map((x) => x.text));
+  for (const t of Object.values(LINES).flat()) for (const p of cut(t)) assert.ok(p.name || all.has(p.text) || !/\{/.test(t), `${t}: ${p.text}`);
 });
 
 test('las frases del presentador solo usan huecos que se rellenan', () => {

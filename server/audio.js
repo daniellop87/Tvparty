@@ -5,6 +5,10 @@ import { fileURLToPath } from 'node:url';
 import './env.js';
 import { GAMES } from './games/index.js';
 import { FIXED } from './host.js';
+import { fixed } from './pieces.js';
+import { LINES } from './content/host.js';
+import { POWERS, REBOUND } from './games/boggle.js';
+import { HEIST } from './games/social.js';
 import TRIVIA from './content/trivia.js';
 import ESTIMATE from './content/estimate.js';
 import { SURVEY } from './content/teams.js';
@@ -46,6 +50,8 @@ const SFX = {
   drum: [1.6, 'Snare drum roll ending in a cymbal crash, award ceremony'],
 };
 
+const LINES_WITH_NAMES = Object.values(LINES).flat().filter((t) => /\{/.test(t));
+
 const STYLE = 'Instrumental, no vocals, extremely catchy hook in the first two seconds, loopable, steady tempo, no fade in, no fade out, clean modern mix for a family party video game. ';
 const MUSIC = {
   lobby: [60, '112 BPM funky pop in C major. Bouncy slap bass, marimba hook, finger snaps and claps, whistled answer phrase. Sunny, playful, everybody taps their feet.'],
@@ -65,6 +71,8 @@ export function catalog() {
   const seen = new Set(), voice = (group, key, text) => { if (!seen.has(text)) { seen.add(text); add('voice', group, key, text); } };
   for (const g of GAMES) voice('voces', `intro-${g.id}`, `¡${g.name.replace(/[¡!]/g, '')}! ${g.pitch}`);
   FIXED.forEach((t, i) => voice('voces', `frase-${i}`, t));
+  const spoken = [...LINES_WITH_NAMES, ...Object.values(POWERS).flatMap((p) => p.say), ...REBOUND, ...Object.values(HEIST).flat()];
+  fixed(spoken).forEach((t, i) => voice('voces', `trozo-${i}`, t));
   for (const [t] of [...TRIVIA, ...ESTIMATE, ...SURVEY]) voice('preguntas', `q-${hash(t)}`, t);
   return out;
 }
