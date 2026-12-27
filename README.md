@@ -32,7 +32,7 @@ No hay que instalar nada más: lo hace la propia aplicación, con Docker o sin �
 - Si la nueva no arranca, se queda la de antes. Si se cae nada más ponerse, vuelve la anterior.
 - En `/ajustes` se ve la versión puesta y hay un botón para buscar en el momento.
 
-Las versiones bajadas se guardan en `AUDIO_DIR/.versiones`, así que esa carpeta tiene que admitir escritura; lo instalado a mano no se toca. Si se instala otra versión a mano, manda esa. `ACTUALIZAR=no` lo apaga. En una carpeta con `.git` viene apagado, para no estorbar a quien programa; `ACTUALIZAR=si` lo enciende.
+Las versiones bajadas se guardan en `AUDIO_DIR/.versiones`, así que esa carpeta tiene que admitir escritura; lo instalado a mano no se toca. Si se instala otra versión a mano, manda esa. `ACTUALIZAR=no` lo apaga. Con systemd, `scripts/instalar.sh` instala una versión en `/opt/tvparty` y vuelve a la anterior si no arranca. En una carpeta con `.git` viene apagado, para no estorbar a quien programa; `ACTUALIZAR=si` lo enciende.
 
 El servidor ejecuta lo que haya en la rama principal del repositorio: quien pueda escribir en ella puede cambiar lo que corre en el servidor.
 
