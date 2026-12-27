@@ -185,7 +185,7 @@
   }
   // ---------- banda sonora ----------
   var TUNES = { clash: 'action', saga: 'sneaky', tone: 'sneaky',  reflex: 'sneaky', stop: null, memory: null, thieves: 'sneaky', impostor: 'sneaky', bluff: 'sneaky', codes: 'think', wave: 'think', duel: 'think', boggle: 'groove', bomb: 'action', splat: 'action', boats: 'action', soccer: 'action', tug: 'action', count: 'think', penalty: 'action', whosaid: 'sneaky' };
-  var BY_TAG = { Palabras: 'think', Saber: 'think', 'Acción': 'action', 'Música': null };
+  var BY_TAG = { Suerte: 'sneaky', Palabras: 'think', Saber: 'think', 'Acción': 'action', 'Música': null };
   function sound(v) {
     var g = game(v.game), key = v.type === 'final' || v.type === 'awards' || v.type === 'session' ? 'final' : v.type === 'intro' ? 'groove' : g.id in TUNES ? TUNES[g.id] : g.tag in BY_TAG ? BY_TAG[g.tag] : 'groove';
     SFX.music(key); SFX.hurry(1);
@@ -244,12 +244,14 @@
         h('div.code', { 'aria-label': 'Código ' + info.code }, info.code.split('').map(function (c) { return h('b', null, c); }))),
       h('section.shelf', null,
         h('div.hero' + (moved ? '.moved' : ''), { style: { backgroundColor: g.color, '--p': g.color, '--a': '#fff' } }, h('div.what', null, h('small', null, g.tag), h('h2', null, g.name), h('p', null, g.pitch), h('div.facts', null, facts.map(function (f) { return h('span', null, f); }))), ART.icon(g.id)),
-        h('div.grid', null, info.games.map(function (x) {
-          return h('button.card' + (x.id === g.id ? '.sel' : '') + (n && n < x.min ? '.few' : ''), {
+        h('div.tabs', null, info.games.reduce(function (l, x) { if (l.indexOf(x.tag) < 0) l.push(x.tag); return l; }, []).map(function (t) { var on = room.browse ? room.browse === t : g.tag === t; return h('span' + (on ? '.on' : ''), { style: { '--c': info.games.filter(function (x) { return x.tag === t; })[0].color } }, h('i'), t); })),
+        h('div.grid' + (room.browse ? '.only' : ''), null, info.games.map(function (x) {
+          var inn = !room.browse || (room.browse === 'new' ? x.fresh : room.browse === 'easy' ? x.easy : x.tag === room.browse);
+          return h('button.card' + (x.id === g.id ? '.sel' : '') + (n && n < x.min ? '.few' : '') + (inn ? '' : '.out'), {
             style: { '--a': x.id === g.id ? '#fff' : x.color, backgroundColor: x.id === g.id ? x.color : '' }, tabIndex: -1, 'aria-label': x.name, onclick: function () { if (x.id === room.selected) cmd('start'); else cmd('select', { game: x.id }); },
           }, ART.icon(x.id));
         })),
-        h('p.hint', null, SFX.ready() ? (n ? 'Elige desde el móvil, o con las flechas y OK' : 'Esperando al primer jugador') : 'Pulsa OK para activar el sonido')));
+        h('p.hint', null, SFX.ready() ? (n ? (room.browse === 'new' ? 'Mirando los recién llegados. ' : room.browse === 'easy' ? 'Mirando los más fáciles para empezar. ' : '') + 'Elige desde el móvil, o con las flechas y OK' : 'Esperando al primer jugador') : 'Pulsa OK para activar el sonido')));
   }
 
   // ---------- mando de la tele o teclado ----------
@@ -269,7 +271,7 @@
     var ok = k === 'Enter' || code === 13;
     if (room.phase === 'lobby') {
       if (ok) { e.preventDefault(); if (!was) return; return cmd('start'); }
-      var step = { 37: -1, 38: -13, 39: 1, 40: 13 }[code]; if (!step) return;
+      var step = { 37: -1, 38: -12, 39: 1, 40: 12 }[code]; if (!step) return;
       e.preventDefault();
       var i = info.games.indexOf(game(room.selected)) + step;
       if (i >= 0 && i < info.games.length) { SFX.play('move'); cmd('select', { game: info.games[i].id }); }

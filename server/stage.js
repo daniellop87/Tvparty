@@ -235,6 +235,16 @@ export class Stage {
     await this.show({ type: 'awards', list: this.medals }, 4200 + this.medals.length * 2600, (q) => (mine(q) ? { type: 'wait', title: mine(q).title, sub: `${mine(q).why}. +1 estrella`, art: mine(q).art, ok: true } : { type: 'wait', title: 'Gala de premios', sub: 'Aplaude, aunque duela' }));
   }
 
+  // ---------- marcas de la casa ----------
+  best() { return this.room.hub?.records.get(this.def.id + (this.kids ? ':k' : '')) || null; }
+  /** Si alguien bate la marca de la casa, se celebra y se guarda para otras noches. */
+  async record(p, v, unit) {
+    const was = this.best(); if (!p || p.gone || !(v > 0) || (was && v <= was.v)) return false;
+    this.room.hub?.record(this.def.id + (this.kids ? ':k' : ''), { v, name: p.name, unit }); if (!was) return true; // la primera marca no se celebra: no había nada que batir
+    const say = (x) => String(x).replace('.', ','); this.room.host.say('record', { a: p.name }, 2);
+    await this.show({ type: 'big', art: 'crown', title: '¡Récord de la casa!', sub: `${p.name}: ${say(v)} ${unit}. Antes, ${say(was.v)} de ${was.name}` }, 4200, (q) => (q === p ? { type: 'wait', title: '¡Récord!', sub: `${say(v)} ${unit}`, ok: true } : { type: 'wait', title: `Récord de ${p.name}`, sub: `${say(v)} ${unit}. Habrá que superarlo` })); return true;
+  }
+
   // ---------- contenido ----------
   /** Saca n elementos de una baraja que recuerda lo ya salido en esta sala. */
   deal(key, list, n) {

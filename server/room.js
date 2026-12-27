@@ -5,7 +5,7 @@ import { Host } from './host.js';
 import { Brake } from './settings.js';
 import { addClip, clips, dropClip } from './songs.js';
 import { randomBytes, randomInt } from 'node:crypto';
-import { GAMES, byId } from './games/index.js';
+import { GAMES, byId, NEW, EASY } from './games/index.js';
 import { BAG, ITEMS, give, use } from './items.js';
 import { ACCENT, COLORS, SHAPES, THROWS } from './palette.js';
 import { Stage, Abort } from './stage.js';
@@ -19,18 +19,22 @@ const STARS = [5, 3, 2];
 
 const token = () => randomBytes(16).toString('hex');
 const clean = (s, n) => String(s ?? '').replace(/[\p{C}]/gu, '').replace(/\s+/g, ' ').trim().slice(0, n);
-const CATALOG = GAMES.map(({ id, name, min, tag, pitch, how, kids }) => ({ id, name, color: ACCENT[tag], min, tag, pitch, how, kids: !!kids }));
+const CATALOG = GAMES.map(({ id, name, min, tag, pitch, how, kids }) => ({ id, name, color: ACCENT[tag], min, tag, pitch, how, kids: !!kids, fresh: NEW.has(id) || undefined, easy: EASY.has(id) || undefined }));
 
 export class Hub {
   constructor({ speed, voice = null, settings = null }) { this.settings = settings; this.brake = new Brake(20, 10 * 60000); this.rooms = new Map(); this.speed = speed; this.voice = voice;
     // Lo que ya ha dicho el presentador, para no repetirse aunque se reinicie el servidor.
     this.told = new Map(); this.diary = voice && path.join(AUDIO_DIR, '.dichas.json');
+    this.records = new Map(); this.shelf = voice && path.join(AUDIO_DIR, '.marcas.json');
+    if (this.shelf) try { this.records = new Map(Object.entries(JSON.parse(fs.readFileSync(this.shelf, 'utf8')))); } catch { /* todavía no hay marcas */ }
     if (this.diary) try { this.told = new Map(Object.entries(JSON.parse(fs.readFileSync(this.diary, 'utf8')))); } catch { /* la primera vez no está */ }
   }
   remember() {
     if (!this.diary || this.saving) return;
     this.saving = setTimeout(() => { this.saving = null; fs.promises.mkdir(AUDIO_DIR, { recursive: true }).then(() => fs.promises.writeFile(this.diary, JSON.stringify(Object.fromEntries(this.told)))).catch(() => {}); }, 5000); this.saving.unref();
   }
+
+  record(k, r) { this.records.set(k, r); if (this.shelf) fs.promises.mkdir(AUDIO_DIR, { recursive: true }).then(() => fs.promises.writeFile(this.shelf, JSON.stringify(Object.fromEntries(this.records)))).catch(() => {}); }
 
   message(conn, m) {
     if (m.t === 'ping') return conn.send({ t: 'pong' });
@@ -210,6 +214,7 @@ class Room {
   command(m, conn) {
     switch (m.c) {
       case 'select': if (byId[m.game] && this.phase === 'lobby') { this.selected = m.game; this.sync(); } break;
+      case 'browse': if (this.phase === 'lobby') { this.browse = m.tag === 'new' || m.tag === 'easy' || GAMES.some((g) => g.tag === m.tag) ? m.tag : null; const l = GAMES.filter((g) => (this.browse === 'new' ? NEW.has(g.id) : this.browse === 'easy' ? EASY.has(g.id) : g.tag === this.browse)); if (l.length && !l.some((g) => g.id === this.selected)) this.selected = l[0].id; this.sync(); } break;
       case 'opts':
         if ([0, 1, 2].includes(m.len)) this.opts.len = m.len;
         if ([0, 1, 2].includes(m.sound)) this.opts.sound = m.sound;
@@ -222,7 +227,7 @@ class Room {
       case 'marathon':
         if (this.phase === 'lobby') { this.marathon = { left: 5, total: 5, base: new Map(this.here.map((p) => [p.id, p.stars])) }; this.nextMarathon(conn); }
         break;
-      case 'again': if (this.phase === 'final' && !this.marathon) { this.toLobby(); this.start(this.selected, conn); } break;
+      case 'again': if (this.phase === 'final' && !this.marathon) { const next = byId[m.game] ? m.game : this.selected; this.toLobby(); this.start(next, conn); } break;
       case 'lobby': this.marathon = null; this.toLobby(); break;
       case 'skip': if (this.phase === 'game') this.stage?.skip(); else if (this.phase === 'final' && this.marathon) this.nextMarathon(conn); break;
       case 'kick': { const x = this.here.find((q) => q.id === m.id); if (x && this.phase === 'lobby') this.remove(x); break; }
@@ -238,7 +243,7 @@ class Room {
     clearTimeout(this.auto); clearTimeout(this.swap);
     this.phase = 'game';
     this.selected = id;
-    this.played = [...this.played.filter((g) => g !== id), id].slice(-12);
+    this.played = [...this.played.filter((g) => g !== id), id].slice(-30);
     const stage = this.stage = new Stage(this, def, { ...this.opts });
     for (const p of this.here) if (!p.connected) p.view = { type: 'wait', title: 'Partida en marcha', sub: 'Entrarás en el próximo juego.' };
     this.sync();
@@ -311,7 +316,7 @@ class Room {
     const n = this.here.filter((p) => p.connected).length;
     const ok = GAMES.filter((g) => g.min <= n && (!this.opts.kids || g.kids));
     if (!ok.length || !n) { this.marathon = null; this.sync(); return conn?.send({ t: 'toast', m: 'Hace falta al menos un jugador.' }); }
-    const fresh = ok.filter((g) => !this.played.includes(g.id));
+    const last = this.played.slice(-12), fresh = ok.filter((g) => !last.includes(g.id));
     const pool = fresh.length ? fresh : ok;
     this.start(pool[randomInt(pool.length)].id, conn);
   }
@@ -330,7 +335,7 @@ class Room {
   sync() {
     const vip = this.vip?.id;
     const msg = {
-      t: 'room', phase: this.phase, selected: this.selected, opts: this.opts, vip,
+      t: 'room', phase: this.phase, selected: this.selected, browse: this.browse || undefined, played: this.played, opts: this.opts, vip,
       marathon: this.marathon && { left: this.marathon.left, total: this.marathon.total },
       playing: this.stage ? this.stage.players.map((p) => p.id) : null,
       players: this.players.map((p) => ({

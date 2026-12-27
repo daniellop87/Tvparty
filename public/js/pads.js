@@ -20,9 +20,11 @@
       var b = h('button', { 'aria-label': x[1] }, ART.icon('r_' + x[0]), h('b', null, x[1])); b.addEventListener('pointerdown', press(function () { send(x[0]); buzz(15); b.classList.remove('hit'); void b.offsetWidth; b.classList.add('hit'); })); return b;
     }))));
   };
+  /** Un dibujo con otro color de acento. */
+  function tinted(name, tint) { var e = ART.icon(name); if (tint) e.style.setProperty('--a', tint); return e; }
   PADS.choice = function (v, root, send) {
     fill(root, h('div.choice', null, teamTag(v), title(v.title), h('div.list' + (v.cards ? '.two.hand' : v.options.length > 5 ? '.two' : ''), null, v.options.map(function (o, i) {
-      return h('button', { style: { animationDelay: i * 0.03 + 's' }, onclick: function (e) { var b = e.currentTarget, l = b.parentNode.querySelector('.sent'); if (l) l.classList.remove('sent'); b.classList.add('sent'); buzz(12); send(o.id); } }, o.mark != null ? h('em', { style: { backgroundColor: TP.MARKS[o.mark] } }, o.id) : o.color ? ART.who(o) : o.art ? ART.icon(o.art) : null, h('span' + (o.color && /\S{8}/.test(o.label) ? '.lng' : ''), null, o.label, o.sub ? h('small', null, o.sub) : null));
+      return h('button', { style: { animationDelay: i * 0.03 + 's' }, onclick: function (e) { var b = e.currentTarget, l = b.parentNode.querySelector('.sent'); if (l) l.classList.remove('sent'); b.classList.add('sent'); buzz(12); send(o.id); } }, o.mark != null ? h('em', { style: { backgroundColor: TP.MARKS[o.mark] } }, o.id) : o.color ? ART.who(o) : o.art ? tinted(o.art, o.tint) : null, h('span' + (o.color && /\S{8}/.test(o.label) ? '.lng' : ''), null, o.label, o.sub ? h('small', null, o.sub) : null));
     }))));
   };
   var draft = { k: '', v: '' };
@@ -132,15 +134,44 @@
 
   // ---------- botones ----------
   PADS.tap = function (v, root, send) {
-    var b = h('div.push', null, ART.icon(v.art), h('b', null, v.label)), area = h('div.tap', { role: 'button', 'aria-label': v.label, onpointerdown: press(function () { send('tap'); buzz(15); b.className = 'push hit'; }), onpointerup: up, onpointercancel: up }, b); function up() { b.className = 'push'; }
+    var b = h('div.push', null, tinted(v.art, v.tint), h('b', null, v.label)), area = h('div.tap', { role: 'button', 'aria-label': v.label, onpointerdown: press(function () { send('tap'); buzz(15); b.className = 'push hit'; }), onpointerup: up, onpointercancel: up }, b); function up() { b.className = 'push'; }
     if (v.team == null) fill(root, area); else { var sync = h('p.sync', null, 'Todos a la vez'); fill(root, h('div.crewtap', null, teamTag(v), area, sync)); }
     return { again: function (n) { b.lastChild.textContent = n.label; }, rt: function (m) { if (m.k === 'floor') { b.lastChild.textContent = m.n + (m.n === 1 ? ' piso' : ' pisos'); if (m.sharp) buzz([20, 20, 40]); } if (m.k === 'no') shake(b); if (m.k === 'sync' && sync) { sync.textContent = m.q === 1 ? '¡A la vez!' : m.me ? 'Has remado con el ' + Math.round(m.q * 100) + ' %' : 'Te has perdido esa'; sync.className = 'sync' + (m.q === 1 ? ' ok' : ''); if (m.q === 1) buzz(30); } } };
   };
   PADS.run = function (v, root, send) {
-    var last = '', mk = function (k) { return h('button.foot', { 'aria-label': k === 'L' ? 'Izquierda' : 'Derecha', onpointerdown: press(function (e) { if (v.wait) return; send(k); e.currentTarget.className = 'foot hit'; if (last !== k) buzz(8); last = k; }), onpointerup: up, onpointercancel: up }, ART.icon(v.team == null ? 'foot' : 'fist', k)); };
+    var last = '', mk = function (k) { return h('button.foot', { 'aria-label': k === 'L' ? 'Izquierda' : 'Derecha', onpointerdown: press(function (e) { if (v.wait) return; send(k); e.currentTarget.className = 'foot hit'; if (last !== k) buzz(8); last = k; }), onpointerup: up, onpointercancel: up }, ART.icon(v.arrows ? 'left' : v.team == null ? 'foot' : 'fist', v.arrows ? 'arr ' + k : k)); };
     function up(e) { e.currentTarget.className = 'foot'; }
-    var say = h('p'), box = h('div.run', null, teamTag(v), say, h('div.feet', null, mk('L'), mk('R'))), again = function (n) { v = n; last = ''; box.className = 'run' + (v.wait ? ' off' : ''); say.textContent = v.wait ? 'Prepárate' : 'Alterna izquierda y derecha'; };
-    again(v); fill(root, box); return { again: again };
+    var say = h('p'), box = h('div.run', null, teamTag(v), say, h('div.feet', null, mk('L'), mk('R'))), again = function (n) { v = n; last = ''; box.className = 'run' + (v.wait ? ' off' : ''); say.textContent = v.wait ? 'Prepárate' : v.hint || 'Alterna izquierda y derecha'; };
+    again(v); fill(root, box); return { again: again, rt: function (m) { if (m.k === 'step') { say.textContent = 'Paso ' + m.n + ' de ' + m.of; buzz(20); } if (m.k === 'no') { say.textContent = '¡Crac! Al principio'; shake(box); buzz([160, 60, 80]); } } };
+  };
+  /** Teclas que bajan: se pinta aquí mismo para que responda al dedo y el servidor solo lo confirma. */
+  PADS.tiles = function (v, root, send) {
+    var i = v.at, off = 0, lane = h('div.lanes'), say = h('p'), rows = {}, box = h('div.keys', null, say, lane), H = 4;
+    function row(k) { var r = h('div.krow'), c; for (c = 0; c < v.cols; c++) r.appendChild(h('i' + (c === v.seq[k] ? '.on' : ''))); return r; }
+    function draw() {
+      for (var k in rows) if (+k < i || +k > i + H) { lane.removeChild(rows[k]); delete rows[k]; }
+      for (k = i; k < Math.min(v.seq.length, i + H + 1); k++) { if (!rows[k]) { rows[k] = row(k); rows[k].style.transform = 'translateY(' + (H - 1 - (k - i) - 1) * 100 + '%)'; lane.appendChild(rows[k]); void rows[k].offsetWidth; } rows[k].style.transform = 'translateY(' + (H - 1 - (k - i)) * 100 + '%)'; }
+      say.textContent = v.wait ? 'Prepárate' : i >= v.seq.length ? '¡Hecho!' : 'Quedan ' + (v.seq.length - i);
+    }
+    lane.addEventListener('pointerdown', press(function (e) {
+      if (v.wait || off || i >= v.seq.length) return; var r = lane.getBoundingClientRect(), c = Math.max(0, Math.min(v.cols - 1, Math.floor((e.clientX - r.left) / r.width * v.cols)));
+      send({ i: i, c: c }); if (c === v.seq[i]) { i++; buzz(10); return draw(); }
+      var cell = rows[i].children[c]; cell.className = 'bad'; buzz(180); lane.className = 'lanes ice'; off = setTimeout(function () { off = 0; cell.className = ''; lane.className = 'lanes'; }, 950);
+    }));
+    fill(root, box); draw();
+    return { again: function (n) { v = n; i = n.at; for (var k in rows) lane.removeChild(rows[k]); rows = {}; draw(); }, stop: function () { clearTimeout(off); }, rt: function (m) { if (m.k === 'at' && m.at !== i) { i = m.at; for (var k in rows) lane.removeChild(rows[k]); rows = {}; draw(); } } };
+  };
+  /** Nave: arriba la orden que hay que cantar; abajo, los botones que otros te pedirán. */
+  PADS.ship = function (v, root, send) {
+    var order = h('div.order'), keys = h('div.gear'), box = h('div.ship', null, order, keys), stop;
+    function tell(o, hush) {
+      if (stop) stop(); stop = null; order.className = 'order' + (hush ? ' hush' : ''); if (hush) { fill(order, h('small', null, 'Silencio de radio'), h('b', null, '¡No toques nada!')); return buzz([200, 80, 200]); }
+      if (!o) return fill(order, h('small', null, 'Tu orden'), h('b', null, v.wait ? 'Prepárate para gritar' : 'Un segundo…')); var bar = h('i'); fill(order, h('small', null, 'Dilo en voz alta'), h('b', null, o.text), h('div.fuse', null, bar));
+      stop = TP.countdown({ total: o.total, left: o.left }, function (f) { bar.style.transform = 'scaleX(' + f + ')'; if (f < 0.35) order.className = 'order hot'; });
+    }
+    function gear() { fill(keys, v.controls.map(function (c, i) { return h('button.kb' + i % 4, { onpointerdown: press(function (e) { if (v.wait) return; send(c.id); buzz(15); var b = e.currentTarget; b.classList.remove('hit'); void b.offsetWidth; b.classList.add('hit'); }) }, h('i'), h('b', null, c.label)); })); box.className = 'ship' + (v.wait ? ' off' : ''); }
+    gear(); tell(v.order); fill(root, box);
+    return { again: function (n) { v = n; gear(); tell(v.order); }, stop: function () { if (stop) stop(); }, rt: function (m) { if (m.k === 'order') tell(m.o, m.hush); if (m.k === 'no') shake(keys); if (m.k === 'yes') { keys.classList.remove('yes'); void keys.offsetWidth; keys.classList.add('yes'); buzz([20, 30, 20]); } } };
   };
   PADS.duo = function (v, root, send) {
     var val = h('b.val', null, v.v), ball = ART.icon('balloon'), n = 0, b = function (o, cls, x) { return h('button.' + cls, { onpointerdown: press(function () { send(o.id); buzz(12); }) }, x, o.label); };

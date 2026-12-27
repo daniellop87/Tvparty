@@ -1,6 +1,6 @@
 # TV Party
 
-62 minijuegos para jugar en familia en la tele, de 1 a 10 jugadores. Cada móvil es un mando: se entra escaneando un QR, sin instalar nada ni crear cuentas.
+72 minijuegos para jugar en familia en la tele, de 1 a 10 jugadores. Cada móvil es un mando: se entra escaneando un QR, sin instalar nada ni crear cuentas.
 
 ## Ponerlo en marcha
 
@@ -82,6 +82,7 @@ Las respuestas salen de una en una en la tele y cada móvil reacciona en directo
 | Cálculo veloz | Operaciones contrarreloj, cada vez más difíciles | Respuestas | 1 |
 | Ponlo en orden | ¿Qué fue antes? ¿Qué pesa más? Coloca las cuatro cosas en su sitio | Tocar en orden | 1 |
 | Muy de cerca | La lupa se aleja poco a poco. ¿Qué estás viendo? | Respuestas | 1 |
+| ¿Más o menos? | ¿Lo siguiente tiene más o menos? La racha vale cada vez más | Dos botones | 1 |
 
 ### Equipos
 
@@ -99,6 +100,7 @@ Las respuestas salen de una en una en la tele y cada móvil reacciona en directo
 | Fútbol chapas | Dos equipos, un balón y muchos empujones | Joystick | 2 |
 | Tira y afloja | Dos equipos, una cuerda. ¡Tirad todos a la vez! | Dos botones | 2 |
 | Penaltis | Tanda de penaltis: uno tira, otro se lanza y el resto sufre | Portería | 2 |
+| Nave en apuros | Todos a una: tu móvil da órdenes que solo puede cumplir otra persona. ¡A gritos! | Botones | 2 |
 
 ### Adivinar
 
@@ -109,6 +111,15 @@ Las respuestas salen de una en una en la tele y cada móvil reacciona en directo
 | El impostor | Todos saben la palabra secreta… menos uno, que disimula | Carta secreta | 3 |
 | Garabatos | Dibuja con el dedo en el móvil; sale en directo en la tele | Lienzo táctil | 2 |
 | ¿Me conoces? | Una pregunta sobre alguien de la sala. ¿Sabes qué contestará? | Respuestas | 3 |
+| Telepatía | Escribe lo mismo que otra persona. Pero solo una | Texto | 3 |
+
+### Suerte
+
+| Juego | De qué va | Mando | Mín. |
+|---|---|---|---|
+| Una más | Pide otra carta o plántate: una repetida te deja a cero | Dos botones | 1 |
+| Cara de póker | Pon una carta boca abajo y jura que es la buena. El resto decide si mientes | Cartas y voto | 3 |
+| Carrera de patos | Apuesta en plena carrera: cuanto antes, más ganas. Y luego, a animar | Lista y un botón | 1 |
 
 ### Acción
 
@@ -123,6 +134,8 @@ Las respuestas salen de una en una en la tele y cada móvil reacciona en directo
 | Carrera loca | Alterna los pies a toda velocidad hasta la meta | Dos botones | 1 |
 | Suelo frágil | El suelo se cae a trozos por donde pisas. No te pares | Joystick | 2 |
 | Un, dos, tres | Corre cuando no mira. Si te pilla moviéndote, atrás | Mantener pulsado | 2 |
+| Agujeros glotones | Eres un agujero: traga, crece y trágate a los demás | Joystick | 1 |
+| Puente de cristal | Izquierda o derecha. Fíjate en quien se cae y recuerda el camino | Dos botones | 2 |
 
 ### Reflejos
 
@@ -136,6 +149,8 @@ Las respuestas salen de una en una en la tele y cada móvil reacciona en directo
 | Cuenta ovejas | Cruzan la pantalla a toda pastilla. ¿Cuántas has visto? | Teclado numérico | 1 |
 | La torre | Suelta cada bloque en el momento justo y sube más que nadie | Botón | 1 |
 | Parejas | El memory de toda la vida, pero a la carrera y cada uno con su móvil | Cartas | 1 |
+| Gallina al vuelo | Un toque, un aleteo. Pasa entre las vallas | Un botón | 1 |
+| Teclas locas | Toca la tecla oscura de abajo, cuanto más deprisa mejor | Teclas | 1 |
 
 ### Música
 
@@ -150,6 +165,8 @@ Las respuestas salen de una en una en la tele y cada móvil reacciona en directo
 | Metrónomo humano | La música se calla. Tú sigues el ritmo sin perderlo | Botón | 1 |
 
 - **Maratón**: cinco juegos al azar seguidos, con campeón final.
+- **Elegir juego**: el móvil de quien manda enseña primero las clases de juego («Para empezar», «Recién llegados», Risas, Acción…) y dentro, cada juego con lo que hay que hacer. También se puede buscar por nombre o pulsar «Sorpréndeme». Lo demás (duración, sonido, jugarretas, jugadores) está en la rueda dentada. Al acabar, tres ideas para seguir sin volver al principio.
+- **Récords de la casa**: «Gallina al vuelo», «Agujeros glotones», «¿Más o menos?» y «Teclas locas» guardan la mejor marca, con nombre, de una noche para otra.
 - **Modo peques**: preguntas fáciles y ritmo más lento. El maratón evita entonces los juegos que obligan a escribir frases.
 - **Estrellas**: cada juego reparte 5, 3, 2 y 1, y se acumulan mientras la sala siga abierta.
 
@@ -267,7 +284,7 @@ Detrás de un proxy inverso hay que permitir WebSocket en `/ws` y reenviar `X-Fo
 - **Pantallas de tele** en `public/js/scenes.js` y **mandos** en `public/js/pads.js`. El código de la tele se mantiene en ES2017 por los navegadores de teles antiguas.
 
 ```bash
-npm test   # juega los 62 juegos enteros con bots, con 10 jugadores y con el mínimo
+npm test   # juega los 72 juegos enteros con bots, con 10 jugadores y con el mínimo
 ```
 
 Fuente Gabarito, con licencia OFL (texto en `public/fonts/`).

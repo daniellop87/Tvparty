@@ -84,6 +84,8 @@ export class Bot extends Client {
         case 'goal': go(r(6)); break;
         case 'hold': go(Math.random() < 0.8 ? 1 : 0); break;
         case 'pairs': go([r(v.cards.length), r(v.cards.length)]); break;
+        case 'tiles': if (this.sq !== v.seq) { this.sq = v.seq; this.ti = v.at; } if (!v.wait && this.ti < v.seq.length) { go({ i: this.ti, c: v.seq[this.ti] }); this.ti++; } break;
+        case 'ship': if (!v.wait) go(pick(v.controls).id); break;
         case 'bomb': go({ typing: 'ca' }); go({ word: pick(['casa', 'perro', 'mapa', 'tomate', 'camino', 'pelota', 'sombrero', 'cantar']) }); break;
       }
     }, ms);

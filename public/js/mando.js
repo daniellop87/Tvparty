@@ -80,7 +80,7 @@
     if (!joined) return;
     drawTop();
     if (room.phase === 'lobby') { view = null; lobby(); } else if (view && view.type === 'final') showPad();
-    else opened = '';
+    else { opened = ''; if (setup) shut(); }
   }
 
   // ---------- lanzar cosas ----------
@@ -169,14 +169,14 @@
   var BEAT = { won: [40, 50, 40, 50, 200], lost: [200, 80, 200, 80, 300], mine: [60, 40, 60], saved: [30, 30, 30, 30, 160] };
   /** Una jugarreta te toca, para bien o para mal: tarjeta grande si esperas y aviso arriba si estás jugando. */
   function struck(m) {
-    var busy = !idle(), role = m.role, k = m.k, mood = role === 'lost' ? { ice: 'cold', ink: 'yuck', storm: 'angry' }[k] || 'cry' : role === 'won' ? 'laugh' : role === 'saved' ? 'smug' : 'evil', old = document.querySelector('.hit'); if (old) old.parentNode.removeChild(old);
+    var busy = !idle(), role = m.role, k = m.k, mood = role === 'lost' ? { ice: 'cold', ink: 'yuck', storm: 'angry' }[k] || 'cry' : role === 'won' ? 'laugh' : role === 'saved' ? 'smug' : 'evil', old = document.querySelector('.struck'); if (old) old.parentNode.removeChild(old);
     closeTray(); document.getElementById('toast').className = ''; buzz(BEAT[role]); ART.feel(session.id, mood, 4500); if (role === 'lost') shake2(); var r = FX2[k] && FX2[k][role]; if (r) rain(r, busy ? 8 : 26);
-    show(h('div.hit.' + role + (busy ? '.small' : ''), null, busy ? null : ART.who(window.ME(), mood), ART.icon(role === 'saved' || m.blocked ? 'shield' : k), h('div', null, m.n ? h('strong', null, (m.n > 0 ? '+' : '−') + Math.abs(m.n)) : null, h('b', null, m.text))), busy ? 2300 : 3200);
+    show(h('div.struck.' + role + (busy ? '.small' : ''), null, busy ? null : ART.who(window.ME(), mood), ART.icon(role === 'saved' || m.blocked ? 'shield' : k), h('div', null, m.n ? h('strong', null, (m.n > 0 ? '+' : '−') + Math.abs(m.n)) : null, h('b', null, m.text))), busy ? 2300 : 3200);
   }
 
   // ---------- mando de cada juego ----------
   // Quien machaca el móvil no debe votar ni lanzar nada sin querer cuando cambia la pantalla bajo su dedo.
-  var touched = 0, cold = 0, muted = false, shown = null, MASH = /^(tap|run|stick|dpad|hold|beat|duo|react)$/;
+  var touched = 0, cold = 0, muted = false, shown = null, MASH = /^(tap|run|tiles|ship|stick|dpad|hold|beat|duo|react)$/;
   document.addEventListener('pointerdown', function (e) { var now = Date.now(); touched = now; muted = now < cold && !top.contains(e.target); if (muted) { e.stopPropagation(); e.preventDefault(); } }, true);
   document.addEventListener('click', function (e) { if ((muted || Date.now() < cold) && e.detail && !top.contains(e.target)) { e.stopPropagation(); e.preventDefault(); } muted = false; }, true);
   function clock() { if (stopTimer) stopTimer(); stopTimer = view.timer ? TP.countdown(view.timer, function (f) { if (bar) bar.style.transform = 'scaleX(' + f + ')'; }) : null; }
@@ -195,34 +195,80 @@
     if (view.type === 'wait') TP.add(pad, [strip()]);
     clock();
   }
+  /** Tres ideas para no parar: una parecida, una recién llegada y una sorpresa. */
+  var ideas = null;
+  function more() {
+    var now = room.selected, n = crowd(), tag = (games.filter(function (g) { return g.id === now; })[0] || {}).tag, l = [], key = now + '|' + (room.played || []).length;
+    if (!ideas || ideas.key !== key) {
+      [function (g) { return g.tag === tag; }, function (g) { return g.fresh; }, function (g) { return g.tag !== tag; }].forEach(function (f) { var o = games.filter(function (g) { return g.id !== now && g.min <= n && (!room.opts.kids || g.kids) && l.indexOf(g) < 0 && f(g); }), p = o.filter(function (g) { return room.played.indexOf(g.id) < 0; }); o = p.length ? p : o; if (o.length) l.push(o[Math.floor(Math.random() * o.length)]); });
+      ideas = { key: key, l: l };
+    }
+    return h('div.ideas', null, h('p', null, 'O seguid con'), h('div', null, ideas.l.map(function (g) { return h('button', { style: { '--c': g.color }, onclick: function () { cmd('again', { game: g.id }); } }, ART.icon(g.id), h('b', null, g.name)); })));
+  }
   function final() {
     var v = view, next = v.next && room.marathon;
     fill(pad, h('div.wait', null, ART.who(window.ME(), v.place === 1 ? 'happy' : 'smile'), h('h1', null, v.place ? (v.place === 1 ? (v.score ? 'Has ganado' : 'Empate a cero') : v.place + '.º puesto') : 'Partida terminada'), v.place ? h('p', null, v.score + ' puntos, +' + v.stars + (v.stars === 1 ? ' estrella' : ' estrellas')) : null, v.night ? h('p.night', null, 'En la noche vas ' + v.night.place + '.º con ' + v.night.stars + (v.night.stars === 1 ? ' estrella' : ' estrellas')) : null,
-      boss() ? h('div.after', null, h('button.main', { onclick: function () { cmd(next ? 'skip' : 'again'); } }, next ? 'Siguiente juego' : 'Jugar otra vez'), h('button.alt', { onclick: function () { cmd('lobby'); } }, next ? 'Dejar el maratón' : 'Elegir otro juego')) : h('p', null, next ? 'El siguiente juego empieza enseguida.' : 'Esperando el siguiente juego')), strip());
+      boss() ? h('div.after', null, h('button.main', { onclick: function () { cmd(next ? 'skip' : 'again'); } }, next ? 'Siguiente juego' : 'Otra, otra'), next ? null : more(), h('button.alt', { onclick: function () { cmd('lobby'); } }, next ? 'Dejar el maratón' : 'Ver todos los juegos')) : h('p', null, next ? 'El siguiente juego empieza enseguida.' : 'Esperando el siguiente juego')), strip());
   }
 
   // ---------- vestíbulo ----------
   function lobby() {
     clear(); dress('lobby');
     var n = room.players.filter(function (p) { return p.on; }).length, v = find(room.vip);
-    if (!boss()) { opened = ''; return fill(pad, h('div.wait', null, ART.who(window.ME(), 'happy'), h('h1', null, 'Estás dentro'), h('p', null, (v ? v.name : 'Alguien') + ' elige el juego. Este móvil será tu mando.')), strip()); }
-    var keep = opened === 'boss' ? pad.scrollTop : 0; opened = 'boss';
-    var sel = games.filter(function (g) { return g.id === room.selected; })[0], tags = [];
-    games.forEach(function (g) { if (tags.indexOf(g.tag) < 0) tags.push(g.tag); });
-    var others = room.players.filter(function (p) { return p.id !== session.id; }), toggle = room.opts.kids;
-    fill(pad, h('div.boss', null, h('h1', null, 'Elige juego'),
-      h('div.seg', { role: 'group', 'aria-label': 'Duración' }, ['Corta', 'Normal', 'Larga'].map(function (t, i) { return h('button' + (room.opts.len === i ? '.on' : ''), { 'aria-pressed': room.opts.len === i, onclick: function () { cmd('opts', { len: i }); } }, t); })),
-      h('button.opt' + (toggle ? '.on' : ''), { role: 'switch', 'aria-checked': toggle, onclick: function () { cmd('opts', { kids: !toggle }); } }, h('span', null, h('b', null, 'Modo peques'), 'Más fácil y más tranquilo'), h('i.sw')),
-      h('div.seg', { role: 'group', 'aria-label': 'Sonido de la tele' }, ['Sin sonido', 'Sin música', 'Con música'].map(function (t, i) { return h('button' + (room.opts.sound === i ? '.on' : ''), { 'aria-pressed': room.opts.sound === i, onclick: function () { cmd('opts', { sound: i }); } }, t); })),
-      h('button.opt' + (room.opts.host ? '.on' : ''), { role: 'switch', 'aria-checked': room.opts.host, onclick: function () { cmd('opts', { host: !room.opts.host }); } }, h('span', null, h('b', null, 'Presentador'), 'Comenta la partida y os pica por vuestro nombre'), h('i.sw')),
-      h('button.opt' + (room.opts.items ? '.on' : ''), { role: 'switch', 'aria-checked': room.opts.items, onclick: function () { cmd('opts', { items: !room.opts.items }); } }, h('span', null, h('b', null, 'Jugarretas'), 'Robos, hielo y tinta para quien puntúa mucho o va por detrás'), h('i.sw')),
-      h('button.opt' + (room.opts.extra ? '.on' : ''), { role: 'switch', 'aria-checked': room.opts.extra, onclick: function () { cmd('opts', { extra: !room.opts.extra }); } }, h('span', null, h('b', null, 'Rondas sorpresa'), 'Entre juegos: regalar, robar o jugarse las estrellas de la noche'), h('i.sw')),
-      h('button.opt', { onclick: function () { cmd('marathon'); } }, h('span', null, h('b', null, 'Maratón'), 'Cinco juegos al azar y un campeón'), h('i.go')),
-      h('button.opt', { onclick: openClips }, h('span', null, h('b', null, 'YouTube y SoundCloud'), 'Añade canciones pegando su enlace'), h('i.go')),
-      tags.map(function (t) { return h('section', null, h('h2', null, t), h('div.games', null, games.filter(function (g) { return g.tag === t; }).map(function (g) { var on = g.id === sel.id; return h('button' + (on ? '.sel' : '') + (n < g.min ? '.few' : ''), { 'aria-pressed': on, style: { '--a': g.color }, onclick: function () { cmd('select', { game: g.id }); } }, ART.icon(g.id), h('b', null, g.name), n < g.min ? h('small', null, 'Desde ' + g.min) : null); }))); }),
-      others.length ? h('section', null, h('h2', null, 'Jugadores'), others.map(function (p) { return h('div.kick', null, ART.who(p, p.on ? 'idle' : 'sleep'), h('span', null, p.name + (p.on ? '' : ', sin conexión')), h('button', { 'aria-label': 'Quitar a ' + p.name, onclick: function () { cmd('kick', { id: p.id }); } }, 'Quitar')); }), h('button.alt', { onclick: function () { cmd('reset'); } }, 'Poner las estrellas a cero'), strip()) : null,
-      h('div.start', null, h('p', null, sel.pitch), h('button.main', { onclick: function () { cmd('start'); } }, 'Jugar a ' + sel.name))));
-    pad.scrollTop = keep;
+    if (!boss()) { opened = ''; if (setup) shut(); return fill(pad, h('div.wait', null, ART.who(window.ME(), 'happy'), h('h1', null, 'Estás dentro'), h('p', null, (v ? v.name : 'Alguien') + ' elige el juego. Este móvil será tu mando.')), strip()); }
+    var typing = finder && document.activeElement === finder; if (typing && !cat) { if (setup) settings(); return shelf(); } // con el teclado abierto no se rehace nada
+    var key = 'boss:' + (cat || ''), keep = opened === key ? pad.scrollTop : cat ? 0 : homeAt; opened = key;
+    fill(pad, cat ? aisle(n) : front(n)); if (!cat) shelf(); pad.scrollTop = keep; if (setup) settings();
+  }
+  // El catálogo: primero la clase de juego, luego el juego, luego cómo se juega.
+  var cat = null, setup = null, finder = null, homeAt = 0, found = null, tiles = null;
+  var CATS = [['easy', 'Para empezar', 'Se entienden en diez segundos', 'balloon', '#2FBF71'], ['new', 'Recién llegados', 'Rápidos y con mucho pique', 'spark', '#FF4F79'], ['Risas', 'Risas', 'Para partirse de risa', 'quip'], ['Acción', 'Acción', 'Empujar, correr y huir', 'sumo'], ['Reflejos', 'Reflejos', 'Un toque a tiempo', 'reflex'], ['Suerte', 'Suerte', 'Apostar, mentir y rezar', 'seven'], ['Adivinar', 'Adivinar', 'Pistas, dibujos y mentiras', 'draw'], ['Equipos', 'Equipos', 'Unos contra otros, o todos a una', 'tug'], ['Palabras', 'Palabras', 'Letras, sopas y crucigramas', 'boggle'], ['Saber', 'Saber', 'Preguntas, datos y ojo', 'trivia'], ['Música', 'Música', 'Canciones y ritmo', 'song']];
+  function within(c) { return games.filter(function (g) { return c === 'new' ? g.fresh : c === 'easy' ? g.easy : g.tag === c; }); }
+  function crowd() { return room.players.filter(function (p) { return p.on; }).length; }
+  function visit(c) { if (!cat) homeAt = pad.scrollTop; cat = c; if (finder) { finder.value = ''; finder.blur(); } cmd('browse', { tag: c }); lobby(); }
+  function plain(s) { return s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); }
+  function entry(g, n) {
+    var few = n < g.min; return h('button.entry' + (few ? '.few' : ''), { style: { '--c': g.color }, onclick: function () { show1(g); } }, h('span.ic', null, ART.icon(g.id)), h('span.tx', null, h('b', null, g.name, g.fresh && cat !== 'new' ? h('em', null, 'Nuevo') : null), h('small', null, g.pitch), few ? h('small.min', null, 'Hacen falta ' + g.min + ' jugadores') : null));
+  }
+  function front(n) {
+    if (!finder) { finder = h('input.find', { type: 'search', placeholder: 'Busca un juego', 'aria-label': 'Buscar un juego', autocomplete: 'off', enterKeyHint: 'search' }); finder.addEventListener('input', shelf); }
+    var easy = ['corta', 'normal', 'larga'][room.opts.len];
+    found = h('div'); tiles = h('div', null, h('div.quick', null, h('button', { onclick: surprise }, ART.icon('dice'), h('span', null, h('b', null, 'Sorpréndeme'), 'Uno al azar')), h('button', { onclick: function () { cmd('marathon'); } }, ART.icon('crown'), h('span', null, h('b', null, 'Maratón'), 'Cinco seguidos'))),
+      h('div.cats', null, CATS.map(function (c) { var l = within(c[0]); return l.length ? h('button', { style: { '--c': c[4] || l[0].color }, onclick: function () { visit(c[0]); } }, ART.icon(c[3]), h('b', null, c[1]), h('small', null, c[2]), h('em', null, l.length)) : null; })));
+    return h('div.boss', null, h('div.head', null, h('h1', null, '¿A qué jugamos?'), h('button.cog', { 'aria-label': 'Ajustes de la partida', onclick: settings }, ART.icon('gear'))), h('p.now', null, 'Partida ' + easy + (room.opts.kids ? ', modo peques' : '') + ' y ' + (n === 1 ? 'una persona' : n + ' personas')), finder, found, tiles, strip());
+  }
+  /** Resultados de la búsqueda, mientras se escribe. */
+  function shelf() {
+    var q = finder ? plain(finder.value.trim()) : '', l = q ? games.filter(function (g) { return plain(g.name + ' ' + g.tag + ' ' + g.pitch).indexOf(q) >= 0; }) : [], n = crowd(); if (!found) return;
+    l.sort(function (a, b) { return (plain(a.name).indexOf(q) < 0) - (plain(b.name).indexOf(q) < 0); }); tiles.style.display = q ? 'none' : '';
+    fill(found, q ? l.length ? h('div.entries', null, l.map(function (g) { return entry(g, n); })) : h('p.none', null, 'No hay ninguno así. Prueba con «dibujar» o «palabras».') : null);
+  }
+  function aisle(n) {
+    var c = CATS.filter(function (x) { return x[0] === cat; })[0], l = within(cat).slice().sort(function (a, b) { return (n < a.min) - (n < b.min); });
+    return h('div.boss', null, h('div.head.in', null, h('button.cog', { 'aria-label': 'Volver', onclick: function () { visit(null); } }, ART.icon('left')), h('div', null, h('h1', null, c[1]), h('p', null, c[2]))), h('div.entries', null, l.map(function (g) { return entry(g, n); })));
+  }
+  function sheet(cls, kids) { closeTray(); tray = h('div.tray', { onclick: function (e) { if (e.target === tray) shut(); } }, h('div.box.tall.' + cls, null, kids)); document.body.appendChild(tray); }
+  function shut() { setup = null; closeTray(); }
+  /** La ficha: cómo se juega y un botón enorme. */
+  function show1(g, luck) {
+    cmd('select', { game: g.id }); var few = g.min - crowd(), done = (room.played || []).indexOf(g.id) >= 0; setup = null;
+    sheet('info', [h('div.cover', { style: { '--c': g.color } }, ART.icon(g.id), h('div', null, h('small', null, g.tag + (g.min > 1 ? '. Desde ' + g.min + ' personas' : '. Para cualquiera') + (done ? '. Ya jugado' : '')), h('h2', null, g.name))),
+      h('p.lead', null, g.pitch), h('ol', null, g.how.map(function (t, i) { return h('li', null, h('b', null, i + 1), h('span', null, t)); })),
+      h('button.main', { disabled: few > 0, onclick: function () { shut(); cmd('start'); } }, few > 0 ? (few === 1 ? 'Falta una persona' : 'Faltan ' + few + ' personas') : 'Jugar'), h('button.alt', { onclick: luck ? surprise : shut }, luck ? 'Otro' : 'Ver más juegos')]);
+  }
+  /** Uno al azar que se pueda jugar ya y, si es posible, que no haya salido. */
+  function surprise() {
+    var n = crowd(), ok = games.filter(function (g) { return g.min <= n && g.id !== room.selected && (!room.opts.kids || g.kids); }), l = ok.filter(function (g) { return room.played.indexOf(g.id) < 0; });
+    l = l.length ? l : ok; if (l.length) show1(l[Math.floor(Math.random() * l.length)], true); buzz(20);
+  }
+  function settings() {
+    var at = setup && tray ? tray.firstChild.scrollTop : 0, o = room.opts, others = room.players.filter(function (p) { return p.id !== session.id; });
+    var seg = function (label, key, l) { return h('div', null, h('h3', null, label), h('div.seg', { role: 'group', 'aria-label': label }, l.map(function (t, i) { return h('button' + (o[key] === i ? '.on' : ''), { 'aria-pressed': o[key] === i, onclick: function () { var x = {}; x[key] = i; cmd('opts', x); } }, t); }))); };
+    var sw = function (key, name, what) { return h('button.opt' + (o[key] ? '.on' : ''), { role: 'switch', 'aria-checked': !!o[key], onclick: function () { var x = {}; x[key] = !o[key]; cmd('opts', x); } }, h('span', null, h('b', null, name), what), h('i.sw')); };
+    var again = !!(setup && tray); var kids = [h('h2', null, 'Ajustes de la partida'), seg('Duración', 'len', ['Corta', 'Normal', 'Larga']), seg('Sonido de la tele', 'sound', ['Nada', 'Sin música', 'Todo']),
+      h('div', null, sw('kids', 'Modo peques', 'Más fácil y más tranquilo'), sw('host', 'Presentador', 'Comenta la partida y os pica por vuestro nombre'), sw('items', 'Jugarretas', 'Robos, hielo y tinta para quien puntúa mucho o va por detrás'), sw('extra', 'Rondas sorpresa', 'Entre juegos: regalar, robar o jugarse las estrellas'), h('button.opt', { onclick: function () { setup = null; openClips(); } }, h('span', null, h('b', null, 'YouTube y SoundCloud'), 'Añade canciones pegando su enlace'), h('i.go'))),
+      others.length ? h('div', null, h('h3', null, 'Jugadores'), others.map(function (p) { return h('div.kick', null, ART.who(p, p.on ? 'idle' : 'sleep'), h('span', null, p.name + (p.on ? '' : ', sin conexión')), h('button', { 'aria-label': 'Quitar a ' + p.name, onclick: function () { cmd('kick', { id: p.id }); } }, 'Quitar')); }), h('button.alt', { onclick: function () { cmd('reset'); } }, 'Poner las estrellas a cero')) : null, h('button.main', { onclick: shut }, 'Listo')];
+    if (again) fill(tray.firstChild, kids); else sheet('setup', kids); setup = true; tray.firstChild.scrollTop = at;
   }
   if (!session) home(); // la entrada se ve aunque aún no haya conexión
 })();
