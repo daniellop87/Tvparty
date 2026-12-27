@@ -292,3 +292,9 @@ test('las cartas encajan en la frase con las contracciones del español', async 
   for (const b of BLANKS) { assert.equal(b.split('___').length, 2, b); for (const c of CARDS) assert.ok(!/ (de|a) el /.test(' ' + fit(b, c).reduce((t, x) => t.replace('___', x)))); }
   assert.ok(CARDS.length >= 10 * 6 + 10 && new Set(CARDS).size === CARDS.length); // diez manos de seis, y para reponer
 });
+
+test('los golpes seguidos llegan aunque la red los junte, y machacar no sirve', async () => {
+  const { s, ps } = await room(2); const R = [...s.hub.rooms.values()][0], got = []; ps[1].on = (m) => m.t === 'splat' && got.push(m);
+  for (let i = 0; i < 12; i++) ps[0].send({ t: 'throw', to: ps[1].id, k: 'pie' });
+  await new Promise((r) => setTimeout(r, 250)); assert.equal(got.length, 4); assert.equal(got[0].by, ps[0].id); assert.ok(R);
+});

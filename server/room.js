@@ -167,11 +167,13 @@ class Room {
     if (m.t === 'cmd' && (conn.tv || p === this.vip)) this.command(m, conn);
   }
 
+  /** Hasta cuatro seguidos y luego uno cada 0,45 s. Con un tope fijo entre golpes, la red junta dos y el segundo se perdía. */
+  arm(p, now) { const q = Math.min(4, (p.ammo ?? 4) + (now - (p.threw || now)) / 450); p.threw = now; p.ammo = q; if (q < 1) return false; p.ammo--; return true; }
+
   /** Tomatazo: sale en la tele y mancha el móvil de quien lo recibe. */
   throwAt(p, m) {
     const to = this.here.find((q) => q.id === m.to), now = Date.now();
-    if (!to || to === p || !THROWS.includes(m.k) || now - (p.threw || 0) < 450) return;
-    p.threw = now;
+    if (!to || to === p || !THROWS.includes(m.k) || !this.arm(p, now)) return;
     this.tv?.send({ t: 'throw', from: p.id, to: to.id, k: m.k });
     to.conn?.send({ t: 'splat', from: p.name, by: p.id, k: m.k });
     const a = this.stage?.stats.get(p.id), b = this.stage?.stats.get(to.id); if (a && b) { a.thrown++; b.hit++; }

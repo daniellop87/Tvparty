@@ -191,13 +191,14 @@
   }
   var FX2 = { steal: { won: 'coin', lost: 'loss' }, robin: { won: 'coin', lost: 'loss' }, storm: { lost: 'tomato' }, ice: { lost: 'snow' }, ink: { lost: 'ink' }, double: { won: 'coin', mine: 'coin' }, shield: { mine: 'spark', won: 'spark' } };
   var BEAT = { won: [40, 50, 40, 50, 200], lost: [200, 80, 200, 80, 300], mine: [60, 40, 60], saved: [30, 30, 30, 30, 160] };
+  var blow = null;
   /** Una jugarreta te toca, para bien o para mal: escena a pantalla completa si esperas y franja arriba si estás jugando. */
   function struck(m) {
     var busy = !idle(), role = m.role, k = m.k, mood = role === 'lost' ? { ice: 'cold', ink: 'yuck', storm: 'angry' }[k] || 'cry' : role === 'won' ? 'laugh' : role === 'saved' ? 'smug' : 'evil', old = document.querySelector('.struck'); if (old) old.parentNode.removeChild(old);
     closeTray(); buzz(BEAT[role]); ART.feel(session.id, mood, 4500); if (role === 'lost') shake2(); var r = FX2[k] && FX2[k][role]; if (r) rain(r, busy ? 8 : 26);
     var art = role === 'saved' || m.blocked ? 'shield' : k, sum = m.n ? (m.n > 0 ? '+' : '−') + Math.abs(m.n) : null, by = room && room.players.filter(function (x) { return x.id === m.by; })[0]; if (busy) return news(m.by, art, m.text, sum, role, 3200);
     var e = h('div.struck.' + role, { onclick: function () { if (e.parentNode) document.body.removeChild(e); } }, h('div.card', null, h('div.duo', null, by ? h('span.side', null, ART.who(by, role === 'lost' ? 'evil' : role === 'saved' ? 'angry' : 'cry'), h('small', null, by.name)) : null, ART.icon(art), h('span.side', null, ART.who(window.ME(), mood), h('small', null, 'Tú'))), sum ? h('strong', null, sum) : null, h('b', null, m.text)));
-    show(e, 3400);
+    show(e, 3400); blow = { by: m.by, art: art, text: m.text, sum: sum, role: role, till: Date.now() + 2600 }; // si empieza la jugada, sigue contándose arriba
   }
 
   // ---------- mando de cada juego ----------
@@ -214,7 +215,7 @@
     if (was && current && current.again && was.type === view.type && was.team === view.team && was.art === view.art && was.flat === view.flat) { menu = false; drawTop(); current.again(view); return clock(); }
     if (idle() || /^(react|ready|secret|card|judge)$/.test(view.type)) thaw(); // el hielo no sobrevive a la jugada
     clear(); menu = false; drawTop(); dress('play p-' + view.type); pad.scrollTop = 0;
-    if (!idle()) { closeTray(); document.getElementById('toast').className = ''; Array.prototype.forEach.call(document.querySelectorAll('.splat:not(.side), .struck'), function (e) { e.style.display = 'none'; }); }
+    if (!idle()) { closeTray(); if (blow && blow.till > Date.now()) { news(blow.by, blow.art, blow.text, blow.sum, blow.role, 2600); blow = null; } document.getElementById('toast').className = ''; Array.prototype.forEach.call(document.querySelectorAll('.splat:not(.side), .struck'), function (e) { e.style.display = 'none'; }); }
     if (view.type === 'final') return final();
     var ask = view.ask, send = function (v) { return link.send({ t: 'in', v: v, a: ask }); };
     current = (PADS[view.type] || PADS.wait)(view, pad, send) || {};
