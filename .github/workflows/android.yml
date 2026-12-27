@@ -33,6 +33,11 @@ jobs:
         with: { name: apk, path: apk }
       - uses: actions/upload-artifact@v4
         with: { name: nuevos, path: nuevos }
+      - name: Dejarlo a mano para firmarlo y mirarlo
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          gh release view apps-pruebas -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 || gh release create apps-pruebas -R "$GITHUB_REPOSITORY" --prerelease --target "$GITHUB_SHA" --title 'Apps sin firmar y capturas' --notes 'Lo que deja cada compilación para revisarla. Para jugar, usa la descarga «apps».' || true
+          (cd nuevos && gh release upload apps-pruebas ./*.apk -R "$GITHUB_REPOSITORY" --clobber)
       - name: Dejar los APK en Releases, siempre en la misma página
         env: { GH_TOKEN: '${{ github.token }}' }
         run: |
@@ -57,3 +62,9 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: 'pantallas-${{ matrix.api }}', path: pantallas }
+      - if: always()
+        name: Dejarlo a mano para firmarlo y mirarlo
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          gh release view apps-pruebas -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 || gh release create apps-pruebas -R "$GITHUB_REPOSITORY" --prerelease --target "$GITHUB_SHA" --title 'Apps sin firmar y capturas' --notes 'Lo que deja cada compilación para revisarla. Para jugar, usa la descarga «apps».' || true
+          cd pantallas && for f in *.png; do mv "$f" "${{ matrix.api }}-$f"; done; gh release upload apps-pruebas ./*.png -R "$GITHUB_REPOSITORY" --clobber
