@@ -22,7 +22,7 @@
   };
   PADS.choice = function (v, root, send) {
     fill(root, h('div.choice', null, teamTag(v), title(v.title), h('div.list' + (v.cards ? '.two.hand' : v.options.length > 5 ? '.two' : ''), null, v.options.map(function (o, i) {
-      return h('button', { style: { animationDelay: i * 0.03 + 's' }, onclick: function (e) { var b = e.currentTarget, l = b.parentNode.querySelector('.sent'); if (l) l.classList.remove('sent'); b.classList.add('sent'); buzz(12); send(o.id); } }, o.mark != null ? h('em', { style: { backgroundColor: TP.MARKS[o.mark] } }, o.id) : o.color ? ART.who(o) : o.art ? ART.icon(o.art) : null, h('span', null, o.label, o.sub ? h('small', null, o.sub) : null));
+      return h('button', { style: { animationDelay: i * 0.03 + 's' }, onclick: function (e) { var b = e.currentTarget, l = b.parentNode.querySelector('.sent'); if (l) l.classList.remove('sent'); b.classList.add('sent'); buzz(12); send(o.id); } }, o.mark != null ? h('em', { style: { backgroundColor: TP.MARKS[o.mark] } }, o.id) : o.color ? ART.who(o) : o.art ? ART.icon(o.art) : null, h('span' + (o.color && /\S{8}/.test(o.label) ? '.lng' : ''), null, o.label, o.sub ? h('small', null, o.sub) : null));
     }))));
   };
   var draft = { k: '', v: '' };

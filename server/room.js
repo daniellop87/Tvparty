@@ -80,7 +80,7 @@ class Room {
     this.code = code; this.speed = hub.speed;
     this.tvToken = token(); this.tv = null; this.players = [];
     this.phase = 'lobby'; this.selected = 'boggle'; // se puede jugar sin compañía
-    this.opts = { len: 1, kids: false, sound: 2, host: true, items: true }; // sonido: 0 nada, 1 sin música, 2 todo
+    this.opts = { len: 1, kids: false, sound: 2, host: true, items: true, extra: true }; // sonido: 0 nada, 1 sin música, 2 todo
     this.stage = null; this.tvView = null; this.decks = new Map(); this.marathon = null; this.played = [];
     this.emptyAt = 0; this.seq = 0; this.king = null;
     this.host = new Host(this, hub.voice); this.audible = false;
@@ -183,7 +183,7 @@ class Room {
   }
   useItem(p, m) {
     const s = this.stage, no = (t) => p.conn?.send({ t: 'toast', m: t });
-    if (!this.opts.items) return no('Las jugarretas están apagadas.'); if (!s || !s.scores.has(p.id)) return no('Guárdala para cuando empiece la partida.');
+    if (!this.opts.items) return no('Las jugarretas están apagadas.'); if (!s || !s.scores.has(p.id)) return no('Guárdala para cuando empiece la partida.'); if (s.bonus) return no('Ahora se juega con estrellas. Guárdala para el juego.');
     if (p.view && p.view.type !== 'wait') return no('Termina antes lo que tienes entre manos.');
     const r = use(s, p, m.k, m.to); if (r.error) return no(r.error);
     this.bag(p); const at = (id) => this.players.find((q) => q.id === id), hurt = r.blocked ? p : at(r.to);
@@ -216,6 +216,7 @@ class Room {
         if (typeof m.kids === 'boolean') this.opts.kids = m.kids;
         if (typeof m.host === 'boolean') this.opts.host = m.host;
         if (typeof m.items === 'boolean') this.opts.items = m.items;
+        if (typeof m.extra === 'boolean') this.opts.extra = m.extra;
         this.sync(); break;
       case 'start': if (this.phase === 'lobby') this.start(this.selected, conn); break;
       case 'marathon':
@@ -275,7 +276,7 @@ class Room {
     this.tvView = {
       type: 'final', game: stage.def.id, ranking,
       marathon: mar && { left: mar.left, total: mar.total },
-      champions: champion ? this.here.map((p) => ({ id: p.id, stars: p.stars - (mar.base.get(p.id) || 0) })).sort((a, b) => b.stars - a.stars) : null,
+      champions: champion ? this.here.map((p) => ({ id: p.id, stars: Math.max(0, p.stars - (mar.base.get(p.id) || 0)) })).sort((a, b) => b.stars - a.stars) : null,
     };
     if (mar && !champion) this.tvView.timer = this.timer(20000);
     for (const p of this.here) {

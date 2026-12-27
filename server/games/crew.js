@@ -2,7 +2,11 @@ import { shuffle } from '../stage.js';
 
 export const TEAM = ['Sol', 'Luna'];
 /** Reparte a los presentes en dos equipos: Map id → 0 | 1. */
-export const teamsOf = (g) => new Map(shuffle(g.active).map((p, i) => [p.id, i % 2]));
+export const teamsOf = (g) => {
+  const kept = g.preset; g.preset = null; // si la ronda sorpresa ya los ha hecho, se empieza con esos
+  if (kept && g.active.every((p) => kept.has(p.id)) && new Set(g.active.map((p) => kept.get(p.id))).size > 1) return new Map(g.active.map((p) => [p.id, kept.get(p.id)]));
+  return new Map(shuffle(g.active).map((p, i) => [p.id, i % 2]));
+};
 /** Presenta los equipos. Devuelve { team, teams, crew } para el resto de la partida. */
 export async function openTeams(g, sub = 'Sentaos juntos') {
   const team = teamsOf(g), teams = Object.fromEntries(team);

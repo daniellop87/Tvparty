@@ -214,6 +214,42 @@
   };
 
   // ---------- equipos ----------
+  /** Rondas sorpresa: todo el mundo en fichas, con sus estrellas, y lo que pasa entre ellas. */
+  S.between = function (v, root) {
+    var late = [], after = function (ms, f) { late.push(setTimeout(f, ms)); }, end = v.state === 'end', tiles = {}, nums = {}, marks = {}, stage = h('div.bw-mid'), rows = v.rows.slice(), rt = null; TV.flood(v.teams ? '#0E7C86' : '#5A3BE0');
+    if (v.teams) rows.sort(function (a, b) { return v.teams[a.id] - v.teams[b.id]; });
+    function tile(r) {
+      var n = h('b', null, r.stars), mark = h('i.mk'), bet = v.bets && v.bets[r.id];
+      if (bet) { mark.appendChild(ART.icon({ cara: 'sun', cruz: 'moon', _: 'lock' }[bet])); mark.className = 'mk on'; } if (v.picks && v.picks[r.id]) { mark.textContent = v.picks[r.id]; mark.className = 'mk on'; }
+      if (v.eyes && v.eyes.indexOf(r.id) >= 0) { mark.appendChild(ART.icon('eye')); mark.className = 'mk on'; } if (v.rats && v.rats.indexOf(r.id) >= 0) { mark.appendChild(ART.icon('steal')); mark.className = 'mk on'; }
+      nums[r.id] = n; marks[r.id] = mark; return tiles[r.id] = h('div.bw-t' + (v.star === r.id ? '.lit' : ''), null, who(r.id, 'idle'), h('div', null, h('span', null, P(r.id).name), h('p', null, ART.icon('star'), n)), mark);
+    }
+    var grid = v.teams ? h('div.bw-teams', null, [0, 1].map(function (t) { return h('section' + (v.win === t ? '.win' : ''), null, h('h2', null, ART.icon(t ? 'moon' : 'sun'), TP.TEAMS[t]), h('div.bw-g', null, rows.filter(function (r) { return v.teams[r.id] === t; }).map(tile))); })) : h('div.bw-g' + (rows.length > 6 ? '.many' : ''), null, rows.map(tile));
+    if (v.state === 'spin' && v.side) { // la moneda
+      var coin = h('div.bw-coin.' + v.side, null, h('i', null, ART.icon('sun')), h('i', null, ART.icon('moon'))); stage.appendChild(coin); SFX.play('whoosh'); after(2700, function () { FX.ring(coin, '#fff', 16); FX.quake(); SFX.play('hit'); });
+    } else if (v.state === 'spin') { // la ruleta va de ficha en ficha y frena
+      var ids = rows.map(function (r) { return r.id; }), goal = ids.indexOf(v.pick), hops = ids.length * Math.max(2, Math.round(20 / ids.length)) + goal, at = 0, step = function (k) { after(at, function () { ids.forEach(function (id, i) { tiles[id].classList.toggle('lit', i === k % ids.length); }); SFX.play('tick'); if (k === hops) { FX.ring(tiles[v.pick], '#fff', 18); FX.burst(tiles[v.pick], { n: 40, v: 50 }); SFX.play('star'); ART.feel(v.pick, 'wow', 3000); } }); };
+      var sum = 0, k, w = []; for (k = 0; k <= hops; k++) { w[k] = 1 + 9 * Math.pow(k / hops, 5); sum += w[k]; } for (k = 0; k <= hops; k++) { at += w[k] / sum * 4300; step(k); }
+    } else if (end && v.side) stage.appendChild(h('div.bw-coin.still.' + v.side, null, h('i', null, ART.icon('sun')), h('i', null, ART.icon('moon'))));
+    if (v.id === 'chest') stage.appendChild(h('div.bw-ch', null, ['A', 'B', 'C', 'D'].map(function (c, i) { var n = v.open && v.open[c]; return h('div.chest' + (v.open ? n > 0 ? '.open.good' : n < 0 ? '.open.evil' : '.open' : ''), { style: { '--c': TP.MARKS[i], animationDelay: i * 0.12 + 's' } }, h('u', null), h('s', null, v.open ? n > 0 ? '+' + n : n < 0 ? '−' + -n : '0' : c)); })));
+    if (v.id === 'grab' && v.state === 'play') {
+      var sig = h('div.bw-sig'); stage.appendChild(sig); rt = function (m) {
+        if (m.k === 'sig') { fill(sig, m.s ? ART.icon(m.s) : null); sig.className = 'bw-sig ' + m.s; if (m.s) { SFX.play(m.s === 'star' ? 'star' : 'hit'); FX.ring(sig, m.s === 'star' ? GOLD : '#FF4D5E', 22); } }
+        if (m.k === 'grab') { fill(marks[m.id], ART.icon(m.ok ? 'star' : 'mine')); marks[m.id].className = 'mk on'; tiles[m.id].classList.add(m.ok ? 'up' : 'down'); ART.feel(m.id, m.ok ? 'laugh' : 'stun', 3000); SFX.play(m.ok ? 'good' : 'bad'); }
+      };
+    }
+    if (v.id === 'pull' && v.state === 'play') { var knot = h('div.bw-knot', null, ART.icon('star')), rope = h('div.bw-rope', null, knot); stage.appendChild(rope); SFX.play('go'); rt = function (m) { if (m.k === 'pull') knot.style.transform = 'translateX(' + -Math.max(-1, Math.min(1, m.x * 1.6)) * 38 + 'rem)'; }; }
+    if (end) {
+      rows.forEach(function (r) {
+        var n = v.moves[r.id] || 0; after(500, function () { if (!tiles[r.id]) return; if (n) { tiles[r.id].classList.add(n > 0 ? 'up' : 'down'); tiles[r.id].appendChild(h('em', null, (n > 0 ? '+' : '−') + Math.abs(n))); } if (n) ART.feel(r.id, n > 0 ? n > 2 ? 'love' : 'laugh' : 'cry', 5000); });
+        after(1300, function () { nums[r.id].textContent = r.stars + n; if (n > 0) { FX.burst(tiles[r.id], { n: 16, v: 34, colors: [GOLD, '#fff'] }); FX.restart(nums[r.id], 'bump'); } });
+      });
+      after(450, function () { v.links.forEach(function (l, i) { if (l[2] && tiles[l[0]] && tiles[l[1]]) FX.fly(tiles[l[0]], tiles[l[1]], GOLD, null, i * 0.06); }); SFX.play(rows.some(function (r) { return v.moves[r.id] > 0; }) ? 'win' : 'bad'); });
+    }
+    fill(root, h('div.bw' + (stage.firstChild ? '.bwm' : '') + '.s-' + v.state + '.e-' + v.id, null, h('div.bw-h', null, ART.icon(v.art), h('div', null, h('small', null, end ? v.title : 'Ronda sorpresa'), h('h1', null, end ? v.text : FX.words(v.title)), end ? null : h('p.sub', null, v.sub))), stage.firstChild ? stage : null, grid));
+    if (v.state === 'ask') { SFX.play('star'); after(260, function () { var i = root.querySelector('.bw-h .art'); FX.ring(i, '#fff', 14); FX.burst(i, { n: 30, v: 50 }); }); }
+    return { stop: function () { late.forEach(clearTimeout); }, rt: rt, done: function (l) { l.forEach(function (id) { if (marks[id] && !marks[id].firstChild) { marks[id].appendChild(TP.h('span.ok')); marks[id].className = 'mk on'; } }); } };
+  };
   S.teams = function (v, root) {
     if (v.win >= 0) SFX.play('win');
     fill(root, h('div.teams', { style: { '--a': GOLD } }, [0, 1].map(function (t) {

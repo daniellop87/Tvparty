@@ -1,6 +1,7 @@
 import { randomInt } from 'node:crypto';
 import { pack } from './pack.js';
 import { share } from './items.js';
+import { interlude } from './interlude.js';
 
 export class Abort extends Error {}
 /** Mandos en los que no se juega: ahí el hielo no tiene gracia. */
@@ -45,6 +46,7 @@ export class Stage {
     try { await this.perform(); } finally { clearInterval(this.chat); }
   }
   async perform() {
+    await interlude(this);
     this.pads({ type: 'wait', title: this.def.name, sub: 'Mira la tele: ahí van las reglas.' });
     await this.show({ type: 'intro' }, 7500 + this.room.host.extra());
     await this.def.run(this);

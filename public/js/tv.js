@@ -168,7 +168,7 @@
     app.className = 'play t-' + v.type; app.style.setProperty('--a', g.color); app.style.setProperty('--p', '#ECEEF2');
     flood(null);
     if (v.timer) { bar = h('i'); clock = h('b.clock'); }
-    fill(top, h('div.line', null, bar), ART.icon(g.id), h('b.gname', null, g.name), v.round ? rounds(v.round) : null, h('span.space'), clock, h('span.mini', null, info.code));
+    fill(top, h('div.line', null, bar), v.type === 'between' ? h('b.gname.next', null, 'Después: ' + g.name) : ART.icon(g.id), v.type === 'between' ? null : h('b.gname', null, g.name), v.round ? rounds(v.round) : null, h('span.space'), clock, h('span.mini', null, info.code));
     fill(scene);
     if (v.type !== shownType) { scene.classList.remove('enter'); void scene.offsetWidth; scene.classList.add('enter'); shownType = v.type; }
     current = (SCENES[v.type] || SCENES.big)(v, scene) || {};

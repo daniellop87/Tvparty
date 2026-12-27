@@ -12,11 +12,11 @@ const HUSH = new Set(['intro', 'listen', 'clip', 'karaoke', 'pulse', 'awards']);
 const hush = (v) => v.hush || (HUSH.has(v.type) && v.state !== 'end') || (v.type === 'simon' && v.play);
 const CALM = new Set(['quiz', 'order', 'zoom', 'cross', 'soup', 'hidden', 'letters', 'tutti', 'panel', 'codes', 'survey', 'wave', 'pairs', 'boggle', 'clue']); // se piensa más que se corre
 /** Lo que hace falta decir aunque se acaben las frases: se repite la que haga más que no se oye. El resto, antes callar que cansar. */
-const NEEDED = new Set(['sfirst', 'slead', 'shold', 'stie', 'sclimb', 'sfall', 'srun', 'snear', 'smid', 'hello', 'turn', 'win', 'champ', 'teamwin', 'award', 'gala', 'goal', 'save', 'out', 'rush']);
+const NEEDED = new Set(['sfirst', 'slead', 'shold', 'stie', 'sclimb', 'sfall', 'srun', 'snear', 'smid', 'b_gift', 'b_steal', 'b_bet', 'b_chest', 'b_wheel', 'b_tax', 'b_last', 'b_grab', 'b_pull', 'b_flip', 'b_pact', 'b_heist', 'bwin', 'blose', 'bmutual', 'bcaught', 'btraitor', 'bmeh', 'hello', 'turn', 'win', 'champ', 'teamwin', 'award', 'gala', 'goal', 'save', 'out', 'rush']);
 /** La cara que pone según lo que cuenta. */
 const FEEL = Object.fromEntries(Object.entries({
-  joy: 'join newbie go ok back hello rush doubled goal quick first live gift heat', clap: 'all best gala award win champ teamwin solo clap roster word sweep unison', laugh: 'flop fooled far robbed bounced storm funny mob slast sfall', shock: 'only close save caught quickall newlead drama sclimb slead streak',
-  sad: 'none out cold flat', sly: 'eye voted hexed armed robin giftlast king lead runaway chat smid srun shold confess', think: 'think ask tight stie snear', bored: 'late hurry', point: 'turn rally last round sfirst',
+  joy: 'join newbie go ok back hello rush doubled goal quick first live gift heat b_gift b_chest b_wheel bmutual', clap: 'bwin all best gala award win champ teamwin solo clap roster word sweep unison', laugh: 'bcaught flop fooled far robbed bounced storm funny mob slast sfall', shock: 'only close save caught quickall newlead drama sclimb slead streak btraitor',
+  sad: 'blose none out cold flat', sly: 'b_steal b_heist b_pact b_last b_tax eye voted hexed armed robin giftlast king lead runaway chat smid srun shold confess', think: 'think ask tight stie snear', bored: 'bmeh late hurry', point: 'b_grab b_pull b_bet b_flip turn rally last round sfirst',
 }).flatMap(([m, l]) => l.split(' ').map((k) => [k, m])));
 const mien = (t) => (/<laugh>/.test(t) ? 'laugh' : /<sigh>/.test(t) ? 'sad' : null), guess = (t) => mien(t) || (/\?/.test(t) ? 'think' : /¡/.test(t) ? 'joy' : pick(['smile', 'sly', 'smile']));
 const REST = 20 * 3600000; // una broma no vuelve en toda la sesión
@@ -86,7 +86,7 @@ export class Host {
 
   // ---------- lo que ve ----------
   view(v) {
-    if (!this.on) return;
+    if (!this.on || v.type === 'between') return; // las rondas sorpresa las cuenta quien las dirige
     const N = (id) => this.name(id), ids = this.room.stage?.active.map((p) => p.id) || [];
     const once = (key) => { if (this.last[v.type] === key) return false; this.last[v.type] = key; return true; };
     const round = v.round || [0, 0], fresh = v.type !== 'intro' && this.at !== round.join();
