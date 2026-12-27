@@ -57,10 +57,11 @@ const LINES_WITH_NAMES = Object.values(LINES).flat().filter((t) => /\{/.test(t))
 const STYLE = 'Instrumental, no vocals, extremely catchy hook in the first two seconds, loopable, steady tempo, no fade in, no fade out, clean modern mix for a family party video game. ';
 const MUSIC = {
   lobby: [60, '112 BPM funky pop in C major. Bouncy slap bass, marimba hook, finger snaps and claps, whistled answer phrase. Sunny, playful, everybody taps their feet.'],
-  groove: [60, '118 BPM feel-good disco funk in C major. Tight drums, muted guitar, clavinet riff, short brass stabs. Leaves room for people talking.'],
-  think: [60, '92 BPM light quiz-show groove in A minor. Pizzicato strings, woodblocks, soft bass, glockenspiel motif. Curious and discreet.'],
-  action: [60, '144 BPM energetic chiptune meets big beat in A minor. Driving drums, arpeggiated synth riff, punchy bass. Frantic and fun.'],
-  sneaky: [60, '104 BPM swinging cartoon spy music in A minor. Tiptoe upright bass, muted trumpet, brushes, vibraphone. Mischievous.'],
+  lobby2: [60, '104 BPM sunny whistled folk-pop in F major. Ukulele strums, whistle hook, brushed drums. Friends arriving at a party.'],
+  lobby3: [60, '122 BPM sixties soul party in D major. Hammond organ riff, tambourine, walking bass, handclaps. Cheerful and cheeky.'],
+  market: [60, '132 BPM Balkan fairground polka in D minor. Accordion lead, tuba bass, claps. Haggling, mischief, comic tension.'],
+  ranking: [50, '116 BPM proud marching band in B flat major. Snare rolls, trumpets, sousaphone. The parade of the standings.'],
+  gala: [50, '126 BPM swinging big band awards show in C major. Brass, walking bass, ride cymbal. Red carpet, tongue in cheek.'],
   final: [40, '128 BPM euphoric celebration in C major. Brass fanfare hook, four on the floor, claps, piano chords. We have a winner.'],
 };
 

@@ -77,7 +77,7 @@ export class Stage {
   /** El hielo y la tinta esperan a que haya algo que jugar. */
   curse(p) {
     if (!p.hex || !p.conn || !p.view || CALM.has(p.view.type)) return;
-    p.conn.send({ t: 'hex', k: p.hex.k, from: p.hex.from, ms: 6000 / this.room.speed }); p.hex = null;
+    p.conn.send({ t: 'hex', k: p.hex.k, from: p.hex.from, by: p.hex.by, ms: 6000 / this.room.speed }); p.hex = null;
   }
   pads(view, who = this.active) { for (const p of who) this.pad(p, typeof view === 'function' ? view(p) : { ...view }); }
   // `t` es el tipo del mensaje: si un juego lo usa como dato, se perdería sin avisar.

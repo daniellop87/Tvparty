@@ -41,25 +41,7 @@
   fx.evil = function () { run([330, 311, 294, 277], 0.1, 0.2, 'square'); }; fx.freeze = function () { run([1568, 1976, 2349], 0.05, 0.3, 'sine'); }; fx.drum = function () { for (var i = 0; i < 8; i++) note(150, i * 0.05, 0.05, 'triangle', 0.18, 90); };
 
   // ---------- canciones ----------
-  // Cada compás son 16 semicorcheas. Los signos son semitonos desde la tónica: 0-9 y luego a, b, c…; el punto calla.
-  var SONGS = {
-    // Do, Sol, La menor, Fa con acento 3-3-2: la que se te queda.
-    lobby: { bpm: 112, swing: 0.12, root: 60, vol: 0.5, lead: 'marimba', chords: [[0, 4, 7], [-5, -1, 2], [-3, 0, 4], [-7, -3, 0]],
-      melody: ['g..g..e.c...7...', 'e..e..c.b...7...', 'c..c..e.g...e.c.', '9...c...9.c.e...', 'g..g..e.c...7...', 'e..e..g.e...b...', 'c.c.e.e.g...j...', 'h..g..e.c.......'],
-      answer: ['..........7.9.7.', '..........7.9.b.', '..........c.b.9.', '..............7.'], bass: ['0..0..c.0..0c.7.'], stab: '..x...x...x..x..', kick: 'x...x...x...x...', clap: '....x.......x...', hat: '..x...x...x...x.', shake: true },
-    groove: { bpm: 118, swing: 0, root: 60, vol: 0.34, lead: 'pluck', chords: [[-3, 0, 4], [-7, -3, 0], [0, 4, 7], [-5, -1, 2]],
-      melody: ['9.c.e..c...9.c..', 'c.9.5..9...c....', '7.c.e..g...e.c..', 'b.7.2..7...b....', '9.c.e..c...e.g..', 'h.e.c..9...c....', 'g.e.c..7...c.e..', 'e...g...b.......'],
-      answer: [], bass: ['0.0...c.0.0..c7.'], stab: '..x..x....x..x..', kick: 'x...x...x...x...', clap: '....x.......x..x', hat: 'x.x.x.x.x.x.x.x.' },
-    think: { bpm: 92, swing: 0, root: 60, vol: 0.3, lead: 'pluck', chords: [[-3, 0, 4], [-7, -3, 0], [0, 4, 7], [-5, -1, 2]],
-      melody: ['9...c.e.....c...', '9...c.h.....e...', '7...c.g.....e...', 'b...e.g.b.......'], answer: [], bass: ['0.....7...0.....'], stab: '................', kick: 'x.......x.......', clap: '', wood: '....x..x....x.x.', hat: '' },
-    action: { bpm: 144, swing: 0, root: 57, vol: 0.38, lead: 'chip', chords: [[0, 3, 7], [0, 3, 7], [-4, 0, 3], [-2, 2, 5]],
-      melody: ['0.c.0.7.c.0.a.7.', '0.c.0.f.h.f.c.7.', '8.c.f.c.8.c.f.j.', 'a.e.h.e.a.e.h.m.', 'c.c.f.c.j.h.f.c.', 'c.c.f.c.m.j.h.f.', 'j...h.f.j...h.f.', 'h...e.h.a...e...'],
-      answer: [], bass: ['0.c.0.c.0.c.0.c.'], stab: '......x.......x.', kick: 'x...x...x...x.x.', clap: '....x.......x...', hat: '..x...x...x...xx' },
-    sneaky: { bpm: 104, swing: 0.2, root: 57, vol: 0.38, lead: 'marimba', chords: [[0, 3, 7], [0, 3, 6], [5, 8, 12], [-5, -1, 2]],
-      melody: ['....f.e.c...b.c.', '....i.h.f...e.f.', '....m.l.k...h.f.', 'e...b...7.......'], answer: [], bass: ['0...7...0...6.7.'], stab: '..............x.', kick: 'x.......x.......', clap: '', wood: '....x.......x..x', hat: '..x...x...x...x.' },
-    final: { bpm: 128, swing: 0, root: 60, vol: 0.5, lead: 'brass', chords: [[0, 4, 7], [-7, -3, 0], [-5, -1, 2], [0, 4, 7]],
-      melody: ['c.cc..c.g...e.g.', 'h.hh..h.l...j.h.', 'j.jj..j.n...l.j.', 'o.......j.g.c...'], answer: [], bass: ['0..0..c.0..0c.7.'], stab: '..x...x...x...x.', kick: 'x...x...x...x...', clap: '....x.......x...', hat: '..x...x...x...x.', shake: true },
-  };
+  var tuneOf = TUNES.get;
   var musicOn = true, want = null, song = null, step = 0, next = 0, hurry = 1, timer = null, hiss = null;
   var pitch = function (n) { return 440 * Math.pow(2, (n - 69) / 12); };
   function num(c) { return c === '.' || !c ? null : parseInt(c, 36); }
@@ -71,37 +53,51 @@
     pluck: function (f, t) { env(osc('triangle', f), t, 0.3, 0.26); env(osc('sine', f * 2), t, 0.08, 0.12); },
     chip: function (f, t) { env(osc('square', f), t, 0.085, 0.13); },
     brass: function (f, t) { var l = low(2400); env(osc('sawtooth', f), t, 0.13, 0.3, l, 0.015); env(osc('sawtooth', f * 1.006), t, 0.1, 0.3, l, 0.015); },
+    whistle: function (f, t) { var o = osc('sine', f * 2); o.frequency.setValueAtTime(f * 1.9, t); o.frequency.exponentialRampToValueAtTime(f * 2, t + 0.05); env(o, t, 0.2, 0.36, null, 0.03); shot(t, 0.02, 0.05, 'bandpass', 3000); },
+    flute: function (f, t) { env(osc('sine', f * 2), t, 0.17, 0.42, null, 0.04); env(osc('triangle', f), t, 0.09, 0.4, null, 0.04); },
+    organ: function (f, t) { env(osc('sine', f), t, 0.2, 0.26, null, 0.008); env(osc('sine', f * 2), t, 0.12, 0.24, null, 0.008); env(osc('sine', f * 3), t, 0.06, 0.2, null, 0.008); },
+    clav: function (f, t) { env(osc('sawtooth', f), t, 0.17, 0.16, low(1900)); env(osc('square', f * 2), t, 0.035, 0.06); },
+    clarinet: function (f, t) { env(osc('square', f), t, 0.16, 0.34, low(1300), 0.02); },
+    accordion: function (f, t) { var l = low(2100); env(osc('square', f * 0.996), t, 0.08, 0.28, l, 0.02); env(osc('sawtooth', f * 1.004), t, 0.08, 0.28, l, 0.02); },
+    strings: function (f, t) { var l = low(1900); env(osc('sawtooth', f * 0.995), t, 0.1, 0.5, l, 0.05); env(osc('sawtooth', f * 1.005), t, 0.1, 0.5, l, 0.05); },
+    twang: function (f, t) { env(osc('sawtooth', f), t, 0.16, 0.38, low(1500), 0.002); env(osc('triangle', f * 2.003), t, 0.09, 0.2); },
+    guitar: function (f, t) { env(osc('triangle', f), t, 0.2, 0.2); env(osc('sawtooth', f), t, 0.05, 0.08, low(2600)); },
+    bell: function (f, t) { env(osc('sine', f * 2), t, 0.2, 0.7); env(osc('sine', f * 5.4), t, 0.045, 0.2); },
+    toy: function (f, t) { env(osc('triangle', f * 2), t, 0.2, 0.3); env(osc('sine', f * 6), t, 0.05, 0.08); },
+    steel: function (f, t) { env(osc('sine', f), t, 0.28, 0.4); env(osc('sine', f * 2.01), t, 0.13, 0.3); env(osc('sine', f * 3.02), t, 0.04, 0.12); },
   };
+  // Lo fuerte que suena cada instrumento cuando acompaña en acordes: tres notas a la vez.
+  var side = null; function comping(kind, f, t) { if (!side) { side = ctx.createGain(); side.gain.value = 0.3; side.connect(bus); } var main = bus; bus = side; VOICES[kind](f, t); bus = main; }
   function shot(t, vol, dur, type, freq) {
     if (!hiss) { hiss = ctx.createBuffer(1, ctx.sampleRate * 0.4, ctx.sampleRate); var d = hiss.getChannelData(0); for (var i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
     var s = ctx.createBufferSource(), f = ctx.createBiquadFilter(); s.buffer = hiss; f.type = type; f.frequency.value = freq; f.connect(bus); env(s, t, vol, dur, f, 0.001);
   }
   function drum(t) { var o = osc('sine', 130); o.frequency.setValueAtTime(130, t); o.frequency.exponentialRampToValueAtTime(44, t + 0.11); env(o, t, 0.75, 0.2, null, 0.002); }
   function beat(S, n, t, len) {
-    var i = n % 16, bar = Math.floor(n / 16), ch = S.chords[bar % 4], lap = Math.floor(bar / 8) % 4, hit = function (p) { return p && p.charAt(i) === 'x'; };
+    var i = n % 16, bar = Math.floor(n / 16), ch = S.chords[bar % S.chords.length], lap = Math.floor(bar / 8) % 4, hit = function (p) { return p && p.charAt(i) === 'x'; };
     // La forma respira: en la primera vuelta entra la base, y cada cuarta se queda en bajo y palmas.
-    var full = lap !== 3 || bar % 8 > 3;
+    var full = (lap !== 3 || bar % 8 > 3) && !calm;
     if (hit(S.kick) && full) drum(t);
-    if (hit(S.clap)) { shot(t, 0.32, 0.13, 'bandpass', 1500); shot(t + 0.012, 0.2, 0.1, 'bandpass', 1900); }
+    if (hit(S.clap) && !calm) { shot(t, 0.32, 0.13, 'bandpass', 1500); shot(t + 0.012, 0.2, 0.1, 'bandpass', 1900); }
     if (hit(S.hat)) shot(t, 0.1, 0.045, 'highpass', 8000);
     if (S.shake && i % 2) shot(t, 0.035, 0.03, 'highpass', 6000);
     if (hit(S.wood)) env(osc('sine', i % 8 === 4 ? 880 : 1175), t, 0.13, 0.06);
     if (bar % 8 === 7 && i > 11 && S.clap) shot(t, 0.1 + (i - 12) * 0.06, 0.09, 'bandpass', 1200 + (i - 12) * 250);
     var b = num(S.bass[bar % S.bass.length].charAt(i)); if (b !== null) env(osc('triangle', pitch(S.root + ch[0] + b - (ch[0] > 0 ? 24 : 12))), t, 0.42, len * 1.7);
-    if (hit(S.stab) && full) { var l = low(1700); ch.forEach(function (c) { env(osc('sawtooth', pitch(S.root + c)), t, 0.05, 0.12, l); }); }
-    var m = num(S.melody[bar % S.melody.length].charAt(i)); if (m !== null) VOICES[S.lead](pitch(S.root + m), t);
+    if (hit(S.stab) && S.comp && (full || calm)) ch.forEach(function (c) { comping(S.comp, pitch(S.root + c), t); }); else if (hit(S.stab) && full) { var l = low(1700); ch.forEach(function (c) { env(osc('sawtooth', pitch(S.root + c)), t, 0.05, 0.12, l); }); }
+    var m = num(S.melody[bar % S.melody.length].charAt(i)); if (m !== null && !calm) VOICES[S.lead](pitch(S.root + m), t);
     var a = S.answer.length && lap % 2 ? num(S.answer[bar % S.answer.length].charAt(i)) : null; if (a !== null) VOICES.pluck(pitch(S.root + 12 + a), t);
   }
   /** Programa las notas un poco por delante: así un tirón de la tele no rompe el ritmo. */
   function pump() {
     if (!song || !ctx || ctx.state !== 'running') return;
     if (next < ctx.currentTime - 0.3) next = ctx.currentTime + 0.05;
-    while (next < ctx.currentTime + 0.28) { var S = SONGS[song], len = 15 / (S.bpm * hurry); beat(S, step, next + (step % 2 ? S.swing * len : 0), len); if (onbeat && step % 4 === 0) setTimeout(onbeat, Math.max(0, (next - ctx.currentTime) * 1000), step / 4); next += len; step++; }
+    while (next < ctx.currentTime + 0.28) { var S = tuneOf(song), len = 15 / (S.bpm * hurry); beat(S, step, next + (step % 2 ? S.swing * len : 0), len); if (onbeat && step % 4 === 0) setTimeout(onbeat, Math.max(0, (next - ctx.currentTime) * 1000), step / 4); next += len; step++; }
   }
-  var tape = null, faded = [], onbeat = null;
+  var calm = false, tape = null, faded = [], onbeat = null;
   function fade(a) { faded.push(a); var iv = setInterval(function () { a.volume = Math.max(0, a.volume - 0.06); if (a.volume <= 0) { clearInterval(iv); a.pause(); a.removeAttribute('src'); faded.splice(faded.indexOf(a), 1); } }, 40); }
-  function tapeVol() { return Math.min(1, (SONGS[want] ? SONGS[want].vol : 0.4) * 0.9) * (talking ? 0.3 : 1); }
-  function level() { if (!ctx) return; var v = song ? SONGS[song].vol * (talking ? 0.3 : 1) : 0; bus.gain.cancelScheduledValues(ctx.currentTime); bus.gain.setTargetAtTime(v, ctx.currentTime, song ? 0.08 : 0.12); if (tape) tape.volume = tapeVol(); if (floor) floor.gain.setTargetAtTime(talking ? 0.25 : 0.9, ctx.currentTime, 0.08); if (disc) disc.volume = talking ? 0.3 : 0.9; }
+  function tapeVol() { return Math.min(1, (want ? tuneOf(want).vol : 0.4) * 0.9) * (talking ? 0.3 : 1); }
+  function level() { if (!ctx) return; var v = song ? tuneOf(song).vol * (talking ? 0.3 : 1) : 0; bus.gain.cancelScheduledValues(ctx.currentTime); bus.gain.setTargetAtTime(v, ctx.currentTime, song ? 0.08 : 0.12); if (tape) tape.volume = tapeVol(); if (floor) floor.gain.setTargetAtTime(talking ? 0.25 : 0.9, ctx.currentTime, 0.08); if (disc) disc.volume = talking ? 0.3 : 0.9; }
   /** Pone la canción que toca. Llamarla de nuevo con la misma no la reinicia. */
   function tune() {
     if (!ctx || ctx.state !== 'running') return;
@@ -214,7 +210,9 @@
     loud: function () { return on; }, unlock: unlock, ready: function () { return !!ctx && ctx.state === 'running'; },
     /** 0 nada, 1 sin música, 2 todo. */
     level: function (n) { on = n > 0; musicOn = n > 1; if (!on) { hush(); stopSong(); } tune(); },
-    music: function (n) { if (want !== n) { want = n; hurry = 1; } tune(); },
+    music: function (n) { if (want !== n) { want = n; hurry = 1; calm = false; } tune(); },
+    /** Respiro: calla la melodía y los golpes, y deja bajo y acordes. La canción sigue contando por debajo. */
+    calm: function (x) { calm = !!x; },
     hurry: function (x) { if (hurry !== x) { hurry = x; if (tape) tape.playbackRate = x; } },
     sing: sing, beats: beats, stopSong: stopSong, speak: speak, hush: hush, flush: function () { line = []; }, talking: function () { return talking; },
     playing: function () { return tape ? 'tape:' + tape.id : song; },

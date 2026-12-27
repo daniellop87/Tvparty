@@ -103,7 +103,7 @@
   var SAY = { tomato: 'Tomatazo de ', pie: 'Tartazo de ', slipper: 'Zapatillazo de ', hen: 'Gallinazo de ', sardine: 'Sardinazo de ', bucket: 'Cubazo de agua de ', rose: 'Una rosa de ', kiss: 'Un beso de ' };
   /** Solo se puede enredar cuando no toca jugar. */
   function idle() { return joined && (!view || view.type === 'wait' || view.type === 'final'); }
-  function strip() { if (!room || room.players.filter(function (p) { return !p.gone; }).length < 2) return null; return h('div.strip', null, loot(), h('p', null, '¿Quién se lo merece?'), h('div', null, ITEMS.map(function (x) { return h('button', { 'aria-label': 'Lanzar ' + x[1].toLowerCase(), onclick: function () { openTray(x[0]); } }, ART.icon(x[0])); }))); }
+  function strip() { if (!room || room.players.filter(function (p) { return !p.gone; }).length < 2) return null; return h('div.strip' + (bag.length ? '.full' : ''), null, loot(), h('p', null, '¿Quién se lo merece?'), h('div', null, ITEMS.map(function (x) { return h('button', { 'aria-label': 'Lanzar ' + x[1].toLowerCase(), onclick: function () { openTray(x[0]); } }, ART.icon(x[0])); }))); }
   // ---------- botín ----------
   var bag = [];
   var WHY = { last: 'Un empujón para remontar', behind: 'Un empujón para remontar', star: '¡Menuda ronda!', champ: 'Para defender el trono', next: 'Para la revancha' };
@@ -119,7 +119,7 @@
     if (!room.opts.items) return null;
     if (room.phase !== 'game') return bag.length ? h('div.loot.kept', null, h('p', null, 'Tu botín para el próximo juego'), h('div', null, bag.map(function (x) { return h('span', null, ART.icon(x.k), h('b', null, x.name)); }))) : null;
     if (room.playing && room.playing.indexOf(session.id) < 0) return null;
-    return h('div.loot', null, h('p', null, bag.length ? 'Tu botín: gástalo cuando quieras' : 'Sin jugarretas. Puntúa mucho, o ve en último lugar, y te caerá alguna'), bag.length ? h('div', null, bag.map(function (x) { return h('button', { onclick: function () { aim(x); } }, ART.icon(x.k), h('b', null, x.name)); })) : null);
+    return h('div.loot', null, h('p', null, bag.length ? 'Tu botín: gástalo cuando quieras' : 'Puntúa mucho y te caerá una jugarreta'), bag.length ? h('div', null, bag.map(function (x) { return h('button', { onclick: function () { aim(x); } }, ART.icon(x.k), h('b', null, x.name)); })) : null);
   }
   function aim(x) {
     closeTray(); if (!idle()) return; var go = function (to) { link.send({ t: 'use', k: x.k, to: to }); buzz(40); closeTray(); };
@@ -129,11 +129,11 @@
   }
   /** Te han echado hielo o tinta: el hielo se rompe a golpes; la tinta se frota o se espera. */
   function hexed(m) {
-    thaw(); var hits = 0, need = 9, e = h('div.hex.' + m.k, null), off = function () { if (e.parentNode) document.body.removeChild(e); }; buzz([250, 80, 250, 80, 400]); ART.feel(session.id, m.k === 'ice' ? 'cold' : 'yuck', 5000); TP.toast((m.k === 'ice' ? 'Te ha congelado ' : 'Calamar de ') + m.from);
+    thaw(); var hits = 0, need = 9, e = h('div.hex.' + m.k, null), off = function () { if (e.parentNode) document.body.removeChild(e); }; buzz([250, 80, 250, 80, 400]); ART.feel(session.id, m.k === 'ice' ? 'cold' : 'yuck', 5000); if (m.k === 'ink') news(m.by, 'ink', 'Tinta de ' + m.from + '. ¡Frota para limpiarla!', null, 'lost', 3400);
     if (m.k === 'ice') {
-      var cracks = TP.svg('svg', { viewBox: '0 0 100 100', preserveAspectRatio: 'none' }), say = h('b', null, '¡Rómpelo a golpes!'); e.appendChild(cracks); e.appendChild(ART.icon('ice')); e.appendChild(say);
+      var cracks = TP.svg('svg', { viewBox: '0 0 100 100', preserveAspectRatio: 'none' }), gauge = h('i.gauge', null, h('i')); e.appendChild(cracks); e.appendChild(ART.icon('ice')); e.appendChild(h('b', null, m.from + ' te ha congelado')); e.appendChild(h('p', null, '¡Rómpelo a golpes!')); e.appendChild(gauge);
       e.addEventListener('pointerdown', function (ev) {
-        ev.preventDefault(); hits++; buzz(30); var x = ev.clientX / innerWidth * 100, y = ev.clientY / innerHeight * 100, d = '';
+        ev.preventDefault(); hits++; buzz(30); gauge.firstChild.style.transform = 'scaleX(' + hits / need + ')'; var x = ev.clientX / innerWidth * 100, y = ev.clientY / innerHeight * 100, d = '';
         for (var i = 0; i < 6; i++) { var t = i / 6 * 6.28 + Math.random(), r = 12 + Math.random() * 22; d += 'M' + x + ' ' + y + 'l' + Math.cos(t) * r * 0.5 + ' ' + Math.sin(t) * r * 0.4 + 'l' + Math.cos(t + 0.4) * r * 0.5 + ' ' + Math.sin(t + 0.4) * r * 0.5; }
         cracks.appendChild(TP.svg('path', { d: d })); e.classList.remove('shake'); void e.offsetWidth; e.classList.add('shake'); if (hits >= need) { e.classList.add('gone'); setTimeout(off, 260); }
       });
@@ -166,13 +166,22 @@
   function shake2() { pad.classList.remove('jolted'); void pad.offsetWidth; pad.classList.add('jolted'); }
   function show(e, ms) { document.body.appendChild(e); setTimeout(function () { if (e.parentNode) e.parentNode.removeChild(e); }, ms); return e; }
   var THUD = { tomato: [70, 30, 110], pie: [160], slipper: [40, 30, 40, 30, 180], hen: [30, 40, 30, 40, 30, 40, 90], sardine: [40, 20, 120], bucket: [260], kiss: [25, 60, 25], rose: [20, 50, 20, 50, 40] }, NICE = { kiss: 1, rose: 1 }, hurts = 0, hurtAt = 0;
-  /** Te han dado: llega volando hacia la pantalla, revienta y mancha. Jugando se ve más pequeño y a un lado, sin tapar ni robar toques. */
+  /** Quién te lo ha hecho: franja sobre la barra de arriba, que es lo único que se puede tapar sin estorbar. */
+  function news(by, k, text, big, cls, ms) {
+    var old = document.querySelector('.news'), p = by && room && room.players.filter(function (x) { return x.id === by; })[0]; if (old) old.parentNode.removeChild(old); document.getElementById('toast').className = '';
+    show(h('div.news.' + (cls || 'plain'), { role: 'status' }, p ? ART.who(p, NICE[k] ? 'love' : 'laugh') : null, h('b', null, text), big ? h('strong', null, big) : null, ART.icon(k)), ms || 2800);
+  }
+  /** Te han dado: revienta en tu personaje, que está para eso, y le deja una mancha. Jugando, a un lado: ni tapa ni roba toques. */
   function splat(m) {
-    var busy = !idle(), z = busy ? 120 : 210 + Math.random() * 110, x = busy ? (Math.random() < 0.5 ? -34 : innerWidth - 86) : innerWidth * (0.08 + Math.random() * 0.44), y = innerHeight * (0.16 + Math.random() * 0.42), now = Date.now(), fly = ART.icon(m.k, 'incoming');
+    var face = idle() && pad.querySelector('.wait > .who'), box = face && face.getBoundingClientRect(), side = !box || box.bottom < 60 || box.top > innerHeight, left = Math.random() < 0.5, z = side ? 130 : 176, now = Date.now(), fly = ART.icon(m.k, 'incoming');
+    var x = side ? (left ? -48 : innerWidth - 82) : box.left + box.width * (left ? 0.16 : 0.84) - z / 2, y = side ? innerHeight * (0.22 + Math.random() * 0.4) : box.top + box.height * (0.2 + Math.random() * 0.2) - z / 2;
     hurts = now - hurtAt < 5000 ? hurts + 1 : 1; hurtAt = now; fly.style.width = fly.style.height = z * 0.7 + 'px'; fly.style.left = x + z * 0.15 + 'px'; fly.style.top = y + z * 0.15 + 'px'; show(fly, 330);
+    news(m.by, m.k, SAY[m.k] + m.from + (hurts > 2 ? '. ¡Y van ' + hurts + '!' : ''), null, NICE[m.k] ? 'nice' : 'plain');
     setTimeout(function () {
-      var e = ART.blot(m.k, 'splat' + (busy ? ' side' : '')); e.style.width = e.style.height = z + 'px'; e.style.left = x + 'px'; e.style.top = y + 'px'; show(e, busy ? 1700 : 2600);
-      buzz(THUD[m.k] || [80]); if (!NICE[m.k] && !busy) shake2(); if (NICE[m.k]) rain(m.k === 'kiss' ? 'heart' : 'petal', busy ? 5 : 12); ART.react(session.id, m.k, hurts > 3); TP.toast(SAY[m.k] + m.from);
+      var e = ART.blot(m.k, 'splat' + (side ? ' side' : '')); e.style.width = e.style.height = z + 'px'; e.style.left = x + 'px'; e.style.top = y + 'px'; show(e, side ? 1700 : 2200);
+      buzz(THUD[m.k] || [80]); if (!NICE[m.k] && !side) shake2(); if (NICE[m.k]) rain(m.k === 'kiss' ? 'heart' : 'petal', side ? 5 : 12); ART.react(session.id, m.k, hurts > 3);
+      if (side || !face.parentNode) return; var s = ART.blot(m.k, 'stuck'), old = face.querySelectorAll('.stuck'); if (old.length > 3) face.removeChild(old[0]);
+      s.style.left = (left ? 0 : 62) + Math.random() * 8 + '%'; s.style.top = Math.random() * 62 + '%'; face.appendChild(s);
     }, 300);
   }
   /** Lluvia de cosas por la pantalla del móvil: monedas, copos, tomates, corazones… */
@@ -182,11 +191,13 @@
   }
   var FX2 = { steal: { won: 'coin', lost: 'loss' }, robin: { won: 'coin', lost: 'loss' }, storm: { lost: 'tomato' }, ice: { lost: 'snow' }, ink: { lost: 'ink' }, double: { won: 'coin', mine: 'coin' }, shield: { mine: 'spark', won: 'spark' } };
   var BEAT = { won: [40, 50, 40, 50, 200], lost: [200, 80, 200, 80, 300], mine: [60, 40, 60], saved: [30, 30, 30, 30, 160] };
-  /** Una jugarreta te toca, para bien o para mal: tarjeta grande si esperas y aviso arriba si estás jugando. */
+  /** Una jugarreta te toca, para bien o para mal: escena a pantalla completa si esperas y franja arriba si estás jugando. */
   function struck(m) {
     var busy = !idle(), role = m.role, k = m.k, mood = role === 'lost' ? { ice: 'cold', ink: 'yuck', storm: 'angry' }[k] || 'cry' : role === 'won' ? 'laugh' : role === 'saved' ? 'smug' : 'evil', old = document.querySelector('.struck'); if (old) old.parentNode.removeChild(old);
-    closeTray(); document.getElementById('toast').className = ''; buzz(BEAT[role]); ART.feel(session.id, mood, 4500); if (role === 'lost') shake2(); var r = FX2[k] && FX2[k][role]; if (r) rain(r, busy ? 8 : 26);
-    show(h('div.struck.' + role + (busy ? '.small' : ''), null, busy ? null : ART.who(window.ME(), mood), ART.icon(role === 'saved' || m.blocked ? 'shield' : k), h('div', null, m.n ? h('strong', null, (m.n > 0 ? '+' : '−') + Math.abs(m.n)) : null, h('b', null, m.text))), busy ? 2300 : 3200);
+    closeTray(); buzz(BEAT[role]); ART.feel(session.id, mood, 4500); if (role === 'lost') shake2(); var r = FX2[k] && FX2[k][role]; if (r) rain(r, busy ? 8 : 26);
+    var art = role === 'saved' || m.blocked ? 'shield' : k, sum = m.n ? (m.n > 0 ? '+' : '−') + Math.abs(m.n) : null, by = room && room.players.filter(function (x) { return x.id === m.by; })[0]; if (busy) return news(m.by, art, m.text, sum, role, 3200);
+    var e = h('div.struck.' + role, { onclick: function () { if (e.parentNode) document.body.removeChild(e); } }, h('div.card', null, h('div.duo', null, by ? h('span.side', null, ART.who(by, role === 'lost' ? 'evil' : role === 'saved' ? 'angry' : 'cry'), h('small', null, by.name)) : null, ART.icon(art), h('span.side', null, ART.who(window.ME(), mood), h('small', null, 'Tú'))), sum ? h('strong', null, sum) : null, h('b', null, m.text)));
+    show(e, 3400);
   }
 
   // ---------- mando de cada juego ----------
@@ -203,7 +214,7 @@
     if (was && current && current.again && was.type === view.type && was.team === view.team && was.art === view.art && was.flat === view.flat) { menu = false; drawTop(); current.again(view); return clock(); }
     if (idle() || /^(react|ready|secret|card|judge)$/.test(view.type)) thaw(); // el hielo no sobrevive a la jugada
     clear(); menu = false; drawTop(); dress('play p-' + view.type); pad.scrollTop = 0;
-    if (!idle()) { closeTray(); document.getElementById('toast').className = ''; Array.prototype.forEach.call(document.querySelectorAll('.splat'), function (e) { e.style.display = 'none'; }); }
+    if (!idle()) { closeTray(); document.getElementById('toast').className = ''; Array.prototype.forEach.call(document.querySelectorAll('.splat:not(.side), .struck'), function (e) { e.style.display = 'none'; }); }
     if (view.type === 'final') return final();
     var ask = view.ask, send = function (v) { return link.send({ t: 'in', v: v, a: ask }); };
     current = (PADS[view.type] || PADS.wait)(view, pad, send) || {};

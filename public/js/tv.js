@@ -154,7 +154,7 @@
   function onRoom(was) {
     var fresh = []; room.players.forEach(function (p) { if (!known[p.id]) { known[p.id] = 1; if (was) { SFX.play('join'); fresh.push(p); } } });
     SFX.level(room.opts.sound); if (was && was.opts.sound !== room.opts.sound) TP.toast(['Sonido apagado', 'Sin música', 'Música y efectos'][room.opts.sound]);
-    if (room.phase === 'lobby') { view = null; SFX.music('lobby'); SFX.hurry(1); if (was && was.phase !== 'lobby') SFX.hush(); drawLobby(); } else if (was && was.phase === 'lobby') SFX.play('start');
+    if (room.phase === 'lobby') { view = null; if (!was || was.phase !== 'lobby') waits++; SFX.music(['lobby3', 'lobby', 'lobby2'][waits % 3]); SFX.hurry(1); if (was && was.phase !== 'lobby') SFX.hush(); drawLobby(); } else if (was && was.phase === 'lobby') SFX.play('start');
     drawBars();
     fresh.forEach(function (p) { var e = TV.seat(p.id); FX.ring(e, p.color, 12); FX.burst(e, { n: 34, colors: [p.color, '#fff', ART.INK], v: 52 }); });
     if (was && was.phase === 'game' && room.phase === 'game') room.players.forEach(function (p) { var o = was.players.filter(function (x) { return x.id === p.id; })[0], n = o && Number(p.score) - Number(o.score), e = n >= 50 && bars.querySelector('[data-p="' + p.id + '"]'); if (e) { FX.gain(e, n); ART.feel(p.id, n >= 500 ? 'laugh' : 'happy', 2600); } });
@@ -184,11 +184,11 @@
     if (v.gifts) v.gifts.forEach(function (g, i) { gift(g.id, g.k, 1500 + i * 700); });
   }
   // ---------- banda sonora ----------
-  var TUNES = { clash: 'action', saga: 'sneaky', tone: 'sneaky',  reflex: 'sneaky', stop: null, memory: null, thieves: 'sneaky', impostor: 'sneaky', bluff: 'sneaky', codes: 'think', wave: 'think', duel: 'think', boggle: 'groove', bomb: 'action', splat: 'action', boats: 'action', soccer: 'action', tug: 'action', count: 'think', penalty: 'action', whosaid: 'sneaky' };
-  var BY_TAG = { Suerte: 'sneaky', Palabras: 'think', Saber: 'think', 'Acción': 'action', 'Música': null };
+  // Cada juego trae su canción (tunes.js) y cada momento la suya. Donde hay que escuchar o contar por dentro, silencio.
+  var SILENT = { stop: 1, memory: 1 }, MOMENT = { between: 'market', heist: 'market', session: 'ranking', awards: 'gala', final: 'final' }, waits = 0;
   function sound(v) {
-    var g = game(v.game), key = v.type === 'final' || v.type === 'awards' || v.type === 'session' ? 'final' : v.type === 'intro' ? 'groove' : g.id in TUNES ? TUNES[g.id] : g.tag in BY_TAG ? BY_TAG[g.tag] : 'groove';
-    SFX.music(key); SFX.hurry(1);
+    var g = game(v.game), key = MOMENT[v.type] || (v.type !== 'intro' && (g.id in SILENT || g.tag === 'Música') ? null : g.id);
+    SFX.music(key); SFX.hurry(1); SFX.calm(!MOMENT[v.type] && (v.reveal || v.type === 'board')); // al dar la respuesta baja, y vuelve con la siguiente
     if (v.type === 'intro' || v.type === 'pulse' && v.state === 'play' || v.type === 'listen' && !v.reveal) SFX.hush(); // cuando hay que escuchar, nadie habla
     if (v.type === 'awards' || v.type === 'final') SFX.flush(); // lo que quedaba por decir ya es viejo
   }

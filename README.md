@@ -194,6 +194,10 @@ Las respuestas salen de una en una en la tele y cada móvil reacciona en directo
 - Los personajes están vivos: parpadean, miran, se aburren y reaccionan a lo que les pasa. Un beso sonroja, una sardina marea y un robo hace llorar. Todo lo que te hacen se ve también en tu móvil, que vibra (en iPhone no: Safari no lo permite).
 - Quien manda elige desde el móvil si la tele suena con música, sin ella o en silencio. La tecla M de la tele hace lo mismo. Los navegadores piden pulsar OK o hacer clic una vez en la tele para activar el sonido.
 
+## La música
+
+Cada juego tiene su propia canción (72, en 18 estilos: del oeste en los duelos, de espías donde hay que mentir, samba en el fútbol…) y cada momento la suya: tres para la sala, y una para las rondas de estrellas, la clasificación, la gala y el final. Baja al dar la respuesta y corre cuando se acaba el tiempo. Todo son partituras en `public/js/tunes.js` que toca la propia tele, sin archivos ni derechos de autor.
+
 ## El presentador
 
 Un micrófono con pajarita comenta la partida y se mete con vosotros por vuestro nombre: quién entra, quién acierta en solitario, quién tarda, quién falla el penalti, quién gana. Se quita desde el móvil con el interruptor «Presentador», y en modo peques es más amable.

@@ -703,7 +703,7 @@
   };
   S.statues = function (v, root) {
     var pos = v.x.slice(), tgt = v.x.slice(), run = v.x.map(function () { return 0; }), state = v.state, n = v.ids.length, hgt = 72 / n, home = {}, flash = 0, hit = {}, fx = sparks(), size = Math.min(13, hgt * 0.92); v.done.forEach(function (id) { home[id] = 1; });
-    var tune = function () { if (v.count) return; if (state === 'look') SFX.music(null); else SFX.music('action'); };
+    var tune = function () { if (v.count) return; if (state === 'look') SFX.music(null); else SFX.music('statues'); };
     var b = board(root, 160, 80, function (c, dt, now) {
       var look = state === 'look'; flash = Math.max(0, flash - dt * 2); c.fillStyle = look ? '#FFD9D6' : state === 'turn' ? '#FFF0C2' : '#D6F3E0'; c.fillRect(0, 0, 160, 80);
       for (var i = 0; i < n; i++) { if (i % 2) { c.fillStyle = 'rgba(255,255,255,.45)'; c.fillRect(0, 4 + i * hgt, 136, hgt); } }

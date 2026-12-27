@@ -346,7 +346,7 @@
     for (var i = 0; i < l; i++) d += 'Q' + n(p[i][0]) + ' ' + n(p[i][1]) + ' ' + m(p[i], p[(i + 1) % l]); return d + 'z';
   }
   function blot(kind, cls) {
-    var c = STAIN[kind]; if (!c) return icon('mess_' + kind, cls);
+    var c = STAIN[kind]; if (!c && D[kind] && (kind === 'slipper' || kind === 'sardine')) return wrap('art ' + (cls || ''), markup([D['mess_' + kind][0]]) + '<g transform="rotate(-24 50 50) translate(14 14) scale(.72)">' + markup(D[kind]) + '</g>'); if (!c) return icon('mess_' + kind, cls);
     var k = 7 + Math.floor(Math.random() * 3), pts = [], i, t, r, turn = Math.random() * 6, out, w = function (a, b) { return a + Math.random() * (b - a); }, drops = '', drips = '';
     for (i = 0; i < k * 2; i++) { t = turn + i / (k * 2) * Math.PI * 2; r = i % 2 ? w(22, 27) : w(33, 45); if (i % 2) pts.push([50 + Math.cos(t) * r, 50 + Math.sin(t) * r]); else [-1, 1].forEach(function (q) { var g = t + q * 5.5 / r; pts.push([50 + Math.cos(g) * r, 50 + Math.sin(g) * r]); }); if (!(i % 2) && Math.random() < 0.75) drops += C(n(50 + Math.cos(t) * (r + w(5, 14))), n(50 + Math.sin(t) * (r + w(5, 14))), n(w(1.6, 4.4))); }
     for (i = 0; i < 3; i++) { var x = n(w(28, 40) + i * 12), l = n(w(20, 38)); drips += R(x, 62, 6, l, 3) + C(x + 3, 62 + l, 4.4); }

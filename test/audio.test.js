@@ -17,6 +17,8 @@ const { LINES } = await import('../server/content/host.js');
 const { createServer } = await import('../server/index.js');
 test.after(() => fs.rmSync(dir, { recursive: true, force: true }));
 
+const { GAMES } = await import('../server/games/index.js');
+await import('../public/js/tunes.js'); const { TUNES } = globalThis;
 const src = fs.readFileSync(new URL('../public/js/sound.js', import.meta.url), 'utf8');
 const opts = { musicModel: 'mm' };
 async function fake(handler) {
@@ -33,18 +35,25 @@ test('el catálogo cubre todos los efectos y canciones que usa la tele', () => {
   assert.equal(new Set(all.map((x) => x.id)).size, all.length);
   const names = [...src.slice(src.indexOf('var fx = {'), src.indexOf('// ---------- canciones')).matchAll(/(?:^|[\s,{]|fx\.)(\w+)(?:: | = )function/gm)].map((m) => m[1]).filter((n) => n !== 'simon');
   assert.deepEqual([...new Set(names)].sort(), has('sfx').sort());
-  assert.deepEqual([...src.matchAll(/^ {4}(\w+): \{ bpm/gm)].map((m) => m[1]).sort(), has('music').sort());
+  assert.deepEqual(Object.keys(TUNES.songs).sort(), has('music').sort());
   for (const x of all) if (x.secs) assert.ok(x.kind === 'music' ? x.secs >= 3 && x.secs <= 600 : x.secs >= 0.5 && x.secs <= 30, x.key);
 });
 
 test('las melodías son compases de 16 y casan con su acorde en los tiempos fuertes', () => {
-  const SONGS = new Function(`return ${src.slice(src.indexOf('var SONGS = ') + 12, src.indexOf('var musicOn')).replace(/;\s*$/, '')}`)();
+  const SONGS = { ...TUNES.songs }; for (const g of GAMES) SONGS[g.id] = TUNES.get(g.id);
   for (const [name, s] of Object.entries(SONGS)) {
     for (const p of [...s.melody, ...s.answer, ...s.bass]) assert.equal(p.length, 16, `${name}: ${p}`);
     let good = 0, n = 0;
-    s.melody.forEach((bar, i) => { for (const k of [0, 8]) { if (bar[k] === '.') continue; n++; if (s.chords[i % 4].some((c) => (parseInt(bar[k], 36) - c) % 12 === 0)) good++; } });
+    s.melody.forEach((bar, i) => { for (const k of [0, 8]) { if (bar[k] === '.') continue; n++; if (s.chords[i % s.chords.length].some((c) => (parseInt(bar[k], 36) - c) % 12 === 0)) good++; } });
     assert.ok(good / n >= 0.6, `${name}: ${good} de ${n}`);
   }
+});
+
+test('cada juego y cada momento tienen su propia canción, siempre la misma', () => {
+  const all = [...Object.keys(TUNES.songs), ...GAMES.map((g) => g.id)], seen = new Map();
+  for (const id of all) { const s = TUNES.get(id), tune = s.melody.join('|'); assert.ok(!seen.has(tune), `${id} suena como ${seen.get(tune)}`); seen.set(tune, id); assert.equal(TUNES.get(id), s); }
+  for (const g of GAMES) { assert.ok(TUNES.cast[g.id], `falta el estilo de ${g.id}`); assert.ok(!TUNES.songs[g.id]); const s = TUNES.get(g.id); assert.ok(s.melody.join('').replace(/\./g, '').length >= 40, g.id); for (const v of [s.lead, s.comp]) assert.match(src, new RegExp(`^ {4}${v}: function \\(f, t\\)`, 'm')); }
+  const used = {}; for (const g of GAMES) { const s = TUNES.get(g.id), k = [s.style, s.root, s.bpm].join(); assert.ok(!used[k], `${g.id} y ${used[k]} se parecen demasiado`); used[k] = g.id; }
 });
 
 test('graba, reintenta si la API está saturada y sigue donde lo dejó', async () => {

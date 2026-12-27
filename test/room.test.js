@@ -193,7 +193,7 @@ test('al acabar sale la tabla de la sesión, y el presentador no cuenta dos vece
 test('cada jugarreta llega al móvil de quien la hace y de quien la sufre', { timeout: 20000 }, async () => {
   const { s, ps } = await room(3, 5); const R = [...s.hub.rooms.values()][0], [a, b, c] = R.players; R.start('stars'); const st = R.stage; st.scores.set(a.id, 100); st.scores.set(b.id, 900); st.scores.set(c.id, 300);
   const use = (p, k, to) => { p.bag = [k]; p.used = 0; for (const q of R.players) q.calm = 0; R.useItem(p, { k, to: to?.id }); }, hit = (i, f) => ps[i].until((m) => m.t === 'hit' && f(m), 3000);
-  use(a, 'steal', b); assert.ok((await hit(0, (m) => m.role === 'won')).n > 0); assert.ok((await hit(1, (m) => m.role === 'lost')).n < 0);
+  use(a, 'steal', b); assert.ok((await hit(0, (m) => m.role === 'won')).n > 0); const sore = await hit(1, (m) => m.role === 'lost'); assert.ok(sore.n < 0); assert.equal(sore.by, a.id);
   use(a, 'storm'); assert.equal((await hit(2, (m) => m.k === 'storm')).role, 'lost'); b.fx = { shield: true }; use(c, 'steal', b); assert.equal((await hit(1, (m) => m.blocked)).role, 'saved'); assert.equal((await hit(2, (m) => m.blocked)).role, 'lost'); R.toLobby();
 });
 

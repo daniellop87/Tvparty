@@ -173,7 +173,7 @@ class Room {
     if (!to || to === p || !THROWS.includes(m.k) || now - (p.threw || 0) < 450) return;
     p.threw = now;
     this.tv?.send({ t: 'throw', from: p.id, to: to.id, k: m.k });
-    to.conn?.send({ t: 'splat', from: p.name, k: m.k });
+    to.conn?.send({ t: 'splat', from: p.name, by: p.id, k: m.k });
     const a = this.stage?.stats.get(p.id), b = this.stage?.stats.get(to.id); if (a && b) { a.thrown++; b.hit++; }
     this.host.thrown(p, to);
   }
@@ -193,7 +193,8 @@ class Room {
     this.bag(p); const at = (id) => this.players.find((q) => q.id === id), hurt = r.blocked ? p : at(r.to);
     this.sync(); this.tv?.send({ t: 'item', ...r });
     // En cada móvil, lo suyo: a quién le toca perder, quién gana y a quién ha salvado el escudo.
-    const hit = (q, role, n = 0, text = r.text) => q?.conn?.send({ t: 'hit', k: r.k, role, n, text, blocked: r.blocked }), foe = r.blocked ? at(r.to) : p;
+    const other = (q, role) => (q === p ? (r.k === 'storm' || !r.to || r.to === p.id ? hurt === p ? undefined : hurt?.id : r.to) : p.id);
+    const hit = (q, role, n = 0, text = r.text) => q?.conn?.send({ t: 'hit', k: r.k, role, n, text, blocked: r.blocked, by: other(q, role) }), foe = r.blocked ? at(r.to) : p;
     if (r.k === 'steal') { hit(hurt, 'lost', -r.n); hit(foe, r.blocked ? 'saved' : 'won', r.n); }
     else if (r.k === 'robin') { hit(hurt, 'lost', -r.n); if (r.blocked) hit(foe, 'saved', r.n); else for (const id of r.hits) hit(at(id), 'won', r.each); }
     else if (r.k === 'storm') { hit(p, 'mine'); for (const id of r.hits) hit(at(id), 'lost', -50); for (const id of r.saved || []) hit(at(id), 'saved', 0, `Tu escudo para la tomatina de ${p.name}`); }
