@@ -45,8 +45,8 @@ final class Finder {
     }
 
     /** Bloquea hasta terminar: llamar fuera del hilo principal. */
-    static void search(String saved, Found found) {
-        if (!saved.isEmpty() && is(saved, 1500)) { found.at(saved); return; }
+    static void search(String[] known, Found found) {
+        for (String s : known) if (!s.isEmpty() && is(s, 2500)) { found.at(s); return; }
         ExecutorService pool = Executors.newFixedThreadPool(48);
         for (String h : hosts()) pool.execute(() -> { if (is(h, 600)) found.at(h); });
         pool.shutdown();

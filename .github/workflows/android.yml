@@ -26,12 +26,34 @@ jobs:
             cp app/build/outputs/apk/mando/release/app-mando-release.apk ../apk/tvparty-mando.apk
           fi
           rm -f "$RUNNER_TEMP/firma.p12"; ls -l ../apk
+          mkdir ../nuevos; cp app/build/outputs/apk/*/release/*.apk ../nuevos/
         working-directory: android
         env: { FIRMA: '${{ secrets.FIRMA }}', FIRMA_CLAVE: '${{ secrets.FIRMA_CLAVE }}' }
       - uses: actions/upload-artifact@v4
         with: { name: apk, path: apk }
+      - uses: actions/upload-artifact@v4
+        with: { name: nuevos, path: nuevos }
       - name: Dejar los APK en Releases, siempre en la misma página
         env: { GH_TOKEN: '${{ github.token }}' }
         run: |
           gh release view apps >/dev/null 2>&1 || gh release create apps --target "$GITHUB_SHA" --title 'Apps de Android' --notes 'La última versión de las apps. tvparty-tele.apk: Android TV y Google TV. tvparty-mando.apk: móviles Android.'
           gh release upload apps apk/*.apk --clobber
+  # Instala las apps en un Android de verdad, descargadas del propio servidor, y mira que entran solas en el juego.
+  emulador:
+    needs: apk
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy: { fail-fast: false, matrix: { api: [29, 34] } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci
+      - uses: actions/download-artifact@v4
+        with: { name: nuevos, path: nuevos }
+      - run: echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules && sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with: { api-level: '${{ matrix.api }}', arch: x86_64, target: google_apis, profile: pixel_6, disable-animations: false, script: bash scripts/probar-app.sh }
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: 'pantallas-${{ matrix.api }}', path: pantallas }

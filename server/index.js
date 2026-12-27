@@ -13,6 +13,7 @@ import { Speaker } from './speaker.js';
 import { VOCES } from './local-voice.js';
 import { admin } from './admin.js';
 import { serve as song } from './songs.js';
+import { stamp } from './stamp.js';
 import { Hub } from './room.js';
 import { SONGS_DIR } from './songs.js';
 import { CHANGE, run } from './launcher.js';
@@ -111,6 +112,7 @@ export function createServer({ speed = 1, voice = null, settings = null, news = 
     if (/^\/musica\/.*\.mp3$/.test(route(req))) return audio(req, res, route(req).slice(8), path.join(PUBLIC, 'musica'));
     if (/^\/canciones\//.test(route(req))) return song(req, res, route(req).slice(11));
     fs.readFile(file, (err, data) => {
+      if (!err && file.endsWith('.apk')) data = stamp(data, baseUrl(req, server.address()?.port, settings?.url));
       if (err) { res.writeHead(404, { 'content-type': MIME['.txt'] }).end('No encontrado'); return; }
       res.writeHead(200, {
         'content-type': MIME[path.extname(file)] || 'application/octet-stream',

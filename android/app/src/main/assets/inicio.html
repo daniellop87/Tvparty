@@ -15,7 +15,7 @@ button:focus, input:focus { outline: 5px solid #FFC91F; outline-offset: 2px; } .
 <svg viewBox="0 0 100 100"><rect width="100" height="100" rx="24" fill="#FFC91F"/><g class="b"><path d="M20 53a30 30 0 0 1 60 0v22a7 7 0 0 1-7 7H27a7 7 0 0 1-7-7z" fill="#15151F"/><ellipse cx="40" cy="50" rx="3.6" ry="5.6" fill="#fff"/><ellipse cx="60" cy="50" rx="3.6" ry="5.6" fill="#fff"/></g></svg>
 <h1>TV Party</h1><p id="msg"></p><div id="list"></div>
 <button id="scan" class="main" hidden>Escanear el QR de la tele</button>
-<form id="f"><input id="a" inputmode="url" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="192.168.1.50:3000" aria-label="Dirección del servidor"><button>Conectar</button></form>
+<form id="f"><input id="a" inputmode="url" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Dirección del juego" aria-label="Dirección del servidor"><button>Conectar</button></form>
 <button id="again">Buscar otra vez</button>
 </main><script>
 (function () {
@@ -31,7 +31,7 @@ button:focus, input:focus { outline: 5px solid #FFC91F; outline-offset: 2px; } .
     // Tras un corte se vuelve solo; si alguien ha venido a cambiar de servidor, decide esa persona.
     if (seen.length === 1 && (failed || !saved)) return app.open(seen[0]);
     if (seen.length) return say(seen.length > 1 ? 'He encontrado varios. ¿Cuál es?' : 'Encontrado');
-    say(failed ? 'El servidor no contesta. Lo intento otra vez en unos segundos.' : 'No lo encuentro. Comprueba que el servidor está encendido y en esta misma wifi' + (tv ? ', o escribe su dirección.' : ', o escanea el QR de la tele.')); if (failed) setTimeout(search, 5000); else if (document.activeElement === document.body) $(tv ? 'again' : 'scan').focus();
+    say(failed ? 'El servidor no contesta. Lo intento otra vez en unos segundos.' : 'No lo encuentro. Comprueba que el servidor está encendido y en esta misma wifi, o escribe su dirección' + (tv ? '.' : ', o escanea el QR de la tele.')); if (failed) setTimeout(search, 5000); else if (document.activeElement === document.body) $(tv ? 'again' : 'scan').focus();
   };
   window.no = say; $('scan').onclick = function () { app.scan(); }; $('again').onclick = search; $('f').onsubmit = function (e) { e.preventDefault(); app.open($('a').value); };
   // Con el mando de la tele: arriba y abajo saltan de un botón a otro.

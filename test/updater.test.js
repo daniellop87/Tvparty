@@ -43,3 +43,12 @@ test('no se cambia de versión con gente jugando', async () => {
   const { calm } = await import('../server/updater.js'), hub = (on, ago) => ({ touched: Date.now() - ago, rooms: new Map([['ABCD', { players: [{ connected: on }] }]]) });
   assert.equal(calm(hub(true, 1000)), false); assert.equal(calm(hub(false, 1000)), true); assert.equal(calm(hub(true, 30 * 60000)), true); assert.equal(calm({ rooms: new Map() }), true);
 });
+
+test('la app descargada lleva la dirección de su servidor sin romper la firma', async () => {
+  const { stamp, ID } = await import('../server/stamp.js'), { readFileSync } = await import('node:fs'), { createHash } = await import('node:crypto');
+  const raw = readFileSync(new URL('../public/apps/tvparty-mando.apk', import.meta.url)), a = stamp(stamp(raw, 'http://viejo'), 'https://juego.example'), sum = (b) => createHash('sha256').update(b).digest('hex');
+  const parts = (b) => { const end = b.lastIndexOf('PK\x05\x06', undefined, 'latin1'), dir = b.readUInt32LE(end + 16), n = Number(b.readBigUInt64LE(dir - 24)); return { data: b.subarray(0, dir - n - 8), block: b.subarray(dir - n - 8, dir), list: b.subarray(dir, end + 16) }; };
+  const x = parts(raw), y = parts(a); assert.equal(sum(x.data), sum(y.data)); assert.equal(sum(x.list), sum(y.list)); assert.equal(y.block.length % 4096, 0);
+  assert.ok(y.block.includes('https://juego.example') && !y.block.includes('http://viejo')); const id = Buffer.alloc(4); id.writeUInt32LE(ID); assert.ok(y.block.includes(id));
+  assert.equal(stamp(Buffer.from('no es un apk'), 'x').toString(), 'no es un apk');
+});

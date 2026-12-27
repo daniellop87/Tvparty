@@ -6,7 +6,10 @@ import android.app.AlertDialog;
 import android.content.Intent;
 import android.graphics.Color;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
+import android.os.VibrationEffect;
+import android.os.Vibrator;
 import android.view.View;
 import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
@@ -14,6 +17,7 @@ import android.webkit.RenderProcessGoneDetail;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
@@ -24,7 +28,7 @@ public class MainActivity extends Activity {
     private static final String HOME = "file:///android_asset/inicio.html";
     private WebView web;
     private boolean tv, asleep;
-    private String server = "";
+    private String server = "", origin = "";
     /** Solo la pantalla de inicio, que va dentro de la app, puede buscar en la red o cambiar de servidor. */
     private volatile boolean local;
     private volatile boolean searching;
@@ -32,7 +36,8 @@ public class MainActivity extends Activity {
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
         tv = getResources().getBoolean(R.bool.tele);
-        server = getPreferences(MODE_PRIVATE).getString("servidor", "");
+        origin = Stamp.read(getApplicationInfo().sourceDir);
+        server = getPreferences(MODE_PRIVATE).getString("servidor", origin);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         build();
         if (server.isEmpty()) setup(false); else enter("");
@@ -57,6 +62,8 @@ public class MainActivity extends Activity {
                 return true;
             }
             @Override public void onReceivedError(WebView v, WebResourceRequest r, WebResourceError e) { if (r.isForMainFrame() && !local) setup(true); }
+            /** El servidor se está reiniciando y contesta quien está delante de él. */
+            @Override public void onReceivedHttpError(WebView v, WebResourceRequest r, WebResourceResponse e) { if (r.isForMainFrame() && !local && e.getStatusCode() >= 500) MainActivity.this.setup(true); }
             @Override public boolean onRenderProcessGone(WebView v, RenderProcessGoneDetail d) { recreate(); return true; }
         });
         setContentView(web);
@@ -84,10 +91,21 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void search() {
             if (!local || searching) return;
             searching = true;
-            new Thread(() -> { try { Finder.search(server, o -> call("found", o)); } finally { searching = false; call("searched", ""); } }).start();
+            new Thread(() -> { try { Finder.search(new String[]{server, origin}, o -> call("found", o)); } finally { searching = false; call("searched", ""); } }).start();
         }
         @JavascriptInterface public void scan() { runOnUiThread(() -> Scanner.open(MainActivity.this)); }
         @JavascriptInterface public void setup() { runOnUiThread(() -> MainActivity.this.setup(false)); }
+        /** Vibra con un ritmo «ms, pausa, ms…», también si la página acaba de recargarse y nadie la ha tocado aún. */
+        @JavascriptInterface public void buzz(String beat) {
+            if (tv) return;
+            try {
+                String[] p = beat.split(","); long[] t = new long[Math.min(p.length, 20) + 1];
+                for (int i = 1; i < t.length; i++) t[i] = Math.max(0, Math.min(1000, Long.parseLong(p[i - 1].trim())));
+                Vibrator v = (Vibrator) getSystemService(VIBRATOR_SERVICE);
+                if (v == null || !v.hasVibrator()) return;
+                if (Build.VERSION.SDK_INT >= 26) v.vibrate(VibrationEffect.createWaveform(t, -1)); else v.vibrate(t, -1);
+            } catch (Exception e) { /* ritmo raro */ }
+        }
         /** La barra de arriba se pinta del color de quien juega. */
         @JavascriptInterface public void tint(String color) { runOnUiThread(() -> { try { int c = Color.parseColor(color); getWindow().setStatusBarColor(c); getWindow().setNavigationBarColor(c); } catch (Exception e) { /* color raro */ } }); }
     }
