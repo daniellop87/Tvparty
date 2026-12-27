@@ -167,8 +167,8 @@ class Room {
     if (m.t === 'cmd' && (conn.tv || p === this.vip)) this.command(m, conn);
   }
 
-  /** Hasta cuatro seguidos y luego uno cada 0,45 s. Con un tope fijo entre golpes, la red junta dos y el segundo se perdía. */
-  arm(p, now) { const q = Math.min(4, (p.ammo ?? 4) + (now - (p.threw || now)) / 450); p.threw = now; p.ammo = q; if (q < 1) return false; p.ammo--; return true; }
+  /** Hasta dos seguidos y luego uno cada 0,45 s. Con un tope fijo entre golpes, la red junta dos y el segundo se perdía. */
+  arm(p, now) { const q = Math.min(2, (p.ammo ?? 2) + (now - (p.threw || now)) / 450); p.threw = now; p.ammo = q; if (q < 1) return false; p.ammo--; return true; }
 
   /** Tomatazo: sale en la tele y mancha el móvil de quien lo recibe. */
   throwAt(p, m) {

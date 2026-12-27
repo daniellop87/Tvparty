@@ -135,9 +135,10 @@ test('lo más típico entiende variantes y no confunde respuestas', () => {
 test('los tomatazos llegan a la tele y al móvil, sin ráfagas ni a uno mismo', async () => {
   const { tv, ps } = await room(2); await settle();
   const got = []; tv.on = (m) => m.t === 'throw' && got.push(m); const hit = ps[1].until((m) => m.t === 'splat');
-  ps[0].send({ t: 'throw', to: ps[1].id, k: 'tomato' }); ps[0].send({ t: 'throw', to: ps[1].id, k: 'pie' });
+  ps[0].send({ t: 'throw', to: ps[1].id, k: 'tomato' }); ps[0].send({ t: 'throw', to: ps[1].id, k: 'pie' }); // dos juntos, que la red a veces los amontona
+  for (let i = 0; i < 8; i++) ps[0].send({ t: 'throw', to: ps[1].id, k: 'hen' });
   ps[1].send({ t: 'throw', to: ps[1].id, k: 'pie' }); ps[1].send({ t: 'throw', to: ps[0].id, k: 'piano' });
-  assert.equal((await hit).from, 'J0'); await settle(); assert.deepEqual(got.map((m) => m.k), ['tomato']);
+  assert.equal((await hit).from, 'J0'); await settle(); assert.deepEqual(got.map((m) => m.k), ['tomato', 'pie']);
 });
 
 test('el botín: reparto, robos, escudo, doble y a quién no se deja', async () => {
@@ -291,10 +292,4 @@ test('las cartas encajan en la frase con las contracciones del español', async 
   assert.deepEqual(fit('Vienen a por ___.', 'el gato'), ['Vienen a por ___.', 'el gato']); assert.deepEqual(fit('Por culpa de ___.', 'un gato'), ['Por culpa de ___.', 'un gato']);
   for (const b of BLANKS) { assert.equal(b.split('___').length, 2, b); for (const c of CARDS) assert.ok(!/ (de|a) el /.test(' ' + fit(b, c).reduce((t, x) => t.replace('___', x)))); }
   assert.ok(CARDS.length >= 10 * 6 + 10 && new Set(CARDS).size === CARDS.length); // diez manos de seis, y para reponer
-});
-
-test('los golpes seguidos llegan aunque la red los junte, y machacar no sirve', async () => {
-  const { s, ps } = await room(2); const R = [...s.hub.rooms.values()][0], got = []; ps[1].on = (m) => m.t === 'splat' && got.push(m);
-  for (let i = 0; i < 12; i++) ps[0].send({ t: 'throw', to: ps[1].id, k: 'pie' });
-  await new Promise((r) => setTimeout(r, 250)); assert.equal(got.length, 4); assert.equal(got[0].by, ps[0].id); assert.ok(R);
 });
