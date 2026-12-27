@@ -203,6 +203,7 @@ test('música: melodías, archivos propios, YouTube y pulso', async () => {
   assert.ok(MELODIES.length >= 30 && new Set(MELODIES.map((m) => m.title)).size === MELODIES.length); assert.equal(new Set(HITS.map((x) => x.title)).size, HITS.length);
   const { RECORDINGS } = await import('../server/content/recordings.js'), credits = RECORDINGS.length ? fs.readFileSync(new URL('../public/musica/CREDITOS.txt', import.meta.url), 'utf8') : '';
   assert.ok(new Set(RECORDINGS.map((s) => s.title)).size === RECORDINGS.length);
+  const from = fs.readFileSync(new URL('../server/content/ORIGENES.md', import.meta.url), 'utf8'); for (const m of MELODIES) assert.ok(from.includes(`| ${m.title} |`), `Sin origen: ${m.title}`);
   for (const s of RECORDINGS) { assert.ok(fs.statSync(new URL(`../public${s.file}`, import.meta.url)).size > 1e5, s.title); assert.ok(credits.includes(s.title), s.title); }
   for (const m of MELODIES) assert.ok(m.notes.every(([n, d]) => (n === null || (n > 52 && n < 90)) && d > 0), m.title);
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'canciones-')); fs.writeFileSync(path.join(dir, '01 - Queen - Uno.mp3'), 'x'.repeat(100)); fs.writeFileSync(path.join(dir, 'nota.txt'), 'x');
