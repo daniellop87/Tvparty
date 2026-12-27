@@ -292,7 +292,7 @@
     var ok = k === 'Enter' || code === 13;
     if (room.phase === 'lobby') {
       if (ok) { e.preventDefault(); if (!was) return; return cmd('start'); }
-      var step = { 37: -1, 38: -14, 39: 1, 40: 14 }[code]; if (!step) return;
+      var step = { 37: -1, 38: -17, 39: 1, 40: 17 }[code]; if (!step) return;
       e.preventDefault();
       var i = info.games.indexOf(game(room.selected)) + step;
       if (i >= 0 && i < info.games.length) { SFX.play('move'); cmd('select', { game: info.games[i].id }); }

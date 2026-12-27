@@ -1,6 +1,6 @@
 # TV Party
 
-84 minijuegos para jugar en familia en la tele, de 1 a 10 jugadores. Cada móvil es un mando: se entra escaneando un QR, sin instalar nada ni crear cuentas.
+100 minijuegos para jugar en familia en la tele, de 1 a 10 jugadores. Cada móvil es un mando: se entra escaneando un QR, sin instalar nada ni crear cuentas.
 
 ## Ponerlo en marcha
 
@@ -131,6 +131,29 @@ Las respuestas salen de una en una en la tele y cada móvil reacciona en directo
 | **Verdad, reto o beso** | Tu pareja decide si ha valido. Solo para dos | Elegir | 2 |
 | **El que pierda, friega** | Cinco duelos relámpago con algo en juego. Solo para dos | Tocar | 2 |
 
+### Movimiento
+
+El móvil se inclina, se agita y se balancea. Hace falta entrar por HTTPS: en `http://192.168…` el navegador no da los sensores. En Android funcionan sin preguntar; en iPhone hay que tocar «Activa el movimiento» una vez. Quien no tenga sensores, o no dé permiso, juega con el dedo. El móvil no se suelta nunca.
+
+| Juego | De qué va | Mando | Mín. |
+| --- | --- | --- | --- |
+| **La bomba de nitro** | Un móvil es la bomba y pasa de mano en mano. Cada meneo la calienta | Un móvil para todos | 2 |
+| **La bandeja** | Una copa sobre el móvil y un barco que se mueve | Inclinar | 1 |
+| **Duelo del oeste** | Móvil apuntando al suelo y a desenfundar cuando lo diga la tele | Subir el brazo | 2 |
+| **Estatuas de verdad** | Bailar con música y congelarse cuando para. El sensor lo nota | Bailar | 2 |
+| **Agita la botella** | Diez segundos agitando y a ver qué tapón llega más alto | Agitar | 1 |
+| **La caja fuerte** | Girar el móvil como una rueda y seguir los clics | Girar | 1 |
+| **Baile sincronizado** | Por parejas, moverse igual y a la vez | Bailar | 2 |
+| **Pulso de piedra** | Aguantar sin temblar mientras la tele pide cosas raras y dibuja el pulso | Quietud | 1 |
+| **El cable** | Llevar la anilla por el cable sin rozarlo | Inclinar | 1 |
+| **A ojo** | Clavar el ángulo que pide la tele, sin transportador | Inclinar | 1 |
+| **Microgestos** | Una orden, dos segundos, y cada vez menos | Gestos | 1 |
+| **La bolera del salón** | Balancear el brazo y tirar los bolos, con efecto si lo ladeas | Balancear | 1 |
+| **La catana** | Uno ataca y el otro para el golpe justo a tiempo | Tajo | 2 |
+| **Tenis de sofá** | Dos equipos y una pelota cada vez más rápida | Raquetazo | 2 |
+| **De pesca** | Quieto hasta que pique de verdad, y entonces un tirón | Tirón | 1 |
+| **¿Cuántas canicas?** | Ladear el móvil y contar a oído las canicas que lleva dentro | Inclinar | 1 |
+
 ### Adivinar
 
 | Juego | De qué va | Mando | Mín. |
@@ -225,7 +248,7 @@ Las respuestas salen de una en una en la tele y cada móvil reacciona en directo
 
 ## La música
 
-Cada juego tiene su propia canción (84, en 18 estilos: del oeste en los duelos, de espías donde hay que mentir, samba en el fútbol…) y cada momento la suya: tres para la sala, y una para las rondas de estrellas, la clasificación, la gala y el final. Baja al dar la respuesta y corre cuando se acaba el tiempo. Todo son partituras en `public/js/tunes.js` que toca la propia tele, sin archivos ni derechos de autor.
+Cada juego tiene su propia canción (100, en 18 estilos: del oeste en los duelos, de espías donde hay que mentir, samba en el fútbol…) y cada momento la suya: tres para la sala, y una para las rondas de estrellas, la clasificación, la gala y el final. Baja al dar la respuesta y corre cuando se acaba el tiempo. Todo son partituras en `public/js/tunes.js` que toca la propia tele, sin archivos ni derechos de autor.
 
 ## El presentador
 
@@ -317,7 +340,7 @@ Detrás de un proxy inverso hay que permitir WebSocket en `/ws` y reenviar `X-Fo
 - **Pantallas de tele** en `public/js/scenes.js` y **mandos** en `public/js/pads.js`. El código de la tele se mantiene en ES2017 por los navegadores de teles antiguas.
 
 ```bash
-npm test   # juega los 84 juegos enteros con bots, con 10 jugadores y con el mínimo
+npm test   # juega los 100 juegos enteros con bots, con 10 jugadores y con el mínimo
 ```
 
 Fuente Gabarito, con licencia OFL (texto en `public/fonts/`).

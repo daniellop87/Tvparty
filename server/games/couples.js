@@ -8,7 +8,7 @@ const four = (l) => l.map((label, i) => ({ id: 'ABCD'[i], label, mark: i }));
 const card = (p) => ({ id: p.id, label: p.name, avatar: p.avatar, color: p.color });
 const rest = (g, on) => g.pads({ type: 'wait', title: 'Esta la miras', sub: 'Vuelves en la siguiente' }, g.active.filter((p) => !on.includes(p)));
 /** Quién juega esta ronda en cada pareja: [{ d, a, b }]. */
-const cast = (g, r) => duosOf(g).map((d) => ({ d, r: rolesOf(d, r) })).filter((x) => x.r).map(({ d, r: [a, b] }) => ({ d, a, b }));
+export const cast = (g, r) => duosOf(g).map((d) => ({ d, r: rolesOf(d, r) })).filter((x) => x.r).map(({ d, r: [a, b] }) => ({ d, a, b }));
 const rowsOf = (l, f) => l.map((x) => ({ ids: [x.a.id, x.b.id], ...f(x) }));
 const close = (ok, yes, no) => (p) => ({ type: 'wait', title: ok.has(p.id) ? yes : no, sub: 'Mira la tele', ok: ok.has(p.id) });
 

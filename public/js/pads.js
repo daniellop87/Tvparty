@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   var h = TP.h, fill = TP.fill, PADS = window.PADS = {};
-  var buzz = window.buzz = function (p) { if (window.TVApp && TVApp.buzz) return TVApp.buzz([].concat(p).join(',')); if (navigator.vibrate) try { navigator.vibrate(p); } catch (e) { /* sin vibración */ } };
+  var buzz = window.buzz = function (p) { if (window.MOTION) MOTION.hush([].concat(p).reduce(function (a, b) { return a + b; }, 0)); if (window.TVApp && TVApp.buzz) return TVApp.buzz([].concat(p).join(',')); if (navigator.vibrate) try { navigator.vibrate(p); } catch (e) { /* sin vibración */ } };
   // «pointerdown» en vez de «click»: responde al tocar, no al levantar el dedo.
   var press = function (fn) { return function (e) { e.preventDefault(); fn(e); }; };
   var me = function (mood, look) { return ART.who(window.ME(), mood, '', look); };

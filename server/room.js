@@ -165,6 +165,7 @@ class Room {
     if (m.t === 'use' && p) return this.useItem(p, m);
     if (m.t === 'side' && p) return this.takeSide(p, m.v);
     if (m.t === 'mate' && p) return this.takeMate(p, m.id);
+    if (m.t === 'sense' && p) { p.sense = !!m.v; return; } // su móvil tiene sensores y los deja usar
     if (m.t === 'leave' && p) return this.remove(p);
     if (m.t === 'clips' && p && p === this.vip) return this.clips(p, m);
     if (m.t === 'cmd' && (conn.tv || p === this.vip)) this.command(m, conn);

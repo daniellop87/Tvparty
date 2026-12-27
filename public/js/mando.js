@@ -11,7 +11,7 @@
     up: function (l) { net.className = ''; if (session) l.send({ t: 'join', code: session.code, token: session.token, resume: true }); else if (!pad.querySelector('.enter')) home(); },
     down: function () { net.className = session ? 'on' : 'on bar'; net.textContent = session ? 'Reconectando…' : 'Sin conexión con el juego. Reintentando…'; },
     message: function (m) {
-      if (m.t === 'joined') { joined = true; games = m.games; session = { code: m.code, token: m.token, id: m.id }; TP.store.set('session', session); view = null; keepAwake(); }
+      if (m.t === 'joined') { MOTION.when(function () { link.send({ t: 'sense', v: 1 }); }); joined = true; games = m.games; session = { code: m.code, token: m.token, id: m.id }; TP.store.set('session', session); view = null; keepAwake(); }
       else if (m.t === 'room') { room = m; TP.TEAMS = m.names || ['Sol', 'Luna']; onRoom(); }
       else if (m.t === 'view') { view = m.v; showPad(); }
       else if (m.t === 'rt') { if (current && current.rt) current.rt(m); }
@@ -203,7 +203,7 @@
 
   // ---------- mando de cada juego ----------
   // Quien machaca el móvil no debe votar ni lanzar nada sin querer cuando cambia la pantalla bajo su dedo.
-  var touched = 0, cold = 0, muted = false, shown = null, MASH = /^(tap|run|tiles|ship|stick|dpad|hold|beat|duo|react)$/;
+  var touched = 0, cold = 0, muted = false, shown = null, MASH = /^(motion|tap|run|tiles|ship|stick|dpad|hold|beat|duo|react)$/;
   document.addEventListener('pointerdown', function (e) { var now = Date.now(); touched = now; muted = now < cold && !top.contains(e.target); if (muted) { e.stopPropagation(); e.preventDefault(); } }, true);
   document.addEventListener('click', function (e) { if ((muted || Date.now() < cold) && e.detail && !top.contains(e.target)) { e.stopPropagation(); e.preventDefault(); } muted = false; }, true);
   function clock() { if (stopTimer) stopTimer(); stopTimer = view.timer ? TP.countdown(view.timer, function (f) { if (bar) bar.style.transform = 'scaleX(' + f + ')'; }) : null; }
@@ -243,14 +243,16 @@
   function lobby() {
     clear(); dress('lobby');
     var n = room.players.filter(function (p) { return p.on; }).length, v = find(room.vip);
-    if (!boss()) { var was = opened === 'mate' ? pad.scrollTop : 0; opened = 'mate'; if (setup) shut(); fill(pad, h('div.wait', null, ART.who(window.ME(), 'happy'), h('h1', null, 'Estás dentro'), h('p', null, (v ? v.name : 'Alguien') + ' elige el juego. Este móvil será tu mando.')), crewPick(), strip()); pad.scrollTop = was; return; }
+    if (!boss()) { var was = opened === 'mate' ? pad.scrollTop : 0; opened = 'mate'; if (setup) shut(); fill(pad, h('div.wait', null, ART.who(window.ME(), 'happy'), h('h1', null, 'Estás dentro'), h('p', null, (v ? v.name : 'Alguien') + ' elige el juego. Este móvil será tu mando.')), moveAsk(), crewPick(), strip()); pad.scrollTop = was; return; }
     var typing = finder && document.activeElement === finder; if (typing && !cat) { if (setup) settings(); return shelf(); } // con el teclado abierto no se rehace nada
     var key = 'boss:' + (cat || ''), keep = opened === key ? pad.scrollTop : cat ? 0 : homeAt; opened = key;
     fill(pad, cat ? aisle(n) : front(n)); if (!cat) shelf(); pad.scrollTop = keep; if (setup) settings();
   }
   // El catálogo: primero la clase de juego, luego el juego, luego cómo se juega.
   var cat = null, setup = null, finder = null, homeAt = 0, found = null, tiles = null;
-  var CATS = [['easy', 'Para empezar', 'Se entienden en diez segundos', 'balloon', '#2FBF71'], ['new', 'Recién llegados', 'Rápidos y con mucho pique', 'spark', '#FF4F79'], ['Risas', 'Risas', 'Para partirse de risa', 'quip'], ['Acción', 'Acción', 'Empujar, correr y huir', 'sumo'], ['Reflejos', 'Reflejos', 'Un toque a tiempo', 'reflex'], ['Suerte', 'Suerte', 'Apostar, mentir y rezar', 'seven'], ['Adivinar', 'Adivinar', 'Pistas, dibujos y mentiras', 'draw'], ['Equipos', 'Equipos', 'Unos contra otros, o todos a una', 'tug'], ['Parejas', 'Parejas', 'De dos en dos', 'halves'], ['Palabras', 'Palabras', 'Letras, sopas y crucigramas', 'boggle'], ['Saber', 'Saber', 'Preguntas, datos y ojo', 'trivia'], ['Música', 'Música', 'Canciones y ritmo', 'song']];
+  var CATS = [['easy', 'Para empezar', 'Se entienden en diez segundos', 'balloon', '#2FBF71'], ['new', 'Recién llegados', 'Rápidos y con mucho pique', 'spark', '#FF4F79'], ['Risas', 'Risas', 'Para partirse de risa', 'quip'], ['Acción', 'Acción', 'Empujar, correr y huir', 'sumo'], ['Reflejos', 'Reflejos', 'Un toque a tiempo', 'reflex'], ['Movimiento', 'Movimiento', 'El móvil se agita y se inclina', 'bottle'], ['Suerte', 'Suerte', 'Apostar, mentir y rezar', 'seven'], ['Adivinar', 'Adivinar', 'Pistas, dibujos y mentiras', 'draw'], ['Equipos', 'Equipos', 'Unos contra otros, o todos a una', 'tug'], ['Parejas', 'Parejas', 'De dos en dos', 'halves'], ['Palabras', 'Palabras', 'Letras, sopas y crucigramas', 'boggle'], ['Saber', 'Saber', 'Preguntas, datos y ojo', 'trivia'], ['Música', 'Música', 'Canciones y ritmo', 'song']];
+  /** En iPhone el sensor de movimiento hay que permitirlo tocando un botón. Una vez y listo. */
+  function moveAsk() { return MOTION.need() ? h('button.moveb', { onclick: function () { MOTION.ask().then(function (ok) { TP.toast(ok ? 'Movimiento activado' : 'Sin permiso: jugarás con el dedo'); setTimeout(function () { if (room && room.phase === 'lobby') lobby(); }, 600); }); } }, ART.icon('micro'), h('span', null, h('b', null, 'Activa el movimiento'), 'Para los juegos de mover el móvil')) : null; }
   // ---------- modalidades ----------
   var MODES = [['free', 'Cada cual por su cuenta', 'Todos contra todos. Los equipos se hacen al azar', 'crown'], ['sexes', 'Chicas contra chicos', 'Dos bandos fijos y un marcador para toda la noche', 'tug'], ['pairs', 'Parejas contra parejas', 'Desde cuatro personas. Elegid con quién vais', 'halves'], ['duo', 'En pareja', 'Solo dos: juegos para retaros, hablar y reíros', 'talk']];
   function mode() { return MODES.filter(function (m) { return m[0] === room.opts.mode; })[0]; }
@@ -280,7 +282,7 @@
     var easy = ['corta', 'normal', 'larga'][room.opts.len];
     found = h('div'); tiles = h('div', null, h('div.quick', null, h('button', { onclick: surprise }, ART.icon('dice'), h('span', null, h('b', null, 'Sorpréndeme'), 'Uno al azar')), h('button', { onclick: function () { cmd('marathon'); } }, ART.icon('crown'), h('span', null, h('b', null, 'Maratón'), 'Cinco seguidos'))),
       h('div.cats', null, (room.opts.mode === 'pairs' || room.opts.mode === 'duo' ? CATS.filter(function (c) { return c[0] === 'Parejas'; }).concat(CATS.filter(function (c) { return c[0] !== 'Parejas'; })) : room.opts.mode === 'sexes' ? CATS.filter(function (c) { return c[0] === 'Equipos'; }).concat(CATS.filter(function (c) { return c[0] !== 'Equipos'; })) : CATS).map(function (c) { var l = within(c[0]); return l.length ? h('button', { style: { '--c': c[4] || l[0].color }, onclick: function () { visit(c[0]); } }, ART.icon(c[3]), h('b', null, c[1]), h('small', null, c[2]), h('em', null, l.length)) : null; })));
-    return h('div.boss', null, h('div.head', null, h('h1', null, '¿A qué jugamos?'), h('button.cog', { 'aria-label': 'Ajustes de la partida', onclick: settings }, ART.icon('gear'))), h('p.now', null, 'Partida ' + easy + (room.opts.kids ? ', modo peques' : '') + ' y ' + (n === 1 ? 'una persona' : n + ' personas')), h('button.modeb', { onclick: pickMode }, ART.icon(mode()[3]), h('span', null, h('small', null, 'Modalidad'), h('b', null, mode()[1])), h('i.go')), crewPick(), finder, found, tiles, strip());
+    return h('div.boss', null, h('div.head', null, h('h1', null, '¿A qué jugamos?'), h('button.cog', { 'aria-label': 'Ajustes de la partida', onclick: settings }, ART.icon('gear'))), h('p.now', null, 'Partida ' + easy + (room.opts.kids ? ', modo peques' : '') + ' y ' + (n === 1 ? 'una persona' : n + ' personas')), h('button.modeb', { onclick: pickMode }, ART.icon(mode()[3]), h('span', null, h('small', null, 'Modalidad'), h('b', null, mode()[1])), h('i.go')), moveAsk(), crewPick(), finder, found, tiles, strip());
   }
   /** Resultados de la búsqueda, mientras se escribe. */
   function shelf() {

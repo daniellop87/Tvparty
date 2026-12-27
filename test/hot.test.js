@@ -31,7 +31,7 @@ test('el catálogo por clases: las listas existen y la tele sigue lo que se mira
     const tv = await new Client(s.port).open({ t: 'tv' }), { code } = await tv.until((m) => m.t === 'hello'), p = await new Client(s.port).open({ t: 'join', code, name: 'Ana', avatar: 1 }); await p.until((m) => m.t === 'joined');
     p.send({ t: 'cmd', c: 'browse', tag: 'Reflejos' }); const r = await tv.until((m) => m.t === 'room' && m.browse === 'Reflejos'); assert.equal(byId[r.selected].tag, 'Reflejos');
     p.send({ t: 'cmd', c: 'browse', tag: '<b>' }); await tv.until((m) => m.t === 'room' && !m.browse);
-    assert.ok(GAMES.length === 84);
+    assert.ok(GAMES.length === 100);
   } finally { await s.close(); }
 });
 

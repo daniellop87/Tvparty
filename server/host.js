@@ -10,7 +10,7 @@ const long = (t) => 800 + plain(t).length * 66 + (t.split('|').length - 1) * 400
 const pick = (l) => l[randomInt(l.length)];
 const HUSH = new Set(['intro', 'listen', 'clip', 'karaoke', 'pulse', 'awards']); // aquí hay que escuchar, o ya habla él
 const hush = (v) => v.hush || (HUSH.has(v.type) && v.state !== 'end') || (v.type === 'simon' && v.play);
-const CALM = new Set(['quiz', 'match', 'paper2', 'order', 'zoom', 'cross', 'soup', 'hidden', 'letters', 'tutti', 'panel', 'codes', 'survey', 'wave', 'pairs', 'boggle', 'clue']); // se piensa más que se corre
+const CALM = new Set(['angle', 'safes', 'quiz', 'match', 'paper2', 'order', 'zoom', 'cross', 'soup', 'hidden', 'letters', 'tutti', 'panel', 'codes', 'survey', 'wave', 'pairs', 'boggle', 'clue']); // se piensa más que se corre
 /** Lo que hace falta decir aunque se acaben las frases: se repite la que haga más que no se oye. El resto, antes callar que cansar. */
 const NEEDED = new Set(['girls', 'boys', 'sidetie', 'nightg', 'nightb', 'nighttie', 'pairwin', 'duowin', 'duotie', 'mode_free', 'mode_sexes', 'mode_pairs', 'mode_duo', 'sfirst', 'slead', 'shold', 'stie', 'sclimb', 'sfall', 'srun', 'snear', 'smid', 'b_gift', 'b_steal', 'b_bet', 'b_chest', 'b_wheel', 'b_tax', 'b_last', 'b_grab', 'b_pull', 'b_flip', 'b_pact', 'b_heist', 'bwin', 'blose', 'bmutual', 'bcaught', 'btraitor', 'bmeh', 'record', 'hello', 'turn', 'win', 'champ', 'teamwin', 'award', 'gala', 'goal', 'save', 'out', 'rush']);
 /** La cara que pone según lo que cuenta. */

@@ -1002,4 +1002,6 @@
     SFX.beats(v.bpm, 12, function () { hit(core, 'hit'); }); fill(root, h('div.pulse', null, core, txt, sub, row));
     return { stop: function () { SFX.stopSong(); }, rt: function (m) { if (m.k === 'mute') { SFX.stopSong(); core.className = 'core mute'; txt.textContent = '¡Silencio!'; sub.textContent = 'Seguid tocando al mismo ritmo'; } if (m.k === 'tap' && faces[m.id]) hit(faces[m.id], 'hop'); } };
   };
+  // Lo que comparten las pantallas de movimiento (moves.js)
+  window.KIT = { board: board, text: text, disc: disc, oval: oval, box: box, ring: ring, sparks: sparks, countOver: countOver, versus: versus, who: who };
 })();
