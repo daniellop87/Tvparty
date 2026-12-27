@@ -65,15 +65,16 @@
   var deco = $('deco'); [3, 8, 0, 6, 9].forEach(function (s, i) { deco.appendChild(ART.shape(s, 's' + i)); });
 
   // ---------- el presentador ----------
-  var hostEl = $('host'), mouth = null;
+  var hostEl = $('host'), shout = h('p'); fill(hostEl, HOST.el, shout);
   function hostSays(m) {
     SFX.speak(m, function (loud) {
       // Al pasar lista, cada cual da un salto cuando le nombran.
-      if (m.ids) m.ids.forEach(function (id, i) { setTimeout(function () { var e = TV.seat(id); if (!e) return; FX.restart(e, 'hopp'); FX.burst(e, { n: 16, colors: [P(id).color, '#fff', ART.INK], v: 42 }); }, 1700 + i * 950); });
-      fill(hostEl, ART.icon('host', 'shut'), ART.icon('hostT', 'open'), m.quiet ? null : h('p' + (m.text.length > 62 ? '.long' : ''), null, m.text));
+      if (m.ids) m.ids.forEach(function (id, i) { setTimeout(function () { var e = TV.seat(id); if (!e) return; ART.feel(id, 'wow', 1600); FX.restart(e, 'hopp'); FX.burst(e, { n: 16, colors: [P(id).color, '#fff', ART.INK], v: 42 }); }, 1700 + i * 950); });
+      shout.className = m.text.length > 62 ? 'long' : ''; shout.textContent = m.quiet ? '' : m.text; HOST.feel(m.mood); HOST.talk(m.text);
+      // A quien nombra lo mira, y esa persona se da por aludida.
+      var seat = m.to && TV.seat(m.to); if (seat) { HOST.glance(seat.getBoundingClientRect()); ART.feel(m.to, { laugh: 'nervous', sad: 'sad', clap: 'happy', joy: 'happy', shock: 'wow' }[m.mood] || 'wow', 2000); } else HOST.roam();
       hostEl.className = 'on' + (m.quiet ? ' quiet' : ''); if (m.quiet && !loud) hostEl.className = '';
-      clearInterval(mouth); mouth = setInterval(function () { hostEl.classList.toggle('talk', Math.random() < 0.55); }, 110);
-    }, function () { clearInterval(mouth); hostEl.className = ''; });
+    }, function () { HOST.hush(); hostEl.className = ''; });
   }
 
   // ---------- lanzamientos entre jugadores ----------
@@ -92,7 +93,7 @@
     if (flying > 18) return;
     var a = m.sky ? null : spot(m.from), b = spot(m.to), ar = a && a.getBoundingClientRect(), br = b && b.getBoundingClientRect(), rem = parseFloat(document.documentElement.style.fontSize), z = 6.5 * rem, k = m.k;
     var x0 = ar ? ar.left + ar.width / 2 : innerWidth * Math.random(), y0 = ar ? ar.top + ar.height / 2 : -z, x1 = br ? br.left + br.width / 2 : innerWidth / 2, y1 = br ? br.top + br.height / 2 : innerHeight * 0.4;
-    var e = ART.icon(k, 'toss'), t0 = null, up = m.sky ? 0 : 13 * rem + Math.abs(x1 - x0) * 0.2, lap = m.sky ? 420 + Math.random() * 260 : 720, spin = (x1 > x0 ? 1 : -1) * (k === 'rose' || k === 'kiss' ? 90 : 620), puff = 0; e.style.width = e.style.height = z + 'px'; document.body.appendChild(e); flying++; if (!m.sky) SFX.play('whoosh');
+    var e = ART.icon(k, 'toss'), t0 = null, up = m.sky ? 0 : 13 * rem + Math.abs(x1 - x0) * 0.2, lap = m.sky ? 420 + Math.random() * 260 : 720, spin = (x1 > x0 ? 1 : -1) * (k === 'rose' || k === 'kiss' ? 90 : 620), puff = 0; e.style.width = e.style.height = z + 'px'; document.body.appendChild(e); flying++; if (!m.sky) SFX.play('whoosh'); if (!m.sky && m.from) ART.feel(m.from, NICE[k] ? 'wink' : 'evil', 1700);
     if (a && !m.sky) { a.classList.remove('hurl'); void a.offsetWidth; a.classList.add('hurl'); }
     requestAnimationFrame(function step(t) {
       t0 = t0 || t; var f = Math.min(1, (t - t0) / lap), x = x0 + (x1 - x0) * f, y = y0 + (y1 - y0) * (m.sky ? f * f : f) - Math.sin(f * Math.PI) * up, s = 0.75 + Math.sin(f * Math.PI) * (m.sky ? 0.2 : 0.95);
@@ -108,6 +109,7 @@
     var w = Math.max(6 * rem, br ? br.width * 1.35 : 0) * big, s = ART.blot(k, 'mess ' + k); s.style.width = s.style.height = w + 'px'; s.style.left = x - w / 2 + (Math.random() - 0.5) * rem * 1.6 + 'px'; s.style.top = y - w / 2 + (Math.random() - 0.5) * rem * 1.4 + 'px'; s.style.setProperty('--r', Math.random() * 50 - 25 + 'deg'); drop(s, nice ? 2300 : 3400);
     if (b) { var cls = nice ? 'blushy' : 'ouch'; b.classList.remove('ouch', 'blushy'); b.style.setProperty('--k1', (dir > 0 ? 1 : -1)); void b.offsetWidth; b.classList.add(cls); }
     if (c.n > 1 && !nice && !sky) { var h1 = h('b.combo', { style: { left: x + 'px', top: y - w / 2 + 'px' } }, 'x' + c.n); drop(h1, 900); }
+    ART.react(id, k, c.n > 3);
     if (c.n >= 3 && !nice) FX.quake(c.n >= 6);
     if (!nice && ART_GLASS[k] && !sky && (c.n % 4 === 0 || Math.random() < 0.12)) glass(k);
   }
@@ -127,9 +129,11 @@
   function item(m) {
     if (current && current.live) setTimeout(function () { if (current && current.live) current.live(); }, 900);
     var a = spot(m.from), b = spot(m.to), rem = parseFloat(document.documentElement.style.fontSize), i, coins = m.k === 'steal' || m.k === 'robin';
+    Array.prototype.forEach.call(document.querySelectorAll('.heist2'), function (e) { document.body.removeChild(e); }); // un aviso cada vez
     drop(h('div.heist2' + (m.blocked ? '.no' : ''), null, ART.icon(m.k === 'doubled' ? 'double' : m.k), h('b', null, m.text)), 3000);
     if (m.blocked) { SFX.play('freeze'); if (b) { var s = ART.icon('shield', 'guard'), q = b.getBoundingClientRect(); s.style.left = q.left + q.width / 2 + 'px'; s.style.top = q.top + q.height / 2 + 'px'; drop(s, 1500); FX.ring(b, '#4C9BFF', 16); } FX.quake(); }
-    var src = m.blocked ? a : b, dst = m.blocked ? b : a;
+    var src = m.blocked ? a : b, dst = m.blocked ? b : a, sad = m.blocked ? m.from : m.to, glad = m.blocked ? m.to : m.from, own = { shield: 'smug', double: 'happy', doubled: 'laugh', storm: 'evil' }[m.k];
+    if (own) ART.feel(m.from, own, 3000); else { if (sad) ART.feel(sad, { ice: 'cold', ink: 'yuck' }[m.k] || 'cry', 4500); if (glad) ART.feel(glad, m.blocked ? 'smug' : 'evil', 3500); if (m.k === 'robin') m.hits.forEach(function (id) { ART.feel(id, 'happy', 3000); }); }
     if (m.k === 'steal' && m.n) { SFX.play('evil'); for (i = 0; i < 9; i++) FX.fly(src, dst, i % 2 ? '#FFC91F' : '#FFB000', i === 8 ? function () { FX.burst(dst, { n: 20, colors: ['#FFC91F', '#fff'] }); SFX.play('star'); } : null, 0.25 + i * 0.07); FX.restart(src, 'ouch'); }
     if (coins && m.hits.length) { SFX.play('evil'); m.hits.forEach(function (id, j) { for (var c = 0; c < 3; c++) FX.fly(b, spot(id), '#FFC91F', null, 0.25 + j * 0.08 + c * 0.06); }); FX.restart(b, 'ouch'); }
     if (m.k === 'storm') { SFX.play('drum'); m.hits.forEach(function (id, j) { for (var c = 0; c < 3; c++) setTimeout(function () { toss({ sky: 1, to: id, k: 'tomato' }); }, 350 + j * 90 + c * 420 + Math.random() * 160); }); setTimeout(function () { glass('tomato'); }, 1500); }
@@ -153,7 +157,7 @@
     if (room.phase === 'lobby') { view = null; SFX.music('lobby'); SFX.hurry(1); if (was && was.phase !== 'lobby') SFX.hush(); drawLobby(); } else if (was && was.phase === 'lobby') SFX.play('start');
     drawBars();
     fresh.forEach(function (p) { var e = TV.seat(p.id); FX.ring(e, p.color, 12); FX.burst(e, { n: 34, colors: [p.color, '#fff', ART.INK], v: 52 }); });
-    if (was && was.phase === 'game' && room.phase === 'game') room.players.forEach(function (p) { var o = was.players.filter(function (x) { return x.id === p.id; })[0], n = o && Number(p.score) - Number(o.score), e = n >= 50 && bars.querySelector('[data-p="' + p.id + '"]'); if (e) FX.gain(e, n); });
+    if (was && was.phase === 'game' && room.phase === 'game') room.players.forEach(function (p) { var o = was.players.filter(function (x) { return x.id === p.id; })[0], n = o && Number(p.score) - Number(o.score), e = n >= 50 && bars.querySelector('[data-p="' + p.id + '"]'); if (e) { FX.gain(e, n); ART.feel(p.id, n >= 500 ? 'laugh' : 'happy', 2600); } });
   }
   function clear() { if (current && current.stop) current.stop(); current = null; if (stopTimer) stopTimer(); stopTimer = null; }
 
@@ -175,13 +179,15 @@
       if (changed && s <= 5 && s > 0) SFX.play('tick');
     }); else top.className = '';
     drawBars(); sound(v);
+    // Quien acierta lo celebra y quien falla pone cara larga.
+    if (v.reveal && v.reveal.picks && v.reveal.correct && v.reveal.correct.length) Object.keys(v.reveal.picks).forEach(function (o) { v.reveal.picks[o].forEach(function (id) { ART.feel(id, v.reveal.correct.indexOf(isNaN(o) ? o : v.reveal.correct.indexOf(+o) >= 0 ? +o : o) >= 0 ? 'happy' : 'sad', 3200); }); });
     if (v.gifts) v.gifts.forEach(function (g, i) { gift(g.id, g.k, 1500 + i * 700); });
   }
   // ---------- banda sonora ----------
   var TUNES = { clash: 'action', saga: 'sneaky', tone: 'sneaky',  reflex: 'sneaky', stop: null, memory: null, thieves: 'sneaky', impostor: 'sneaky', bluff: 'sneaky', codes: 'think', wave: 'think', duel: 'think', boggle: 'groove', bomb: 'action', splat: 'action', boats: 'action', soccer: 'action', tug: 'action', count: 'think', penalty: 'action', whosaid: 'sneaky' };
   var BY_TAG = { Palabras: 'think', Saber: 'think', 'Acción': 'action', 'Música': null };
   function sound(v) {
-    var g = game(v.game), key = v.type === 'final' || v.type === 'awards' ? 'final' : v.type === 'intro' ? 'groove' : g.id in TUNES ? TUNES[g.id] : g.tag in BY_TAG ? BY_TAG[g.tag] : 'groove';
+    var g = game(v.game), key = v.type === 'final' || v.type === 'awards' || v.type === 'session' ? 'final' : v.type === 'intro' ? 'groove' : g.id in TUNES ? TUNES[g.id] : g.tag in BY_TAG ? BY_TAG[g.tag] : 'groove';
     SFX.music(key); SFX.hurry(1);
     if (v.type === 'intro' || v.type === 'pulse' && v.state === 'play' || v.type === 'listen' && !v.reveal) SFX.hush(); // cuando hay que escuchar, nadie habla
     if (v.type === 'awards' || v.type === 'final') SFX.flush(); // lo que quedaba por decir ya es viejo
@@ -190,6 +196,11 @@
 
   function tag(id, e) { e.setAttribute('data-p', id); return e; }
   // ---------- la fila de jugadores ----------
+  /** Quien manda va de sobrado; quien va detrás, mohíno. */
+  function temper(p, list) {
+    var all = list.map(function (x) { return Number(x.score) || 0; }), hi = Math.max.apply(null, all), lo = Math.min.apply(null, all), mine = Number(p.score) || 0;
+    return hi === lo ? 'idle' : mine === hi ? (room.phase === 'final' ? 'happy' : 'smug') : mine === lo && list.length > 2 ? 'sad' : 'idle';
+  }
   function drawBars() {
     if (!room || !info) return;
     var lobby = room.phase === 'lobby', list = lobby ? room.players : room.players.filter(function (p) { return !p.gone && (!room.playing || room.playing.indexOf(p.id) >= 0); });
@@ -198,11 +209,10 @@
       if (up) risen[p.id] = 1;
       var note = !p.on ? 'sin conexión' : lobby || room.phase === 'final' ? (p.stars ? p.stars + (p.stars === 1 ? ' estrella' : ' estrellas') : p.id === room.vip ? 'elige el juego' : 'dentro') : String(p.score);
       return h('div.pl' + (up ? '.up' : '') + (fresh ? '.fresh' : '') + (wait ? '.wait' : '') + (p.on ? '' : '.off') + (lobby && p.id === room.vip ? '.vip' : ''), null,
-        tag(p.id, ART.who(p, !p.on ? 'sleep' : up ? 'happy' : lobby ? 'smile' : 'idle', '', wait ? [0, -1] : null)), p.fx && !lobby ? h('span.aura', null, p.fx.map(function (k) { return ART.icon(k); })) : null, p.bag && !lobby ? h('span.sack', null, p.bag) : null, h('b', null, p.name), h('small', null, note));
+        tag(p.id, ART.who(p, !p.on ? 'sleep' : up ? 'happy' : lobby ? 'smile' : wait ? 'think' : temper(p, list), '', wait ? [0, -1] : null)), p.fx && !lobby ? h('span.aura', null, p.fx.map(function (k) { return ART.icon(k); })) : null, p.bag && !lobby ? h('span.sack', null, p.bag) : null, h('b', null, p.name), h('small', null, note));
     });
     if (lobby) for (var i = list.length; i < info.max; i++) out.push(h('div.pl.free', null, h('i')));
     fill(bars, out);
-    Array.prototype.forEach.call(bars.querySelectorAll('.idle .fc, .smile .fc'), function (f, i) { f.style.animationDelay = -(i * 1.7 % 5) + 's'; });
   }
 
   // ---------- QR propio: módulos redondeados y esquinas de una pieza ----------

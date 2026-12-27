@@ -2,7 +2,7 @@ name: Apps de Android
 on:
   workflow_dispatch:
   push:
-    paths: ['android/**', 'public/fonts/**', '.github/workflows/android.yml']
+    paths: ['android/**', 'public/apps/**', 'public/fonts/**', '.github/workflows/android.yml']
 permissions:
   contents: write # para dejar los APK en la página de descargas
 jobs:

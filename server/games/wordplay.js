@@ -213,8 +213,8 @@ export const panel = {
         input: (p, v) => {
           if (typeof v !== 'string' || hit.includes(p.id)) return;
           if (norm(v) !== target) return g.padRt(p, { k: 'miss' });
-          g.award(p, 300 + 900 * (hiddenAt.length / total)); hit.push(p.id); g.tvRt({ k: 'hit', id: p.id });
-          g.pad(p, { type: 'wait', title: '¡Resuelto!', sub: `+${g.gains.get(p.id)}`, ok: true }); if (done()) g.cur?.end();
+          const was = g.gains.get(p.id) || 0; g.award(p, 300 + 900 * (hiddenAt.length / total)); hit.push(p.id); g.tvRt({ k: 'hit', id: p.id });
+          g.pad(p, { type: 'wait', title: '¡Resuelto!', sub: `+${g.gains.get(p.id) - was}`, ok: true }); if (done()) g.cur?.end();
         },
       });
       await g.show({ ...view, letters, over: true }, 4500, (p) => ({ type: 'wait', title: hit.includes(p.id) ? '¡Resuelto!' : 'Se escapó', sub: phrase, ok: hit.includes(p.id) }));

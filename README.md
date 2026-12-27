@@ -171,7 +171,9 @@ Las respuestas salen de una en una en la tele y cada móvil reacciona en directo
 | Calamar | Su próxima pregunta llega llena de tinta |
 | Tomatina | Llueven tomates sobre el resto, que pierde 50 puntos por cabeza |
 
-- Al acabar hay gala de premios: hasta cuatro medallas, cada una con una estrella extra. Quien gana lleva corona en el siguiente juego y quien queda en último lugar, nariz de payaso (nunca en modo peques).
+- Al acabar hay gala de premios: hasta cuatro medallas, cada una con una estrella extra. Quien gana lleva corona en el siguiente juego.
+- Después del podio sale la tabla de la sesión: estrellas y victorias de toda la noche, quién sube y quién baja, con el presentador comentándola. Se pone a cero desde el móvil de quien manda.
+- Los personajes están vivos: parpadean, miran, se aburren y reaccionan a lo que les pasa. Un beso sonroja, una sardina marea y un robo hace llorar. Todo lo que te hacen se ve también en tu móvil, que vibra (en iPhone no: Safari no lo permite).
 - Quien manda elige desde el móvil si la tele suena con música, sin ella o en silencio. La tecla M de la tele hace lo mismo. Los navegadores piden pulsar OK o hacer clic una vez en la tele para activar el sonido.
 
 ## El presentador
@@ -214,12 +216,12 @@ Los dos piden que su reproductor se vea, con el título, así que no sirven para
 
 ## Apps
 
-Hacen lo mismo que el navegador, con más comodidad. El servidor tiene que seguir encendido en casa; ellas lo buscan solas en la wifi, en el puerto 3000. Si usas otro, escribe la dirección completa.
+Hacen lo mismo que el navegador, con más comodidad. El servidor tiene que seguir encendido. Si las descargas desde el propio juego ya llevan apuntada su dirección y entran solas, esté en casa o en internet; las de GitHub lo buscan en la wifi, en el puerto 3000, o te piden la dirección.
 
 | App | Para | Qué añade |
 |---|---|---|
 | `tvparty-tele.apk` | Android TV y Google TV (Android 5 o más) | Pantalla completa, icono en el inicio y sonido sin pulsar OK antes |
-| `tvparty-mando.apk` | Móviles Android 7 o más | Icono, lector de QR y recuerda el servidor |
+| `tvparty-mando.apk` | Móviles Android 7 o más | Icono, lector de QR, vibración y recuerda el servidor |
 
 **Descargar**: en la portada del propio juego (`/descargar`), o directamente en `/app/tele` y `/app/mando`. También en la página [Apps de Android](https://github.com/daniellop87/Tvparty/releases/tag/apps), con tu sesión de GitHub iniciada. Se compilan solas al cambiar la carpeta `android/`; después hay que copiar los dos APK nuevos a `public/apps/` para que la portada los ofrezca.
 

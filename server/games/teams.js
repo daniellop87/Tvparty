@@ -45,7 +45,7 @@ export const codes = {
           await g.live({
             ms, hz: 1, tick: () => false, presence: full,
             input: (p, v) => {
-              if (!guess.includes(p) || !(v === 'stop' ? k <= clue.n : words[v] && !words[v].s)) return;
+              if (!guess.includes(p) || !(v === 'stop' ? k <= clue.n : Number.isInteger(v) && words[v] && !words[v].s)) return;
               votes[p.id] = v; g.tvRt({ k: 'votes', votes }); for (const q of guess) g.padRt(q, { k: 'votes', votes }); full();
             },
           });

@@ -114,7 +114,7 @@ export const karaoke = {
       const jury = g.active.filter((p) => p !== star), marks = MARKS.map((label, i) => ({ id: String(i + 1), mark: i % 4, label }));
       const votes = await g.ask({ ms: 15000, who: jury, tv: { type: 'big', ids: [star.id], title: '¿Qué nota le ponéis?', sub: `${star.name}: ${s.title}` }, pad: { type: 'choice', title: `¿Qué tal ${star.name}?`, options: marks }, check: (p, x) => marks.some((o) => o.id === x) && { v: +x }, others: { type: 'wait', title: 'El jurado delibera', sub: 'Saluda, saluda' } });
       const l = [...votes.values()].map((a) => a.v), avg = l.length ? l.reduce((a, b) => a + b, 0) / l.length : 0, pts = Math.round(avg * 20) * 10; g.award(star, pts); for (const id of votes.keys()) g.award(by(g, id), 50);
-      await g.show({ type: 'big', ids: [star.id], title: l.length ? `${avg.toFixed(1).replace('.', ',')} de 5` : 'Sin jurado', sub: l.length ? `${MARKS[Math.round(avg) - 1]}. ${v.claps} aplausos` : 'Nadie ha votado' }, 4500, (p) => (p === star ? { type: 'wait', title: `+${pts}`, sub: l.length ? MARKS[Math.round(avg) - 1] : '', ok: avg >= 3 } : { type: 'wait', title: 'Voto contado', sub: '+50' }));
+      await g.show({ type: 'big', ids: [star.id], title: l.length ? `${avg.toFixed(1).replace('.', ',')} de 5` : 'Sin jurado', sub: l.length ? `${MARKS[Math.round(avg) - 1]}. ${v.claps} aplausos` : 'Nadie ha votado' }, 4500, (p) => (p === star ? { type: 'wait', title: `+${pts}`, sub: l.length ? MARKS[Math.round(avg) - 1] : '', ok: avg >= 3 } : { type: 'wait', title: votes.has(p.id) ? 'Voto contado' : 'Te has dormido', sub: votes.has(p.id) ? '+50' : 'Sin voto no hay propina' }));
       g.gains.clear(); if (r % 3 === 2 && r < n - 1) await g.board();
     }
   },

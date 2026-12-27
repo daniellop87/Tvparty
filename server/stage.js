@@ -3,6 +3,8 @@ import { pack } from './pack.js';
 import { share } from './items.js';
 
 export class Abort extends Error {}
+/** Mandos en los que no se juega: ahí el hielo no tiene gracia. */
+const CALM = new Set(['wait', 'react', 'secret', 'ready', 'card', 'judge', 'final']);
 
 export const RANK_POINTS = [1000, 800, 650, 500, 400, 300, 250, 200, 150, 100];
 export const rnd = (a, b) => a + Math.random() * (b - a);
@@ -27,7 +29,7 @@ export class Stage {
     this.room = room; this.def = def; this.opts = opts; this.kids = opts.kids;
     this.players = shuffle(room.here.filter((p) => p.connected));
     this.scores = new Map(this.players.map((p) => [p.id, 0]));
-    this.gains = new Map();
+    this.gains = new Map(); this.lately = new Map(); this.dry = 0; // lo ganado desde el último reparto, y cuántos resultados hace
     this.stats = new Map(this.players.map((p) => [p.id, { n: 0, t: 0, missed: 0, thrown: 0, hit: 0, worst: 0 }]));
     this.medals = []; this.places = null;
     this.cur = null; this.dead = false; this.askSeq = 0; this.round = null;
@@ -68,8 +70,12 @@ export class Stage {
     p.view = view;
     if (view.bad && view.buzz) this.room.host.out(p);
     p.conn?.send({ t: 'view', v: pack(view) });
-    // El hielo y la tinta esperan a que haya algo que contestar.
-    if (p.hex && view.ask && !['secret', 'ready'].includes(view.type)) { p.conn?.send({ t: 'hex', ...p.hex, ms: 6000 / this.room.speed }); p.hex = null; }
+    if (view.ask || this.cur?.live) this.curse(p); // los demás mandos esperan a que arranque el juego
+  }
+  /** El hielo y la tinta esperan a que haya algo que jugar. */
+  curse(p) {
+    if (!p.hex || !p.conn || !p.view || CALM.has(p.view.type)) return;
+    p.conn.send({ t: 'hex', k: p.hex.k, from: p.hex.from, ms: 6000 / this.room.speed }); p.hex = null;
   }
   pads(view, who = this.active) { for (const p of who) this.pad(p, typeof view === 'function' ? view(p) : { ...view }); }
   // `t` es el tipo del mensaje: si un juego lo usa como dato, se perdería sin avisar.
@@ -80,12 +86,14 @@ export class Stage {
   // ---------- esperas ----------
   wait(ms, h = {}) {
     if (this.dead) return Promise.reject(new Abort());
+    // Quien no contestó a tiempo no se queda mirando una pregunta que ya no vale.
+    for (const p of this.active) if (p.view?.ask && p.view.ask !== h.ask) this.pad(p, { type: 'wait', title: 'Se acabó el tiempo', sub: 'Mira la tele' });
     return new Promise((resolve, reject) => {
-      const c = { input: h.input, presence: h.presence, fail: null, end: null };
+      const c = { input: h.input, presence: h.presence, live: !!h.input, fail: null, end: null };
       const stop = () => { clearTimeout(c.timer); clearInterval(c.iv); if (this.cur === c) this.cur = null; };
       c.end = () => { stop(); resolve(); };
       c.fail = (e) => { stop(); reject(e); };
-      this.cur = c;
+      this.cur = c; if (c.live) for (const p of this.active) this.curse(p);
       if (ms) c.timer = setTimeout(c.end, ms / this.room.speed);
       if (h.tick) {
         let last = performance.now();
@@ -100,7 +108,16 @@ export class Stage {
     });
   }
   /** Enseña algo en la tele durante un rato. */
-  show(view, ms, pad) { if (view) this.tv(view, 0); if (pad) this.pads(pad); return this.wait(ms); }
+  show(view, ms, pad) {
+    const gifts = view && this.drip(view); if (gifts?.length) view.gifts = gifts;
+    if (view) this.tv(view, 0); if (pad) this.pads(pad); if (gifts?.length) this.room.gifts(gifts); return this.wait(ms);
+  }
+  /** Hay juegos sin marcador entre rondas: ahí las jugarretas caen cada tres resultados. */
+  drip(v) {
+    if (v.type === 'board' || v.type === 'teams' || v.type === 'awards' || !(v.reveal?.correct.length || v.answers || v.all || v.over || v.boom)) return;
+    if (++this.dry < 3 || !this.opts.items) return;
+    const l = share(this.ranking(), this.lately); this.lately.clear(); this.dry = 0; if (l.length) this.room.sync(); return l;
+  }
 
   /**
    * Pregunta a los móviles y espera a que contesten todos los conectados, o al tiempo límite.
@@ -123,6 +140,7 @@ export class Stage {
     // A quien se queda en blanco el último, el presentador le mete prisa.
     const nag = setTimeout(() => { const left = who.filter((p) => p.connected && !got.has(p.id)); if (this.askSeq === a && this.cur && left.length === 1 && who.length > 2) this.room.host.late(left[0]); }, total * 0.55);
     await this.wait(ms, {
+      ask: a,
       input: (p, v, ask) => {
         if (ask !== a || got.has(p.id) || !who.includes(p)) return;
         const r = check(p, v);
@@ -165,7 +183,7 @@ export class Stage {
     if (pts >= 100 && p.fx?.double) { p.fx.double = false; pts *= 2; this.room.doubled(p, pts); }
     this.stale = true;
     this.scores.set(p.id, Math.max(0, this.scores.get(p.id) + pts));
-    this.gains.set(p.id, (this.gains.get(p.id) || 0) + pts);
+    for (const m of [this.gains, this.lately]) m.set(p.id, (m.get(p.id) || 0) + pts);
   }
   /** Reparte por puestos. `groups` va del mejor al peor; cada grupo es un empate. */
   awardRank(groups, scale = 1) {
@@ -175,7 +193,7 @@ export class Stage {
   ranking() { return this.active.map((p) => ({ p, score: this.scores.get(p.id) })).sort((a, b) => b.score - a.score); }
   async board(ms = 4500) {
     const say = this.gossip(), rows = this.ranking().map((r) => ({ id: r.p.id, score: r.score, gain: this.gains.get(r.p.id) || 0 }));
-    const gifts = this.opts.items ? share(this.ranking(), this.gains) : []; this.gains.clear();
+    const gifts = this.opts.items ? share(this.ranking(), this.gains) : []; this.gains.clear(); this.lately.clear(); this.dry = 0;
     this.room.sync(); this.room.gifts(gifts);
     if (this.opts.items && this.active.some((p) => p.bag?.length)) ms += 3000; // tiempo para liarla
     await this.show({ type: 'board', rows, say, gifts: gifts.length ? gifts : undefined }, ms, { type: 'wait', title: 'Marcador', sub: 'Mira la tele' });

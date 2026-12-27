@@ -17,6 +17,7 @@
       else if (m.t === 'rt') { if (current && current.rt) current.rt(m); }
       else if (m.t === 'splat') splat(m);
       else if (m.t === 'bag') onBag(m);
+      else if (m.t === 'hit') struck(m);
       else if (m.t === 'hex') hexed(m);
       else if (m.t === 'toast') { TP.toast(m.m); }
       else if (m.t === 'clips') drawClips(m);
@@ -33,7 +34,7 @@
   window.MYID = function () { return session && session.id; };
   window.COLOR = function (id) { return (find(id) || { color: '#C4C8D4' }).color; };
   var boss = function () { return room && session && room.vip === session.id; };
-  function clear() { if (current && current.stop) current.stop(); current = null; if (stopTimer) stopTimer(); stopTimer = null; }
+  function clear() { if (!view) thaw(); if (current && current.stop) current.stop(); current = null; if (stopTimer) stopTimer(); stopTimer = null; }
   function leave() { closeTray(); session = null; joined = false; room = null; view = null; TP.store.set('session', null); clear(); home(); }
   function keepAwake() { if (navigator.wakeLock && !document.hidden) navigator.wakeLock.request('screen').catch(function () {}); }
   document.addEventListener('visibilitychange', function () { if (joined) keepAwake(); });
@@ -90,17 +91,19 @@
   function strip() { if (!room || room.players.filter(function (p) { return !p.gone; }).length < 2) return null; return h('div.strip', null, loot(), h('p', null, '¿Quién se lo merece?'), h('div', null, ITEMS.map(function (x) { return h('button', { 'aria-label': 'Lanzar ' + x[1].toLowerCase(), onclick: function () { openTray(x[0]); } }, ART.icon(x[0])); }))); }
   // ---------- botín ----------
   var bag = [];
-  var WHY = { last: 'Un empujón para remontar', behind: 'Un empujón para remontar', star: '¡Menuda ronda!' };
+  var WHY = { last: 'Un empujón para remontar', behind: 'Un empujón para remontar', star: '¡Menuda ronda!', champ: 'Para defender el trono', next: 'Para la revancha' };
   function onBag(m) {
     bag = m.list; if (m.got) { buzz([40, 40, 40, 40, 120]); prize(m.got); }
-    if (view && view.type === 'wait' && joined) { var old = pad.querySelector('.strip'), now = old && strip(); if (now) old.parentNode.replaceChild(now, old); }
+    if (view && idle()) { var old = pad.querySelector('.strip'), now = old && strip(); if (now) old.parentNode.replaceChild(now, old); }
   }
   function prize(g) {
     var e = h('div.prize', { onclick: function () { off(); } }, h('small', null, WHY[g.why]), h('div', null, bag.slice(-g.names.length).map(function (x) { return h('span', null, ART.icon(x.k), h('b', null, x.name)); }))), off = function () { if (e.parentNode) document.body.removeChild(e); };
     document.body.appendChild(e); setTimeout(off, 3200);
   }
   function loot() {
-    if (!room.opts.items || room.phase !== 'game' || room.playing && room.playing.indexOf(session.id) < 0) return null;
+    if (!room.opts.items) return null;
+    if (room.phase !== 'game') return bag.length ? h('div.loot.kept', null, h('p', null, 'Tu botín para el próximo juego'), h('div', null, bag.map(function (x) { return h('span', null, ART.icon(x.k), h('b', null, x.name)); }))) : null;
+    if (room.playing && room.playing.indexOf(session.id) < 0) return null;
     return h('div.loot', null, h('p', null, bag.length ? 'Tu botín: gástalo cuando quieras' : 'Sin jugarretas. Puntúa mucho, o ve en último lugar, y te caerá alguna'), bag.length ? h('div', null, bag.map(function (x) { return h('button', { onclick: function () { aim(x); } }, ART.icon(x.k), h('b', null, x.name)); })) : null);
   }
   function aim(x) {
@@ -111,7 +114,7 @@
   }
   /** Te han echado hielo o tinta: el hielo se rompe a golpes; la tinta se frota o se espera. */
   function hexed(m) {
-    var hits = 0, need = 9, e = h('div.hex.' + m.k, null), off = function () { if (e.parentNode) document.body.removeChild(e); }; buzz([120, 60, 120]); TP.toast((m.k === 'ice' ? 'Te ha congelado ' : 'Calamar de ') + m.from);
+    thaw(); var hits = 0, need = 9, e = h('div.hex.' + m.k, null), off = function () { if (e.parentNode) document.body.removeChild(e); }; buzz([250, 80, 250, 80, 400]); ART.feel(session.id, m.k === 'ice' ? 'cold' : 'yuck', 5000); TP.toast((m.k === 'ice' ? 'Te ha congelado ' : 'Calamar de ') + m.from);
     if (m.k === 'ice') {
       var cracks = TP.svg('svg', { viewBox: '0 0 100 100', preserveAspectRatio: 'none' }), say = h('b', null, '¡Rómpelo a golpes!'); e.appendChild(cracks); e.appendChild(ART.icon('ice')); e.appendChild(say);
       e.addEventListener('pointerdown', function (ev) {
@@ -125,11 +128,12 @@
     }
     document.body.appendChild(e); setTimeout(off, m.ms);
   }
+  function thaw() { Array.prototype.forEach.call(document.querySelectorAll('.hex'), function (e) { e.parentNode.removeChild(e); }); }
   function closeTray() { if (tray) { document.body.removeChild(tray); tray = null; } }
   function openTray(k) {
     closeTray(); if (!idle()) return;
     tray = h('div.tray', { onclick: function (e) { if (e.target === tray) closeTray(); } }, h('div.box', null, h('div.pick', null, ITEMS.map(function (x) { return h('button' + (x[0] === k ? '.on' : ''), { 'aria-label': x[1], 'aria-pressed': x[0] === k, onclick: function () { openTray(x[0]); } }, ART.icon(x[0])); })),
-      h('div.aim', null, room.players.filter(function (p) { return !p.gone && p.id !== session.id; }).map(function (p) { var face = ART.who(p, 'wow', 'still'); return h('button', { onclick: function () { var t = Date.now(); if (t - thrown < 480) return; thrown = t; link.send({ t: 'throw', to: p.id, k: k }); buzz(25); face.classList.remove('shake'); void face.offsetWidth; face.classList.add('shake'); } }, face, h('b', null, p.name)); })), h('button.main', { onclick: closeTray }, 'Ya está bien')));
+      h('div.aim', null, room.players.filter(function (p) { return !p.gone && p.id !== session.id; }).map(function (p) { var face = ART.who(p, 'wow'); return h('button', { onclick: function () { var t = Date.now(); if (t - thrown < 480) return; thrown = t; link.send({ t: 'throw', to: p.id, k: k }); buzz(25); var b = face.getBoundingClientRect(), up = ART.icon(k, 'launch'); up.style.left = b.left + b.width / 2 - 38 + 'px'; up.style.top = b.top - 20 + 'px'; show(up, 620); ART.react(p.id, k);  face.classList.remove('shake'); void face.offsetWidth; face.classList.add('shake'); } }, face, h('b', null, p.name)); })), h('button.main', { onclick: closeTray }, 'Ya está bien')));
     document.body.appendChild(tray);
   }
   // ---------- YouTube y SoundCloud ----------
@@ -145,25 +149,55 @@
     fill(clipBox, m.list.length ? m.list.map(function (c) { return h('li', null, h('span', null, c.title, c.year ? h('small', null, c.year) : null), h('button', { 'aria-label': 'Quitar ' + c.title, onclick: function () { link.send({ t: 'clips', op: 'del', id: c.id }); } }, 'Quitar')); }) : h('li', null, h('span', null, 'Aún no hay ninguno')));
   }
   function shake2() { pad.classList.remove('jolted'); void pad.offsetWidth; pad.classList.add('jolted'); }
+  function show(e, ms) { document.body.appendChild(e); setTimeout(function () { if (e.parentNode) e.parentNode.removeChild(e); }, ms); return e; }
+  var THUD = { tomato: [70, 30, 110], pie: [160], slipper: [40, 30, 40, 30, 180], hen: [30, 40, 30, 40, 30, 40, 90], sardine: [40, 20, 120], bucket: [260], kiss: [25, 60, 25], rose: [20, 50, 20, 50, 40] }, NICE = { kiss: 1, rose: 1 }, hurts = 0, hurtAt = 0;
+  /** Te han dado: llega volando hacia la pantalla, revienta y mancha. Jugando se ve más pequeño y a un lado, sin tapar ni robar toques. */
   function splat(m) {
-    if (!idle()) return; // a media jugada no se tapa la pantalla: la mancha se ve solo en la tele
-    var e = ART.blot(m.k, 'splat'), wide = 210 + Math.random() * 110; e.style.width = e.style.height = wide + 'px'; if (m.k !== 'kiss' && m.k !== 'rose') shake2(); e.style.left = 8 + Math.random() * 44 + '%'; e.style.top = 16 + Math.random() * 42 + '%'; document.body.appendChild(e); setTimeout(function () { document.body.removeChild(e); }, 2600); buzz([60, 30, 90]); TP.toast(SAY[m.k] + m.from);
+    var busy = !idle(), z = busy ? 120 : 210 + Math.random() * 110, x = busy ? (Math.random() < 0.5 ? -34 : innerWidth - 86) : innerWidth * (0.08 + Math.random() * 0.44), y = innerHeight * (0.16 + Math.random() * 0.42), now = Date.now(), fly = ART.icon(m.k, 'incoming');
+    hurts = now - hurtAt < 5000 ? hurts + 1 : 1; hurtAt = now; fly.style.width = fly.style.height = z * 0.7 + 'px'; fly.style.left = x + z * 0.15 + 'px'; fly.style.top = y + z * 0.15 + 'px'; show(fly, 330);
+    setTimeout(function () {
+      var e = ART.blot(m.k, 'splat' + (busy ? ' side' : '')); e.style.width = e.style.height = z + 'px'; e.style.left = x + 'px'; e.style.top = y + 'px'; show(e, busy ? 1700 : 2600);
+      buzz(THUD[m.k] || [80]); if (!NICE[m.k] && !busy) shake2(); if (NICE[m.k]) rain(m.k === 'kiss' ? 'heart' : 'petal', busy ? 5 : 12); ART.react(session.id, m.k, hurts > 3); TP.toast(SAY[m.k] + m.from);
+    }, 300);
+  }
+  /** Lluvia de cosas por la pantalla del móvil: monedas, copos, tomates, corazones… */
+  function rain(k, n) {
+    var MAKE = { heart: ['#FF3D7F', '#FF9BC0'], petal: ['#FF3D6E', '#FF9BB4'], coin: ['#FFC91F', '#FFB000'], loss: ['#FFC91F', '#FFB000'], snow: ['#fff', '#BFE6FF'], ink: ['#1B1B2B', '#34344A'], tomato: ['#F0483E', '#FF6A5E'], spark: ['#fff', '#9CCBFF'] }[k];
+    for (var i = 0; i < n; i++) { var s = 10 + Math.random() * 16; show(h('i.drop.d-' + k, { style: { left: Math.random() * 96 + '%', width: s + 'px', height: s + 'px', backgroundColor: MAKE[i % 2], animationDelay: Math.random() * 0.6 + 's' } }), 2300); }
+  }
+  var FX2 = { steal: { won: 'coin', lost: 'loss' }, robin: { won: 'coin', lost: 'loss' }, storm: { lost: 'tomato' }, ice: { lost: 'snow' }, ink: { lost: 'ink' }, double: { won: 'coin', mine: 'coin' }, shield: { mine: 'spark', won: 'spark' } };
+  var BEAT = { won: [40, 50, 40, 50, 200], lost: [200, 80, 200, 80, 300], mine: [60, 40, 60], saved: [30, 30, 30, 30, 160] };
+  /** Una jugarreta te toca, para bien o para mal: tarjeta grande si esperas y aviso arriba si estás jugando. */
+  function struck(m) {
+    var busy = !idle(), role = m.role, k = m.k, mood = role === 'lost' ? { ice: 'cold', ink: 'yuck', storm: 'angry' }[k] || 'cry' : role === 'won' ? 'laugh' : role === 'saved' ? 'smug' : 'evil', old = document.querySelector('.hit'); if (old) old.parentNode.removeChild(old);
+    closeTray(); document.getElementById('toast').className = ''; buzz(BEAT[role]); ART.feel(session.id, mood, 4500); if (role === 'lost') shake2(); var r = FX2[k] && FX2[k][role]; if (r) rain(r, busy ? 8 : 26);
+    show(h('div.hit.' + role + (busy ? '.small' : ''), null, busy ? null : ART.who(window.ME(), mood), ART.icon(role === 'saved' || m.blocked ? 'shield' : k), h('div', null, m.n ? h('strong', null, (m.n > 0 ? '+' : '−') + Math.abs(m.n)) : null, h('b', null, m.text))), busy ? 2300 : 3200);
   }
 
   // ---------- mando de cada juego ----------
+  // Quien machaca el móvil no debe votar ni lanzar nada sin querer cuando cambia la pantalla bajo su dedo.
+  var touched = 0, cold = 0, muted = false, shown = null, MASH = /^(tap|run|stick|dpad|hold|beat|duo|react)$/;
+  document.addEventListener('pointerdown', function (e) { var now = Date.now(); touched = now; muted = now < cold && !top.contains(e.target); if (muted) { e.stopPropagation(); e.preventDefault(); } }, true);
+  document.addEventListener('click', function (e) { if ((muted || Date.now() < cold) && e.detail && !top.contains(e.target)) { e.stopPropagation(); e.preventDefault(); } muted = false; }, true);
+  function clock() { if (stopTimer) stopTimer(); stopTimer = view.timer ? TP.countdown(view.timer, function (f) { if (bar) bar.style.transform = 'scaleX(' + f + ')'; }) : null; }
   function showPad() {
     if (!room) return;
+    var was = shown; shown = view;
+    if (was && was.type !== view.type && !MASH.test(view.type) && Date.now() - touched < 450) cold = Date.now() + 500;
+    // El mismo mando que ya está en la mano (tras el 3, 2, 1) no se rehace: el dedo sigue apoyado.
+    if (was && current && current.again && was.type === view.type && was.team === view.team && was.art === view.art && was.flat === view.flat) { menu = false; drawTop(); current.again(view); return clock(); }
+    if (idle() || /^(react|ready|secret|card|judge)$/.test(view.type)) thaw(); // el hielo no sobrevive a la jugada
     clear(); menu = false; drawTop(); dress('play p-' + view.type); pad.scrollTop = 0;
-    if (!idle()) { closeTray(); Array.prototype.forEach.call(document.querySelectorAll('.splat'), function (e) { e.style.display = 'none'; }); }
+    if (!idle()) { closeTray(); document.getElementById('toast').className = ''; Array.prototype.forEach.call(document.querySelectorAll('.splat'), function (e) { e.style.display = 'none'; }); }
     if (view.type === 'final') return final();
     var ask = view.ask, send = function (v) { return link.send({ t: 'in', v: v, a: ask }); };
     current = (PADS[view.type] || PADS.wait)(view, pad, send) || {};
     if (view.type === 'wait') TP.add(pad, [strip()]);
-    if (view.timer) stopTimer = TP.countdown(view.timer, function (f) { if (bar) { bar.style.transform = 'scaleX(' + f + ')'; } });
+    clock();
   }
   function final() {
     var v = view, next = v.next && room.marathon;
-    fill(pad, h('div.wait', null, ART.who(window.ME(), v.place === 1 ? 'happy' : 'smile'), h('h1', null, v.place ? (v.place === 1 ? (v.score ? 'Has ganado' : 'Empate a cero') : v.place + '.º puesto') : 'Partida terminada'), v.place ? h('p', null, v.score + ' puntos, +' + v.stars + (v.stars === 1 ? ' estrella' : ' estrellas')) : null,
+    fill(pad, h('div.wait', null, ART.who(window.ME(), v.place === 1 ? 'happy' : 'smile'), h('h1', null, v.place ? (v.place === 1 ? (v.score ? 'Has ganado' : 'Empate a cero') : v.place + '.º puesto') : 'Partida terminada'), v.place ? h('p', null, v.score + ' puntos, +' + v.stars + (v.stars === 1 ? ' estrella' : ' estrellas')) : null, v.night ? h('p.night', null, 'En la noche vas ' + v.night.place + '.º con ' + v.night.stars + (v.night.stars === 1 ? ' estrella' : ' estrellas')) : null,
       boss() ? h('div.after', null, h('button.main', { onclick: function () { cmd(next ? 'skip' : 'again'); } }, next ? 'Siguiente juego' : 'Jugar otra vez'), h('button.alt', { onclick: function () { cmd('lobby'); } }, next ? 'Dejar el maratón' : 'Elegir otro juego')) : h('p', null, next ? 'El siguiente juego empieza enseguida.' : 'Esperando el siguiente juego')), strip());
   }
 
@@ -183,7 +217,7 @@
       h('button.opt' + (room.opts.host ? '.on' : ''), { role: 'switch', 'aria-checked': room.opts.host, onclick: function () { cmd('opts', { host: !room.opts.host }); } }, h('span', null, h('b', null, 'Presentador'), 'Comenta la partida y os pica por vuestro nombre'), h('i.sw')),
       h('button.opt' + (room.opts.items ? '.on' : ''), { role: 'switch', 'aria-checked': room.opts.items, onclick: function () { cmd('opts', { items: !room.opts.items }); } }, h('span', null, h('b', null, 'Jugarretas'), 'Robos, hielo y tinta para quien puntúa mucho o va por detrás'), h('i.sw')),
       h('button.opt', { onclick: function () { cmd('marathon'); } }, h('span', null, h('b', null, 'Maratón'), 'Cinco juegos al azar y un campeón'), h('i.go')),
-      h('button.opt', { onclick: openClips }, h('span', null, h('b', null, 'YouTube y SoundCloud'), 'Opcional: suma canciones a las del juego'), h('i.go')),
+      h('button.opt', { onclick: openClips }, h('span', null, h('b', null, 'YouTube y SoundCloud'), 'Añade canciones pegando su enlace'), h('i.go')),
       tags.map(function (t) { return h('section', null, h('h2', null, t), h('div.games', null, games.filter(function (g) { return g.tag === t; }).map(function (g) { var on = g.id === sel.id; return h('button' + (on ? '.sel' : '') + (n < g.min ? '.few' : ''), { 'aria-pressed': on, style: { '--a': g.color }, onclick: function () { cmd('select', { game: g.id }); } }, ART.icon(g.id), h('b', null, g.name), n < g.min ? h('small', null, 'Desde ' + g.min) : null); }))); }),
       others.length ? h('section', null, h('h2', null, 'Jugadores'), others.map(function (p) { return h('div.kick', null, ART.who(p, p.on ? 'idle' : 'sleep'), h('span', null, p.name + (p.on ? '' : ', sin conexión')), h('button', { 'aria-label': 'Quitar a ' + p.name, onclick: function () { cmd('kick', { id: p.id }); } }, 'Quitar')); }), h('button.alt', { onclick: function () { cmd('reset'); } }, 'Poner las estrellas a cero'), strip()) : null,
       h('div.start', null, h('p', null, sel.pitch), h('button.main', { onclick: function () { cmd('start'); } }, 'Jugar a ' + sel.name))));

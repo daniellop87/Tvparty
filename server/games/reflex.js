@@ -169,7 +169,7 @@ export const balloon = {
       for (const [id, s] of st) view.b[id] = { n: 0, v: 0, s: s.s };
       g.tv(view, 22000);
       g.pads({ type: 'duo', v: 0, a: { id: 'pump', label: 'Inflar' }, b: { id: 'bank', label: 'Guardar' } });
-      const put = (p) => { const s = st.get(p.id); view.b[p.id] = { n: s.n, v: val(s.n), s: s.s }; g.tvRt({ k: 'balloon', id: p.id, b: view.b[p.id] }); };
+      const put = (p) => { const s = st.get(p.id); if (p.view?.type === 'duo') p.view.v = val(s.n); view.b[p.id] = { n: s.n, v: val(s.n), s: s.s }; g.tvRt({ k: 'balloon', id: p.id, b: view.b[p.id] }); };
       const all = () => { if (g.active.every((p) => !p.connected || st.get(p.id)?.s !== 'up')) g.cur?.end(); };
       const bank = (p) => { const s = st.get(p.id); s.s = 'safe'; g.award(p, val(s.n)); put(p); };
       await g.live({

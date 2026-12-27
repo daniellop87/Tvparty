@@ -196,6 +196,23 @@
     return { stop: function () { clearTimeout(tm); clearInterval(iv); } };
   };
 
+  /** Cómo va la noche entera: se parte de la tabla anterior y cada cual sube o baja a su sitio con lo que acaba de ganar. */
+  S.session = function (v, root) {
+    var n = v.rows.length, gap = Math.min(7.4, 35.5 / n), max = Math.max.apply(null, [1].concat(v.rows.map(function (r) { return r.stars; }))), list = h('div.sess'), late = [], after = function (ms, f) { late.push(setTimeout(f, ms)); };
+    TV.flood(INK);
+    v.rows.forEach(function (r, i) {
+      var p = P(r.id), old = r.stars - r.gain, num = h('strong', null, old), fillr = h('i', { style: { backgroundColor: p.color, transform: 'scaleX(' + old / max + ')' } }), moved = r.place === 1 ? Math.max(0, r.was - i) : r.was - i, pos = h('em', null, r.was + 1), e = who(r.id, i ? moved < 0 ? 'sad' : 'idle' : 'smug');
+      var mv = h('span.mv' + (moved > 0 ? '.up' : moved < 0 ? '.down' : ''), null, moved ? (moved > 0 ? '\u25B2 ' : '\u25BC ') + Math.abs(moved) : '');
+      var row = h('div', { style: { height: gap - 0.6 + 'rem', transform: 'translateY(' + r.was * gap + 'rem)' } }, pos, e, h('span.nm', null, p.name), mv, h('span.bar', null, fillr), h('small', null, (r.wins === 1 ? '1 victoria' : r.wins + ' victorias')), num, ART.icon('star'));
+      if (gap < 5) e.style.width = e.style.height = gap - 1.1 + 'rem'; list.appendChild(row);
+      after(1300 + i * 130, function () { if (!r.gain) return; num.textContent = r.stars; num.classList.add('bump'); fillr.style.transform = 'scaleX(' + r.stars / max + ')'; FX.burst(num, { n: 10, colors: ['#FFC91F', '#fff'], v: 26 }); SFX.play('done'); });
+      after(2700, function () { row.style.transform = 'translateY(' + i * gap + 'rem)'; pos.textContent = r.place; mv.classList.add('see'); if (r.place === 1 && r.stars) row.classList.add('top1'); if (moved) ART.feel(r.id, moved > 0 ? 'laugh' : 'cry', 5000); });
+    });
+    after(2700, function () { SFX.play('board'); }); after(3700, function () { var a = list.querySelector('.top1 .who'); if (a) { FX.ring(a, '#fff', 12); FX.burst(a, { n: 40, v: 50 }); } });
+    fill(root, h('div.session', null, h('h1', null, 'La noche, de momento', h('small', null, v.n === 1 ? 'Tras el primer juego' : 'Tras ' + v.n + ' juegos')), list));
+    return { stop: function () { late.forEach(clearTimeout); } };
+  };
+
   // ---------- equipos ----------
   S.teams = function (v, root) {
     if (v.win >= 0) SFX.play('win');
@@ -325,7 +342,7 @@
     return { stop: function () { timers.forEach(clearTimeout); } };
   };
   S.find = function (v, root) {
-    var list = h('div.chips'), f = function (x) { var e = ART.who({ avatar: x.a, color: x.c }, x.m || 'idle', '', x.l ? [x.l, 0] : null); e.style.transform = 'rotate(' + (x.r || 0) + 'deg)'; return e; };
+    var list = h('div.chips'), f = function (x) { var e = ART.who({ avatar: x.a, color: x.c }, x.m || 'idle', 'still', x.l ? [x.l, 0] : null); e.style.transform = 'rotate(' + (x.r || 0) + 'deg)'; return e; };
     fill(root, h('div.big', null, h('div.trio.five', null, [0, 1, 2, 3, 4].map(function () { return f(v.common); })), h('h1', null, 'Uno no es como los demás'), h('p', null, 'Buscadlo en vuestro móvil'), list));
     var put = function (x) { list.appendChild(chip(x.id, String(x.t).replace('.', ',') + ' s', 'happy')); }; v.found.forEach(put);
     return { rt: function (m) { if (m.k === 'found') { put(m.f); SFX.play('good'); } } };

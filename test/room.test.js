@@ -152,11 +152,49 @@ test('el botín: reparto, robos, escudo, doble y a quién no se deja', async () 
   assert.ok(go(b, 'steal', a).error, 'tregua'); assert.deepEqual(b.bag, ['steal']); assert.ok(go(b, 'steal', b).error); assert.ok(use(st, b, 'ice', a.id).error);
   a.calm = 0; go(a, 'shield'); assert.ok(a.fx.shield); const r = go(b, 'ice', a); assert.ok(r.blocked); assert.equal(b.hex.k, 'ice'); assert.ok(!a.hex && !a.fx.shield);
   assert.ok(go(a, 'robin').error); const h = go(c, 'robin'); assert.equal(h.to, a.id); assert.equal(h.hits.length, 2);
+  a.fx.shield = true; const sum = total(), rb = go(c, 'robin'); assert.ok(rb.blocked && rb.n > 0); assert.equal(total(), sum); SC.set(a.id, SC.get(a.id) - rb.n); SC.set(c.id, SC.get(c.id) + rb.n);
   const was = SC.get(c.id); go(c, 'storm'); assert.equal(SC.get(c.id), was); assert.equal(SC.get(b.id), 615); st.closed = true; assert.ok(go(c, 'storm').error);
   assert.ok([...SC.values()].every((x) => x >= 0));
   // Fuera de una partida se guarda; apagado, no se usa.
   a.bag = ['storm']; const no = ps[0].until((m) => m.t === 'toast'); ps[0].send({ t: 'use', k: 'storm' }); assert.match((await no).m, /Guárdala/); assert.deepEqual(a.bag, ['storm']);
   tv.send({ t: 'cmd', c: 'opts', items: false }); await settle(); assert.equal(R.opts.items, false);
+});
+
+test('el hielo cae también en juegos en directo, no se pisa y se devuelve si no llega a caer', async () => {
+  const { s, tv, ps } = await room(2); const R = [...s.hub.rooms.values()][0], [a, b] = R.players;
+  tv.send({ t: 'cmd', c: 'select', game: 'stars' }); tv.send({ t: 'cmd', c: 'start' }); await tv.until((m) => m.t === 'view' && m.v.type === 'intro');
+  const st = R.stage; a.bag = ['steal', 'storm', 'ice']; b.bag = [];
+  const no = (k) => { a.used = 0; const w = ps[0].until((m) => m.t === 'toast'); ps[0].send({ t: 'use', k, to: b.id }); return w; };
+  assert.match((await no('steal')).m, /nada que robar/); assert.match((await no('storm')).m, /Aún no hay puntos/); assert.equal(a.bag.length, 3);
+  a.used = 0; ps[0].send({ t: 'use', k: 'ice', to: b.id }); await settle(); assert.equal(b.hex.k, 'ice'); assert.deepEqual(a.bag, ['steal', 'storm']);
+  a.bag = ['ink']; b.calm = 0; assert.match((await no('ink')).m, /ya tiene una/); a.bag = ['steal', 'storm'];
+  const hex = ps[1].until((m) => m.t === 'hex', 15000); while (ps[1].view.type === 'wait') { st.skip(); await settle(); assert.ok(b.hex || ps[1].view.type !== 'wait'); }
+  while (!st.cur?.live) { st.skip(); await settle(); } assert.equal((await hex).k, 'ice'); assert.equal(b.hex, null);
+  // Si la partida acaba sin que le toque jugar, la jugarreta vuelve a su bolsa; y los regalos del final se anuncian.
+  st.scores.set(a.id, 500); b.hex = { k: 'ice', from: a.name, by: a.id }; const got = ps[1].until((m) => m.t === 'bag' && m.got); R.finish(st); assert.ok(a.bag.includes('ice')); assert.equal(b.hex, null); assert.equal((await got).got.why, 'next');
+  st.abort();
+});
+
+test('en los juegos sin marcador entre rondas también caen jugarretas', { timeout: 20000 }, async () => {
+  const { s, ps, tv } = await room(3, 20); const R = [...s.hub.rooms.values()][0]; ps.forEach((p) => p.play(30));
+  R.opts.len = 1; R.start('estimate'); const m = await tv.until((x) => x.t === 'view' && x.v.type === 'numbers' && x.v.gifts, 15000); assert.ok(m.v.gifts.length); R.toLobby();
+});
+
+test('al acabar sale la tabla de la sesión, y el presentador no cuenta dos veces lo mismo', { timeout: 30000 }, async () => {
+  const { s, ps, tv } = await room(3, 20); const R = [...s.hub.rooms.values()][0]; ps.forEach((p) => p.play(30)); R.opts.len = 0; const said = []; R.host.say = (k) => { said.push(k); };
+  for (let i = 1; i < 4; i++) {
+    const at = said.length; R.start('reflex'); const m = await tv.until((x) => x.t === 'view' && x.v.type === 'session' && x.v.n === i, 25000), r = m.v.rows;
+    assert.equal(r.length, 3); assert.ok(r[0].stars >= r[1].stars && r[1].stars >= r[2].stars); assert.deepEqual(r.map((x) => x.was).sort(), [0, 1, 2]); for (const x of r) assert.equal(x.stars, R.players.find((p) => p.id === x.id).stars);
+    const k = said.slice(at).filter((x) => /^s(first|lead|hold|tie|climb|fall|run|near|mid)$/.test(x)); assert.equal(k.length, 1); if (i === 1) assert.equal(k[0], 'sfirst');
+  }
+  R.toLobby();
+});
+
+test('cada jugarreta llega al móvil de quien la hace y de quien la sufre', { timeout: 20000 }, async () => {
+  const { s, ps } = await room(3, 5); const R = [...s.hub.rooms.values()][0], [a, b, c] = R.players; R.start('stars'); const st = R.stage; st.scores.set(a.id, 100); st.scores.set(b.id, 900); st.scores.set(c.id, 300);
+  const use = (p, k, to) => { p.bag = [k]; p.used = 0; for (const q of R.players) q.calm = 0; R.useItem(p, { k, to: to?.id }); }, hit = (i, f) => ps[i].until((m) => m.t === 'hit' && f(m), 3000);
+  use(a, 'steal', b); assert.ok((await hit(0, (m) => m.role === 'won')).n > 0); assert.ok((await hit(1, (m) => m.role === 'lost')).n < 0);
+  use(a, 'storm'); assert.equal((await hit(2, (m) => m.k === 'storm')).role, 'lost'); b.fx = { shield: true }; use(c, 'steal', b); assert.equal((await hit(1, (m) => m.blocked)).role, 'saved'); assert.equal((await hit(2, (m) => m.blocked)).role, 'lost'); R.toLobby();
 });
 
 test('contenido y utilidades', () => {
@@ -175,7 +213,7 @@ test('contenido y utilidades', () => {
 test('el reloj de los juegos en directo va a tiempo real, sea cual sea su ritmo', async () => {
   const { Stage } = await import('../server/stage.js');
   for (const hz of [2, 5, 30]) {
-    let t = 0; const g = Object.create(Stage.prototype); g.room = { speed: 1 };
+    let t = 0; const g = Object.create(Stage.prototype); g.players = []; g.room = { speed: 1 };
     const t0 = performance.now(); await g.live({ ms: 1300, hz, tick: (dt) => { t += dt; } });
     const real = (performance.now() - t0) / 1000;
     assert.ok(real - t < 1.4 / hz + 0.1, `${hz} pasos por segundo: ${t.toFixed(2)} de ${real.toFixed(2)} s`);

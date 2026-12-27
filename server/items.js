@@ -9,8 +9,8 @@ export const ITEMS = {
   robin: { name: 'Robin Hood', what: 'Quita puntos a quien va ganando y los reparte entre el resto.', up: 0, down: 3 },
   double: { name: 'Doble', what: 'Lo próximo que ganes vale el doble.', up: 2, down: 3 },
   shield: { name: 'Escudo', what: 'Para el próximo ataque y se lo devuelve a quien lo lanza.', up: 3, down: 1 },
-  ice: { name: 'Congelador', what: 'En la próxima pregunta tendrá que romper el hielo a golpes.', to: true, up: 2, down: 2 },
-  ink: { name: 'Calamar', what: 'Le llena el móvil de tinta en la próxima pregunta.', to: true, up: 2, down: 2 },
+  ice: { name: 'Congelador', what: 'En cuanto le toque jugar, tendrá que romper el hielo a golpes.', to: true, up: 2, down: 2 },
+  ink: { name: 'Calamar', what: 'Le llena el móvil de tinta en cuanto le toque jugar.', to: true, up: 2, down: 2 },
   storm: { name: 'Tomatina', what: 'Llueven tomates sobre todo el mundo menos sobre ti. Cada cual pierde 50.', up: 2, down: 1 },
 };
 const TEXT = {
@@ -49,6 +49,9 @@ export function use(stage, p, k, to) {
   if (stage.closed) return { error: 'Tarde. Guárdala para el próximo juego.' };
   if (now - (p.used || 0) < 1200) return { error: 'De una en una.' };
   const all = stage.active; let b = it.to ? all.find((q) => q.id === to && q !== p) : null; if (it.to && !b) return { error: 'Elige a quién.' };
+  if ((k === 'ice' || k === 'ink') && b.hex) return { error: `${b.name} ya tiene una esperando.` };
+  if (k === 'steal' && !pts(b)) return { error: `${b.name} no tiene nada que robar.` };
+  if (k === 'storm' && !all.some((q) => q !== p && pts(q))) return { error: 'Aún no hay puntos que mojar.' };
   if (it.to && now < (b.calm || 0)) return { error: `Dale un respiro a ${b.name}.` };
   if (k === 'robin') { b = stage.ranking()[0]?.p; if (!b || b === p) return { error: 'Vas en cabeza: no te vas a robar a ti.' }; if (pts(b) < 100) return { error: 'Aún no hay nada que repartir.' }; }
   if ((k === 'shield' || k === 'double') && p.fx?.[k]) return { error: 'Ya la tienes en marcha.' };
@@ -58,8 +61,8 @@ export function use(stage, p, k, to) {
   if (b && it.to) b.calm = now + 9000 / stage.room.speed;
   if (b?.fx?.shield) { b.fx.shield = false; out.blocked = true; [who, victim] = [b, p]; }
   if (k === 'steal') { const n = Math.min(400, pts(victim), Math.max(50, tens(pts(victim) * 0.15))); out.n = n; move(victim, -n); move(who, n); const s = stage.stats.get(who.id); s.stolen = (s.stolen || 0) + n; }
-  else if (k === 'robin') { const n = Math.min(400, tens(pts(b) * 0.15)); out.n = n; if (!out.blocked) { const rest = all.filter((q) => q !== b), each = Math.floor(n / rest.length); move(b, -n); for (const q of rest) move(q, each); out.hits = rest.map((q) => q.id); } }
-  else if (k === 'ice' || k === 'ink') { victim.hex = { k, from: who.name }; } else if (k === 'storm') { for (const q of all) if (q !== p) { if (q.fx?.shield) q.fx.shield = false; else { move(q, -50); out.hits.push(q.id); } } } else p.fx[k] = true;
+  else if (k === 'robin') { let n = Math.min(400, tens(pts(b) * 0.15)); if (out.blocked) { n = Math.min(n, pts(p)); move(p, -n); move(b, n); } out.n = n; if (!out.blocked) { const rest = all.filter((q) => q !== b), each = Math.floor(n / rest.length); move(b, -n); out.each = each; for (const q of rest) move(q, each); out.hits = rest.map((q) => q.id); } }
+  else if (k === 'ice' || k === 'ink') { victim.hex = { k, from: who.name, by: p.id }; } else if (k === 'storm') { for (const q of all) if (q !== p) { if (q.fx?.shield) { q.fx.shield = false; out.saved = (out.saved || []).concat(q.id); } else { move(q, -50); out.hits.push(q.id); } } } else p.fx[k] = true;
   out.text = say(out.blocked ? 'blocked' : k === 'steal' && !out.n ? 'poor' : k, { ...names, n: out.n });
   return out;
 }

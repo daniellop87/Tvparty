@@ -16,7 +16,7 @@ async function quizRound(g, { kicker, text, big, opts, ms, streaks }) {
     pad: { type: 'choice', title: text, options: po },
     check: (p, v) => po.some((o) => o.id === v) && { v },
   });
-  const right = opts.find((o) => o.ok).id;
+  const right = opts.find((o) => o.ok).id, before = new Map(g.gains);
   for (const p of g.active) {
     const a = got.get(p.id);
     if (a?.v === right) {
@@ -26,7 +26,7 @@ async function quizRound(g, { kicker, text, big, opts, ms, streaks }) {
   }
   await g.show({ type: 'quiz', kicker, text, big, options: po, reveal: { correct: [right], picks: picksOf(got) } }, 5000, (p) => {
     const ok = got.get(p.id)?.v === right;
-    return { type: 'wait', title: ok ? '¡Correcto!' : got.has(p.id) ? 'Has fallado' : 'Sin respuesta', sub: ok ? `+${g.gains.get(p.id) || 0} puntos` : `Era: ${opts.find((o) => o.ok).label}`, ok };
+    return { type: 'wait', title: ok ? '¡Correcto!' : got.has(p.id) ? 'Has fallado' : 'Sin respuesta', sub: ok ? `+${(g.gains.get(p.id) || 0) - (before.get(p.id) || 0)} puntos` : `Era: ${opts.find((o) => o.ok).label}`, ok };
   });
 }
 

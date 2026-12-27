@@ -44,6 +44,25 @@
     var arc = function (cx, dy) { return 'M' + n(cx - 6) + ' ' + n(y + 2) + 'q6 ' + dy + ' 12 0'; }, flat = function (cx) { return 'M' + n(cx - 5.5) + ' ' + n(y + 1) + 'h11'; };
     var eye = function (cx) { return fill(C(n(cx), n(y), 4.6, 7), ink); }, mouth = function (dy, w) { w = w || 8; return line('M' + n(x - w) + ' ' + n(y + 15) + 'q' + w + ' ' + dy + ' ' + 2 * w + ' 0', 4, ink); };
     var cross = function (cx) { return line('M' + n(cx - 5) + ' ' + n(y - 5) + 'l10 10m0-10l-10 10', 4, ink); };
+    var brow = function (cx, a, c) { return line('M' + n(cx - 7) + ' ' + n(y - 11 + a) + 'L' + n(cx + 7) + ' ' + n(y - 11 + c), 4, ink); }, tear = function (cx, cy) { return fill('M' + n(cx) + ' ' + n(cy) + 'c3 5 5 7 5 10a5 5 0 0 1-10 0c0-3 2-5 5-10z', '#4DB5FF'); };
+    var grin = fill('M' + n(x - 11) + ' ' + n(y + 11) + 'h22a11 11 0 0 1-22 0z', ink), wave = line('M' + n(x - 9) + ' ' + n(y + 16) + 'q3-5 6 0t6 0t6 0', 3.6, ink), love = function (cx) { return fill('M' + n(cx) + ' ' + n(y + 8) + 'c-7-5-9.500-8-9.500-12a5 5 0 0 1 9.500-2 5 5 0 0 1 9.500 2c0 4-2.500 7-9.500 12z', '#F0255E'); };
+    if (mood === 'blink') return [line(arc(l, 3), 4.2, ink), line(arc(r, 3), 4.2, ink)];
+    if (mood === 'think') return [eye(l), eye(r), brow(l, 0, -1), brow(r, -5, -3), line('M' + n(x - 1) + ' ' + n(y + 16) + 'h9', 4, ink)];
+    if (mood === 'smug') return [fill(C(n(l), n(y + 1.5), 4.6, 4.6) + C(n(r), n(y + 1.5), 4.6, 4.6), ink), line('M' + n(l - 7) + ' ' + n(y - 3.5) + 'h14M' + n(r - 7) + ' ' + n(y - 3.5) + 'h14', 4, ink), line('M' + n(x - 7) + ' ' + n(y + 14) + 'q9 6 15-4', 4, ink)];
+    if (mood === 'angry') return [eye(l), eye(r), brow(l, -3, 4), brow(r, 4, -3), mouth(-7)];
+    if (mood === 'evil') return [eye(l), eye(r), brow(l, -3, 4), brow(r, 4, -3), grin];
+    if (mood === 'cry') return [line(arc(l, 6), 4.2, ink), line(arc(r, 6), 4.2, ink), mouth(-9), tear(l - 2, y + 7), tear(r + 2, y + 9)];
+    if (mood === 'love') return [love(l), love(r), mouth(9)];
+    if (mood === 'nervous') return [eye(l), eye(r), brow(l, 2, -2), brow(r, -2, 2), wave, tear(r + 13, y - 15)];
+    if (mood === 'cold') return [eye(l), eye(r), wave, fill(C(n(l - 9), n(y + 11), 5.5, 3.6) + C(n(r + 9), n(y + 11), 5.5, 3.6), '#5CC4FF')];
+    var cheek = function (c, o) { return fill(C(n(l - 9), n(y + 11), 7.5, 5) + C(n(r + 9), n(y + 11), 7.5, 5), c, o); };
+    if (mood === 'shy') return [cheek('#FF2E63', 0.75), line(arc(l, -8), 4.4, ink), line(arc(r, -8), 4.4, ink), line('M' + n(x - 4) + ' ' + n(y + 14) + 'q4 5 8 0', 4, ink), fill('M' + n(r + 14) + ' ' + n(y - 9) + 'c-7-5-9.500-8-9.500-12a5 5 0 0 1 9.500-2 5 5 0 0 1 9.500 2c0 4-2.500 7-9.500 12z', '#FF2E63')];
+    if (mood === 'yum') return [line(arc(l, -10), 4.6, ink), eye(r), grin, fill('M' + n(x + 2) + ' ' + n(y + 15) + 'h9v6a4.500 4.500 0 0 1-9 0z', '#FF6F91')];
+    if (mood === 'sick') return [cheek('#5DBB4A', 0.8), eye(l), eye(r), line('M' + n(l - 6) + ' ' + n(y - 6) + 'h12M' + n(r - 6) + ' ' + n(y - 6) + 'h12', 4, ink), wave];
+    if (mood === 'stun') return [cross(l), eye(r), fill(C(n(x), n(y + 17), 5, 6), ink), fill(poly(ngon(5, 7, 0.3, l - 8, y - 19, 3), 1) + poly(ngon(5, 7, 0.9, x + 3, y - 24, 3), 1) + poly(ngon(5, 7, 0, r + 12, y - 17, 3), 1), '#FFC91F')];
+    if (mood === 'yawn') return [line(arc(l, 5), 4.2, ink), line(arc(r, 5), 4.2, ink), fill(C(n(x), n(y + 17), 7, 8.5), ink)];
+    if (mood === 'yuck') return [line('M' + n(l - 5) + ' ' + n(y - 5) + 'l9 5l-9 5M' + n(r + 5) + ' ' + n(y - 5) + 'l-9 5l9 5', 4, ink), wave];
+    if (mood === 'laugh') return [line(arc(l, -10), 4.6, ink), line(arc(r, -10), 4.6, ink), grin, fill(C(n(x), n(y + 19), 5, 3), '#FF5D5D')];
     if (mood === 'happy') return [line(arc(l, -10), 4.6, ink), line(arc(r, -10), 4.6, ink), fill('M' + n(x - 9) + ' ' + n(y + 12) + 'h18a9 10 0 0 1-18 0z', ink)];
     if (mood === 'sleep') return [line(arc(l, 5), 4.2, ink), line(arc(r, 5), 4.2, ink)];
     if (mood === 'dizzy') return [cross(l), cross(r), fill(C(n(x), n(y + 17), 4), ink)];
@@ -120,7 +139,7 @@
     rocket: [fill('M50 4c18 14 22 36 18 60H32C28 40 32 18 50 4z', 'a'), fill('M31 44L14 68l18 2zM69 44l17 24-18 2z', 'k'), dot(50, 36, 9, 'k'), fill('M38 70h24L50 96z', '#FFC91F')],
     lantern: [line('M38 14a12 12 0 0 1 24 0', 5), fill(R(28, 18, 44, 10, 5) + R(26, 76, 48, 12, 6), 'k'), fill(R(32, 30, 36, 44, 10), '#FF5D5D'), fill('M50 38c9 11 11 15 11 20a11 11 0 0 1-22 0c0-5 2-9 11-20z', '#FFC91F')],
     ice: [fill(R(12, 12, 76, 76, 18), '#8FD6FF'), line('M50 26v48M29 38l42 24M71 38L29 62M43 28l7 6 7-6M43 72l7-6 7 6', 6, '#fff')],
-    ink: [fill('M50 6C64 28 82 42 82 62a32 32 0 0 1-64 0C18 42 36 28 50 6z', INK), line('M32 62a18 18 0 0 0 12 17', 6, '#fff')],
+    ink: [fill('M50 6C64 28 82 42 82 62a32 32 0 0 1-64 0C18 42 36 28 50 6z', '#6A5BE8'), line('M32 62a18 18 0 0 0 12 17', 6, '#fff')],
     spin: [line('M80 50a30 30 0 1 1-9-21', 11, '#A583FF'), fill(poly([[60, 34], [88, 36], [84, 8]], 5), '#A583FF')],
     steal: [fill('M38 24h24l8-14H30zM36 30C14 44 8 62 12 76s70 18 76 0S86 44 64 30z', '#D9A441'), line('M36 27h28', 6), line('M63 53a13 14 0 1 0 0 23M37 61h18M37 69h16', 5)],
     mirror: [line('M50 66v28', 11, '#C98F4B'), dot(50, 38, 33, '#C98F4B'), dot(50, 38, 25, '#D6F1FF'), line('M38 42l16-18M48 50l14-15', 5, '#fff')],
@@ -231,12 +250,43 @@
   function blush(b, x, y) { return fill(C(n(x - b.g - 10), n(y + 11), 5.500, 3.600) + C(n(x + b.g + 10), n(y + 11), 5.500, 3.600), '#FF5D7A', 0.32); }
   function hat(p, b) {
     if (p.hat === 'crown') return '<g class="hat" transform="translate(27 ' + (b.t - 33) + ') scale(.46)">' + markup(D.crown) + '</g>';
-    if (p.hat === 'nose') return '<circle class="hat" cx="50" cy="' + (b.y + 8) + '" r="7.5" fill="#F0483E" stroke="#15151F" stroke-width="2"/>';
     return '';
   }
+  // ---------- personajes vivos: respiran, miran, gesticulan y cambian de humor ----------
+  var feels = {}, ROSY = { happy: 1, smile: 1, wow: 1, laugh: 1, love: 1 }, FIXED = { sleep: 1, dizzy: 1 };
+  function face(b, mood, look) { return markup((ROSY[mood] ? [blush(b, 50, b.y)] : []).concat(faceLayers(b, mood, look))); }
+  /** Lo que siente ahora alguien por algo que le acaba de pasar; caduca solo. */
+  function felt(id) { var f = id && feels[id]; return f && f.till > Date.now() ? f : null; }
+  function wear(e, mood) {
+    var w = e.who; if (w.on === mood) return; e.classList.remove(w.on); e.classList.add(mood); w.on = mood; w.ey.innerHTML = face(w.b, mood, w.look);
+    if (w.ey.animate) w.ey.animate([{ transform: 'scaleY(.1)' }, { transform: 'scaleY(1.12)' }, { transform: 'none' }], { duration: 240, easing: 'ease-out' });
+  }
+  function feel(id, mood, ms) {
+    feels[id] = { mood: mood, till: Date.now() + (ms || 2600) };
+    alive(function (e) { if (e.who.p.id === id && !FIXED[e.who.mood]) { e.who.till = feels[id].till; wear(e, mood); } });
+  }
+  function alive(fn) { Array.prototype.forEach.call(document.querySelectorAll('.who'), function (e) { if (e.who && !e.who.still) fn(e); }); }
+  var QUIRKS = { idle: ['smile', 'wink', 'think', 'yawn', 'wow'], smile: ['laugh', 'wink', 'wow', 'happy'], happy: ['laugh', 'wink', 'smile'], smug: ['wink', 'laugh', 'evil'], sad: ['cry', 'angry', 'think', 'yawn'], think: ['nervous', 'wow', 'idle'], wow: ['nervous', 'smile'] };
+  var MOVES = [[{ transform: 'none' }, { transform: 'rotate(-9deg)' }, { transform: 'rotate(7deg)' }, { transform: 'none' }], [{ transform: 'none' }, { transform: 'scale(1.1,.86)' }, { transform: 'translateY(-13%) scale(.94,1.08)' }, { transform: 'scale(1.06,.94)' }, { transform: 'none' }], [{ transform: 'none' }, { transform: 'translateX(-5%) rotate(-5deg)' }, { transform: 'translateX(5%) rotate(5deg)' }, { transform: 'none' }]];
+  setInterval(function () {
+    if (document.hidden) return; var now = Date.now(), rnd = Math.random;
+    alive(function (e) {
+      var w = e.who, r, q = QUIRKS[w.mood]; if (w.till && now > w.till) { w.till = 0; wear(e, w.mood); }
+      if (now < w.next) return; w.next = now + 900 + rnd() * 2600; if (FIXED[w.on]) return; r = rnd();
+      if (r < 0.45 && !w.look && !e.closest('.knob')) w.fc.style.transform = rnd() < 0.3 ? 'none' : 'translate(' + (rnd() * 14 - 7) + 'px,' + (rnd() * 8 - 4) + 'px)';
+      else if (r < 0.75 && q && !w.till) { w.till = now + 900 + rnd() * 900; wear(e, q[Math.floor(rnd() * q.length)]); }
+      else if (r < 0.92 && w.svg.animate) w.svg.animate(MOVES[Math.floor(rnd() * MOVES.length)], { duration: 620, easing: 'ease-in-out' });
+    });
+  }, 220);
   function who(p, mood, cls, look) {
-    var b = body(p.avatar), soft = mood === 'happy' || mood === 'smile' || mood === 'wow' ? [blush(b, 50, b.y)] : [];
-    return wrap('who ' + (mood || 'idle') + ' ' + (cls || ''), '<path class="bs" d="' + b.d + '" fill="' + deep(p.color) + '"/><path class="bd" d="' + b.d + '" transform="' + LID + '" fill="' + safe(p.color) + '"/><g class="fc">' + markup(soft.concat(faceLayers(b, mood, look))) + '</g>' + hat(p, b));
+    mood = mood || 'idle'; var still = /still/.test(cls || ''), f = !still && !FIXED[mood] && felt(p.id), b = body(p.avatar), on = f ? f.mood : mood, e = figure(p, b, on, cls, look);
+    e.who = { p: p, b: b, mood: mood, on: on, look: look, still: still, till: f ? f.till : 0, next: Date.now() + Math.random() * 2400, svg: e.firstChild, fc: e.querySelector('.fc'), ey: e.querySelector('.ey') };
+    // Aunque la pantalla se rehaga, la respiración sigue por donde iba.
+    if (!still) { e.who.svg.style.animationDelay = -((Date.now() + p.avatar * 370) % 2600) + 'ms'; e.who.ey.style.animationDelay = -((Date.now() + p.avatar * 1130) % 4700) + 'ms'; }
+    return e;
+  }
+  function figure(p, b, mood, cls, look) {
+    return wrap('who ' + (mood || 'idle') + ' ' + (cls || ''), '<path class="bs" d="' + b.d + '" fill="' + deep(p.color) + '"/><path class="bd" d="' + b.d + '" transform="' + LID + '" fill="' + safe(p.color) + '"/><g class="fc"><g class="ey">' + face(b, mood, look) + '</g></g>' + hat(p, b));
   }
 
   /** Rayos de fiesta para las pantallas a todo color. */
@@ -257,15 +307,16 @@
   function paint(c, name, x, y, size, rot, tone) { at(c, x, y, size, rot, 1, function () { lay(c, D[name], tone); }); }
   var FACES = {};
   function paintWho(c, p, x, y, size, o) {
-    o = o || {}; var b = body(p.avatar);
-    at(c, x, y, size, o.rot, o.squash, function () {
+    o = o || {}; var b = body(p.avatar), t = Date.now() + p.avatar * 1370, f = felt(p.id), mood = FIXED[o.mood] ? o.mood : f ? f.mood : o.mood || '', turn = Math.floor(t / 1700);
+    if (!mood && turn * 7 % 5 === 1) mood = QUIRKS.idle[turn % 3]; if ((!mood || mood === 'wow') && t % 3900 < 130) mood = 'blink';
+    at(c, x, y, size, o.rot, (o.squash || 1) * (1 + Math.sin(t / 330) * 0.022), function () {
       if (o.ring) { c.strokeStyle = o.ring; c.lineWidth = 16; c.lineJoin = 'round'; c.stroke(path(b.d)); }
       c.fillStyle = deep(p.color); c.fill(path(b.d));
       c.save(); c.translate(3.5, 0); c.scale(0.93, 0.93); c.fillStyle = p.color; c.fill(path(b.d)); c.restore();
       // La mirada se redondea para no crear infinitas rutas en caché.
-      var lx = o.look ? Math.round(o.look[0] * 3) / 3 : 0, ly = o.look ? Math.round(o.look[1] * 3) / 3 : 0, k = p.avatar + (o.mood || '') + lx + ',' + ly;
-      lay(c, FACES[k] || (FACES[k] = faceLayers(b, o.mood, [lx, ly])));
-      if (p.hat === 'crown') { c.save(); c.translate(27, b.t - 33); c.scale(0.46, 0.46); lay(c, D.crown); c.restore(); } else if (p.hat === 'nose') { c.fillStyle = '#F0483E'; c.beginPath(); c.arc(50 + lx * 6, b.y + 8 + ly * 5, 7.5, 0, 7); c.fill(); }
+      var lx = o.look ? Math.round(o.look[0] * 3) / 3 : 0, ly = o.look ? Math.round(o.look[1] * 3) / 3 : 0, k = p.avatar + mood + lx + ',' + ly;
+      lay(c, FACES[k] || (FACES[k] = faceLayers(b, mood, [lx, ly])));
+      if (p.hat === 'crown') { c.save(); c.translate(27, b.t - 33); c.scale(0.46, 0.46); lay(c, D.crown); c.restore(); }
     });
   }
   /** Mancha irrepetible: cada golpe deja una distinta, con canto oscuro, brillo, goterones y salpicaduras. */
@@ -285,5 +336,7 @@
     var top = kind === 'hen' ? [dot(50, 50, 15, '#E89A00'), dot(49, 48, 14, '#FFC91F'), line('M41 45q2-6 8-7', 3.5, '#fff')] : kind === 'tomato' ? [fill(C(44, 52, 1.7, 2.5) + C(57, 45, 1.5, 2.3) + C(58, 60, 1.8, 2.6), '#FFC58A'), line('M34 40q3-10 13-12', 4, c[2])] : kind === 'pie' ? [dot(60, 40, 7, '#F0483E'), line('M57 37q2-3 5-2', 2, '#fff'), fill(R(34, 56, 12, 5, 2) + R(48, 64, 9, 5, 2), '#D98E4A')] : [line('M34 40q3-10 13-12', 4.5, c[2]), dot(36, 48, 2.6, c[2])];
     return wrap('art stain ' + (cls || ''), svg + markup(top));
   }
-  window.ART = { blot: blot, INK: INK, SHAPES: BODIES.length, icon: icon, who: who, paint: paint, paintWho: paintWho, deep: deep, rays: rays, shape: shape, names: Object.keys(D), path: path, body: body };
+  /** Qué cara se le queda a quien le cae cada cosa. */
+  var REACT = { tomato: 'angry', pie: 'yum', slipper: 'stun', hen: 'wow', sardine: 'sick', bucket: 'cold', kiss: 'shy', rose: 'love' };
+  window.ART = { react: function (id, k, many) { feel(id, many && k !== 'kiss' && k !== 'rose' ? 'cry' : REACT[k] || 'yuck', 3400); }, feel: feel, blot: blot, INK: INK, SHAPES: BODIES.length, icon: icon, who: who, paint: paint, paintWho: paintWho, deep: deep, rays: rays, shape: shape, names: Object.keys(D), path: path, body: body };
 })();

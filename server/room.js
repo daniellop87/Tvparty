@@ -6,7 +6,7 @@ import { Brake } from './settings.js';
 import { addClip, clips, dropClip } from './songs.js';
 import { randomBytes, randomInt } from 'node:crypto';
 import { GAMES, byId } from './games/index.js';
-import { ITEMS, give, use } from './items.js';
+import { BAG, ITEMS, give, use } from './items.js';
 import { ACCENT, COLORS, SHAPES, THROWS } from './palette.js';
 import { Stage, Abort } from './stage.js';
 import { pack } from './pack.js';
@@ -82,7 +82,7 @@ class Room {
     this.phase = 'lobby'; this.selected = 'boggle'; // se puede jugar sin compañía
     this.opts = { len: 1, kids: false, sound: 2, host: true, items: true }; // sonido: 0 nada, 1 sin música, 2 todo
     this.stage = null; this.tvView = null; this.decks = new Map(); this.marathon = null; this.played = [];
-    this.emptyAt = 0; this.seq = 0; this.king = null; this.clown = null;
+    this.emptyAt = 0; this.seq = 0; this.king = null;
     this.host = new Host(this, hub.voice); this.audible = false;
   }
 
@@ -188,11 +188,15 @@ class Room {
     const r = use(s, p, m.k, m.to); if (r.error) return no(r.error);
     this.bag(p); const at = (id) => this.players.find((q) => q.id === id), hurt = r.blocked ? p : at(r.to);
     this.sync(); this.tv?.send({ t: 'item', ...r });
-    if (hurt && hurt !== p) hurt.conn?.send({ t: 'toast', m: r.text }); if (r.blocked) no(r.text);
-    if (r.k === 'storm') for (const id of r.hits) at(id)?.conn?.send({ t: 'splat', from: p.name, k: 'tomato' });
+    // En cada móvil, lo suyo: a quién le toca perder, quién gana y a quién ha salvado el escudo.
+    const hit = (q, role, n = 0, text = r.text) => q?.conn?.send({ t: 'hit', k: r.k, role, n, text, blocked: r.blocked }), foe = r.blocked ? at(r.to) : p;
+    if (r.k === 'steal') { hit(hurt, 'lost', -r.n); hit(foe, r.blocked ? 'saved' : 'won', r.n); }
+    else if (r.k === 'robin') { hit(hurt, 'lost', -r.n); if (r.blocked) hit(foe, 'saved', r.n); else for (const id of r.hits) hit(at(id), 'won', r.each); }
+    else if (r.k === 'storm') { hit(p, 'mine'); for (const id of r.hits) hit(at(id), 'lost', -50); for (const id of r.saved || []) hit(at(id), 'saved', 0, `Tu escudo para la tomatina de ${p.name}`); }
+    else if (r.to) { hit(hurt, 'lost'); hit(foe, r.blocked ? 'saved' : 'mine'); } else hit(p, 'mine');
     this.host.item(r, p);
   }
-  doubled(p, n) { this.host.say('doubled', { a: p.name }); this.tv?.send({ t: 'item', k: 'doubled', from: p.id, n, hits: [], text: `¡Doble! ${n} puntos para ${p.name}` }); }
+  doubled(p, n) { p.conn?.send({ t: 'hit', k: 'double', role: 'won', n, text: '¡Cobras el doble!' }); this.host.say('doubled', { a: p.name }); this.tv?.send({ t: 'item', k: 'doubled', from: p.id, n, hits: [], text: `¡Doble! ${n} puntos para ${p.name}` }); }
 
   /** Lista de vídeos y canciones de YouTube y SoundCloud, desde el móvil de quien manda. */
   async clips(p, m) {
@@ -221,7 +225,7 @@ class Room {
       case 'lobby': this.marathon = null; this.toLobby(); break;
       case 'skip': if (this.phase === 'game') this.stage?.skip(); else if (this.phase === 'final' && this.marathon) this.nextMarathon(conn); break;
       case 'kick': { const x = this.here.find((q) => q.id === m.id); if (x && this.phase === 'lobby') this.remove(x); break; }
-      case 'reset': if (this.phase === 'lobby') { for (const q of this.players) q.stars = 0; this.sync(); } break;
+      case 'reset': if (this.phase === 'lobby') { for (const q of this.players) { q.stars = q.wins = q.total = 0; q.gain = null; } this.games = 0; this.host.boss = null; this.sync(); } break;
     }
   }
 
@@ -230,7 +234,7 @@ class Room {
     const def = byId[id];
     const n = this.here.filter((p) => p.connected).length;
     if (n < def.min) { this.marathon = null; return conn?.send({ t: 'toast', m: `Para jugar a ${def.name} hacen falta al menos ${def.min}.` }); }
-    clearTimeout(this.auto);
+    clearTimeout(this.auto); clearTimeout(this.swap);
     this.phase = 'game';
     this.selected = id;
     this.played = [...this.played.filter((g) => g !== id), id].slice(-12);
@@ -253,15 +257,18 @@ class Room {
     const ranking = rows.map((r, i) => {
       if (i === 0 || r.score < rows[i - 1].score) place = i + 1;
       const medal = stage.medals.some((q) => q.id === r.p.id) ? 1 : 0, stars = (r.score > 0 ? (STARS[place - 1] ?? 1) : 0) + medal;
-      r.p.stars += stars;
+      r.p.stars += stars; r.p.total = (r.p.total || 0) + r.score; if (place === 1 && r.score > 0) r.p.wins = (r.p.wins || 0) + 1; r.p.gain = stars;
       return { id: r.p.id, score: r.score, place, stars };
     });
+    this.games = (this.games || 0) + 1; const table = this.table();
     this.king = ranking[0]?.score > 0 && ranking.length > 1 ? ranking[0].id : null;
-    this.clown = ranking.length > 2 && !this.opts.kids && ranking.at(-1).place > 1 ? ranking.at(-1).id : null;
-    if (this.opts.items && ranking.length > 1) { // algo para empezar el próximo con ganas
-      for (const r of [ranking[0], ranking.at(-1), ranking.at(-1)]) { const q = this.players.find((x) => x.id === r.id); if (r.score || r !== ranking[0]) give(q, r !== ranking[0]); this.bag(q); }
+    for (const p of this.players) { // lo que no ha llegado a caer vuelve a su bolsa
+      const q = p.hex && this.here.find((x) => x.id === p.hex.by); if (q && q !== p && (q.bag ||= []).length < BAG) { q.bag.push(p.hex.k); this.bag(q); } p.hex = null;
     }
-    for (const p of this.players) p.hex = null;
+    if (this.opts.items && ranking.length > 1) { // algo para empezar el próximo con ganas
+      const got = []; for (const [r, why] of [[ranking[0], 'champ'], [ranking.at(-1), 'next'], [ranking.at(-1), 'next']]) { if (!r.score && r === ranking[0]) continue; const k = give(this.players.find((x) => x.id === r.id), why === 'next'); if (k) got.push({ id: r.id, k, why }); }
+      this.gifts(got);
+    }
     const mar = this.marathon;
     if (mar) mar.left--;
     const champion = mar && mar.left === 0;
@@ -270,17 +277,30 @@ class Room {
       marathon: mar && { left: mar.left, total: mar.total },
       champions: champion ? this.here.map((p) => ({ id: p.id, stars: p.stars - (mar.base.get(p.id) || 0) })).sort((a, b) => b.stars - a.stars) : null,
     };
-    if (mar && !champion) this.tvView.timer = this.timer(12000);
+    if (mar && !champion) this.tvView.timer = this.timer(20000);
     for (const p of this.here) {
       const r = ranking.find((x) => x.id === p.id);
-      p.view = { type: 'final', place: r?.place, score: r?.score, stars: r?.stars, next: !!mar && !champion };
+      p.view = { type: 'final', place: r?.place, score: r?.score, stars: r?.stars, next: !!mar && !champion, night: table && this.games > 1 ? { place: table.rows.find((x) => x.id === p.id)?.place, stars: p.stars, n: this.games } : undefined };
       p.conn?.send({ t: 'view', v: pack(p.view) });
     }
     if (champion) this.marathon = null;
     this.tv?.send({ t: 'view', v: pack(this.tvView) });
     this.host.final(this.tvView);
-    if (mar && !champion) this.auto = setTimeout(() => this.nextMarathon(), 12000 / this.speed);
+    if (mar && !champion) this.auto = setTimeout(() => this.nextMarathon(), 20000 / this.speed);
+    // Tras el podio, cómo queda la noche entera.
+    if (table) this.swap = setTimeout(() => {
+      this.tvView = { type: 'session', game: stage.def.id, ...table, timer: this.tvView.timer }; this.tv?.send({ t: 'view', v: pack(this.tvView) }); this.host.session(this.tvView);
+    }, 8500 / this.speed);
     this.sync();
+  }
+
+  /** La clasificación de la sesión, con el puesto que tenía cada cual antes de este juego. */
+  table() {
+    const all = this.here.filter((p) => p.gain != null || p.stars); if (all.length < 2) return null;
+    const by = (f) => [...all].sort((a, b) => f(b) - f(a) || (b.total || 0) - (a.total || 0)), now = by((p) => p.stars), old = this.games > 1 ? by((p) => p.stars - (p.gain || 0)) : now;
+    const rows = now.map((p) => ({ id: p.id, stars: p.stars, gain: p.gain || 0, was: old.indexOf(p), wins: p.wins || 0, total: p.total || 0 }));
+    rows.forEach((r, i) => { r.place = i && r.stars === rows[i - 1].stars ? rows[i - 1].place : i + 1; }); for (const p of this.players) p.gain = null;
+    return { n: this.games, rows };
   }
 
   nextMarathon(conn) {
@@ -296,7 +316,7 @@ class Room {
   }
 
   toLobby() {
-    clearTimeout(this.auto);
+    clearTimeout(this.auto); clearTimeout(this.swap);
     const s = this.stage; this.stage = null; s?.abort();
     this.phase = 'lobby'; this.tvView = null;
     this.players = this.here;
@@ -314,7 +334,7 @@ class Room {
       playing: this.stage ? this.stage.players.map((p) => p.id) : null,
       players: this.players.map((p) => ({
         id: p.id, name: p.name, avatar: p.avatar, color: p.color, on: !!p.connected, gone: p.gone, stars: p.stars,
-        hat: p.id === this.king ? 'crown' : p.id === this.clown ? 'nose' : undefined,
+        hat: p.id === this.king ? 'crown' : undefined,
         score: this.stage?.scores.get(p.id) ?? 0, bag: this.opts.items ? p.bag?.length || 0 : 0, fx: p.fx?.shield || p.fx?.double ? ['shield', 'double'].filter((k) => p.fx[k]) : undefined,
       })),
     };

@@ -28,6 +28,7 @@ export const tutti = {
         input: (p, v) => {
           const mine = sheet.get(p.id); if (!mine || !Array.isArray(v?.a)) return;
           for (let i = 0; i < 4; i++) mine[i] = String(v.a[i] ?? '').replace(/\s+/g, ' ').trim().slice(0, 28);
+          if (p.view?.type === 'tutti') p.view.a = mine; // si se corta la conexión, lo escrito vuelve
           const k = count(p.id); if (view.prog[p.id] !== k) { view.prog[p.id] = k; g.tvRt({ k: 'prog', id: p.id, n: k }); }
           if (!v.stop || stopper) return;
           if (k < 4) return g.toast(p, `Las cuatro tienen que empezar por ${letter}`);
@@ -240,7 +241,7 @@ export const tower = {
         ms: 60000, hz: 30,
         input: (p, v) => { const s = st.find((q) => q.id === p.id); if (v === 'tap' && s?.on && s.still > 0.28) drop(s); },
         tick: (dt) => {
-          for (const s of st) { if (!s.on) continue; s.still += dt; s.ph += dt * Math.min(4.6, 1.7 + s.blocks.length * 0.13); if (by(g, s.id).gone || s.still > 9) { s.on = false; view.alive[st.indexOf(s)] = 0; } }
+          for (const s of st) { if (!s.on) continue; s.still += dt; s.ph += dt * Math.min(4.6, 1.7 + s.blocks.length * 0.13); const p = by(g, s.id); if (p.gone || s.still > 9) { s.on = false; view.alive[st.indexOf(s)] = 0; g.tvRt({ k: 'fall', i: st.indexOf(s), x: Math.round(pos(s) * 10) / 10, w: s.blocks.at(-1)[1] }); if (!p.gone) g.pad(p, { type: 'wait', title: 'Se te ha ido el tiempo', sub: 'Había que soltar el bloque', bad: true }); } }
           g.tvRt({ k: 's', x: st.map((s) => (s.on ? Math.round(pos(s) * 100) / 100 : null)) });
           return !st.some((s) => s.on);
         },
