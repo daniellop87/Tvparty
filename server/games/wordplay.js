@@ -3,7 +3,7 @@ import { IMPOSTOR } from '../content/words.js';
 import TRIVIA from '../content/trivia.js';
 import { shuffle, sample, int, norm } from '../stage.js';
 import { loadWords } from './words.js';
-import { openTeams, closeTeams, TEAM } from './crew.js';
+import { openTeams, closeTeams, ofCrew } from './crew.js';
 
 // ---------- crucigrama ----------
 /** Cruza tantas palabras como pueda en una rejilla de W × H. Devuelve [{ w, clue, x, y, dir }]. */
@@ -267,7 +267,7 @@ export const guessing = (o) => ({
       const actor = on[next[t]++ % on.length];
       await g.ask({
         ms: 25000, who: [actor], tv: { type: 'turn', team: t, id: actor.id, teams, score, sub: o.ready }, pad: { type: 'ready', title: 'Te toca', sub: o.brief, button: 'Empezar', team: t },
-        check: () => ({ v: 1 }), others: { type: 'wait', title: `Turno del equipo ${TEAM[t]}`, sub: `Empieza ${actor.name}` },
+        check: () => ({ v: 1 }), others: { type: 'wait', title: `Turno ${ofCrew(g, t)}`, sub: `Empieza ${actor.name}` },
       });
       const ms = g.len(45000, 60000, 60000), log = [];
       let card; const deal = () => { [card] = g.deal(o.id, o.cards(g), 1); };

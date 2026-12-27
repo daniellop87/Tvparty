@@ -1,6 +1,6 @@
 # TV Party
 
-72 minijuegos para jugar en familia en la tele, de 1 a 10 jugadores. Cada móvil es un mando: se entra escaneando un QR, sin instalar nada ni crear cuentas.
+84 minijuegos para jugar en familia en la tele, de 1 a 10 jugadores. Cada móvil es un mando: se entra escaneando un QR, sin instalar nada ni crear cuentas.
 
 ## Ponerlo en marcha
 
@@ -42,6 +42,18 @@ El servidor ejecuta lo que haya en la rama principal del repositorio: quien pued
 2. Pulsa OK para que haya sonido y guárdala en favoritos.
 
 Hace falta un navegador equivalente a Chrome 68 o posterior: en LG, los modelos de 2020 en adelante. En teles anteriores, usa un aparato con Google TV o un ordenador por HDMI.
+
+
+## Modalidades
+
+Quien manda elige en su móvil cómo se juega, y cada persona elige en el suyo su bando o su pareja.
+
+- **Cada cual por su cuenta.** Todos contra todos. En los juegos por equipos, se reparten al azar.
+- **Chicas contra chicos.** Dos bandos fijos toda la noche. Quien no quiera elegir puede poner «Donde haga falta» y cae en el más pequeño. Los juegos por equipos enfrentan a los dos bandos y en los demás cuenta la media, así que da igual que uno tenga más gente.
+- **Parejas contra parejas.** Desde cuatro personas. Se toca el nombre de la pareja, o se empareja al azar. Si sois impares, alguien va en trío. En los juegos por equipos nadie se separa de su pareja.
+- **En pareja.** Solo dos personas, con los juegos «solo para dos».
+
+Tras cada juego la tele enseña quién gana y cómo va la noche. El maratón y «Sorpréndeme» eligen juegos que encajen con la modalidad.
 
 ## Juegos
 
@@ -101,6 +113,23 @@ Las respuestas salen de una en una en la tele y cada móvil reacciona en directo
 | Tira y afloja | Dos equipos, una cuerda. ¡Tirad todos a la vez! | Dos botones | 2 |
 | Penaltis | Tanda de penaltis: uno tira, otro se lanza y el resto sufre | Portería | 2 |
 | Nave en apuros | Todos a una: tu móvil da órdenes que solo puede cumplir otra persona. ¡A gritos! | Botones | 2 |
+| **¿Qué dirán?** | Un equipo opina y el otro adivina su respuesta más votada | Elegir | 4 |
+| **Duelo de campeones** | Sale una prueba, cada equipo manda a alguien y se baten uno contra uno | Votar y tocar | 4 |
+| **¿A que no?** | Apostad cuántas cosas decís en treinta segundos. Los rivales cuentan | Elegir y tocar | 4 |
+
+### Parejas
+
+| Juego | De qué va | Mando | Mín. |
+| --- | --- | --- | --- |
+| **Media naranja** | Uno contesta por sí mismo y su pareja adivina qué ha puesto | Elegir | 2 |
+| **Tú o yo** | ¿Quién ronca más? Hay que señalar a la misma persona | Elegir | 2 |
+| **La misma palabra** | Dos palabras y cuatro intentos para escribir a la vez la misma | Teclado | 2 |
+| **El lazarillo** | Uno ve el laberinto y el otro lo recorre a ciegas | Mapa y flechas | 2 |
+| **Al unísono** | Tocar los dos móviles en el mismo instante | Tocar | 2 |
+| **Tres piernas** | Carrera por turnos: tú, yo, tú, yo | Machacar | 2 |
+| **De sobremesa** | Cartas para hablar con calma. Solo para dos | Elegir | 2 |
+| **Verdad, reto o beso** | Tu pareja decide si ha valido. Solo para dos | Elegir | 2 |
+| **El que pierda, friega** | Cinco duelos relámpago con algo en juego. Solo para dos | Tocar | 2 |
 
 ### Adivinar
 
@@ -196,7 +225,7 @@ Las respuestas salen de una en una en la tele y cada móvil reacciona en directo
 
 ## La música
 
-Cada juego tiene su propia canción (72, en 18 estilos: del oeste en los duelos, de espías donde hay que mentir, samba en el fútbol…) y cada momento la suya: tres para la sala, y una para las rondas de estrellas, la clasificación, la gala y el final. Baja al dar la respuesta y corre cuando se acaba el tiempo. Todo son partituras en `public/js/tunes.js` que toca la propia tele, sin archivos ni derechos de autor.
+Cada juego tiene su propia canción (84, en 18 estilos: del oeste en los duelos, de espías donde hay que mentir, samba en el fútbol…) y cada momento la suya: tres para la sala, y una para las rondas de estrellas, la clasificación, la gala y el final. Baja al dar la respuesta y corre cuando se acaba el tiempo. Todo son partituras en `public/js/tunes.js` que toca la propia tele, sin archivos ni derechos de autor.
 
 ## El presentador
 
@@ -288,7 +317,7 @@ Detrás de un proxy inverso hay que permitir WebSocket en `/ws` y reenviar `X-Fo
 - **Pantallas de tele** en `public/js/scenes.js` y **mandos** en `public/js/pads.js`. El código de la tele se mantiene en ES2017 por los navegadores de teles antiguas.
 
 ```bash
-npm test   # juega los 72 juegos enteros con bots, con 10 jugadores y con el mínimo
+npm test   # juega los 84 juegos enteros con bots, con 10 jugadores y con el mínimo
 ```
 
 Fuente Gabarito, con licencia OFL (texto en `public/fonts/`).

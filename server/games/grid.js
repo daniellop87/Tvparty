@@ -1,5 +1,5 @@
 import { int, shuffle } from '../stage.js';
-import { teamsOf } from './crew.js';
+import { teamsOf, sideWon } from './crew.js';
 
 const DIRS = { U: [0, -1], D: [0, 1], L: [-1, 0], R: [1, 0] };
 const BACK = { U: 'D', D: 'U', L: 'R', R: 'L' };
@@ -103,7 +103,7 @@ async function runPaint(g, crews) {
         },
       });
       const tot = (team ? [0, 1] : m).map((_, i) => cells.reduce((s, c) => s + (c === i + 1), 0));
-      if (team) { const win = tot[0] === tot[1] ? -1 : tot[0] > tot[1] ? 0 : 1; m.forEach((b, i) => { if (b.d) g.award(b.p, mine[i] * 3 + (side(i) === win ? 700 : 0)); }); g.pads((p) => ({ type: 'wait', title: win < 0 ? 'Empate' : team.get(p.id) === win ? '¡Suelo conquistado!' : 'Os han tapado', sub: `${tot[0]} a ${tot[1]} casillas`, ok: team.get(p.id) === win, team: team.get(p.id) })); await g.wait(1500); } else m.forEach((b, i) => { if (b.d) g.award(b.p, tot[i] * 8); });
+      if (team) { const win = tot[0] === tot[1] ? -1 : tot[0] > tot[1] ? 0 : 1; sideWon(g, win); m.forEach((b, i) => { if (b.d) g.award(b.p, mine[i] * 3 + (side(i) === win ? 700 : 0)); }); g.pads((p) => ({ type: 'wait', title: win < 0 ? 'Empate' : team.get(p.id) === win ? '¡Suelo conquistado!' : 'Os han tapado', sub: `${tot[0]} a ${tot[1]} casillas`, ok: team.get(p.id) === win, team: team.get(p.id) })); await g.wait(1500); } else m.forEach((b, i) => { if (b.d) g.award(b.p, tot[i] * 8); });
       await g.wait(1500);
       await g.board();
     }

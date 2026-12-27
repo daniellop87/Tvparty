@@ -191,6 +191,27 @@ test('al acabar sale la tabla de la sesión, y el presentador no cuenta dos vece
   R.toLobby();
 });
 
+test('modalidades: bandos, parejas y en pareja', async () => {
+  const { fits, lineup, verdict } = await import('../server/modes.js'), { teamsOf, duosOf } = await import('../server/games/crew.js'), { s, tv, ps } = await room(5); const R = [...s.hub.rooms.values()][0], P = R.players, toast = (c) => c.until((m) => m.t === 'toast');
+  ps[0].send({ t: 'cmd', c: 'mode', mode: 'sexes' }); ps[0].send({ t: 'side', v: 0 }); ps[1].send({ t: 'side', v: 0 }); ps[2].send({ t: 'side', v: 1 }); ps[3].send({ t: 'side', v: 9 }); await settle();
+  assert.deepEqual(P.map((p) => p.side ?? null), [0, 0, 1, null, null]); let l = lineup('sexes', P).list; assert.deepEqual(l.map((x) => x.ps.length).sort(), [2, 3]); assert.ok(l[1].ps.length >= 2); // quien da igual va al bando pequeño
+  R.start('boats'); const g = R.stage, t = teamsOf(g); assert.equal(t.get(P[0].id), 0); assert.equal(t.get(P[1].id), 0); assert.equal(t.get(P[2].id), 1); assert.deepEqual(R.names, ['Chicas', 'Chicos']); R.toLobby(); assert.equal(R.names, null);
+  R.command({ c: 'mode', mode: 'pairs' }); ps[0].send({ t: 'mate', id: P[1].id }); await settle(); assert.equal(P[1].mate, P[0].id);
+  ps[2].send({ t: 'mate', id: P[0].id }); await settle(); assert.equal(P[0].mate, P[2].id); assert.equal(P[1].mate, null); // cambiar de pareja deja suelta a la anterior
+  l = lineup('pairs', P).list; assert.deepEqual(l.map((x) => x.ps.length).sort(), [2, 3]); R.start('halves'); assert.ok(duosOf(R.stage).some((d) => d.ps.includes(P[0]) && d.ps.includes(P[2]))); assert.equal(P.filter((p) => p.mate).length, 4); R.toLobby();
+  R.start('boats'); const u = teamsOf(R.stage); assert.equal(u.get(P[0].id), u.get(P[2].id)); assert.equal(new Set(u.values()).size, 2); R.toLobby();
+  R.command({ c: 'mode', mode: 'duo' }); const no = toast(ps[0]); R.start('talk', P[0].conn); assert.match((await no).m, /es para dos/); assert.equal(R.phase, 'lobby');
+  assert.ok(!fits({ min: 2, duo: true }, 'free', 2)); assert.ok(!fits({ min: 2, pair: true }, 'sexes', 6)); assert.ok(fits({ min: 2, pair: true }, 'duo', 2)); assert.ok(lineup('sexes', [{ side: 0 }]).error); assert.ok(lineup('pairs', P.slice(0, 3)).error);
+  const two = [{ k: 'a', name: 'A', ps: [{ id: 1 }, { id: 2 }] }, { k: 'b', name: 'B', ps: [{ id: 3 }] }], score = [{ id: 1, score: 100 }, { id: 2, score: 300 }, { id: 3, score: 250 }];
+  assert.deepEqual(verdict(two, score).map((r) => r.win), [false, true]); assert.deepEqual(verdict(two, score, [2, 1]).map((r) => r.win), [true, false]); assert.ok(verdict(two, []).every((r) => !r.win)); assert.ok(tv);
+});
+
+test('el marcador de bandos sale tras el podio y va sumando la noche', async () => {
+  const { s, tv, ps } = await room(4, 20), R = [...s.hub.rooms.values()][0]; R.command({ c: 'mode', mode: 'sexes' }); R.players.forEach((p, i) => R.takeSide(p, i % 2));
+  for (const n of [1, 2]) { R.start('trivia'); await settle(); const st = R.stage; R.players.forEach((p, i) => st.scores.set(p.id, i % 2 ? 100 : 500)); const got = tv.until((m) => m.t === 'view' && m.v.type === 'sides', 5000), night = tv.until((m) => m.t === 'view' && m.v.type === 'session', 5000); R.finish(st); st.abort(); const { v } = await got; assert.deepEqual(v.rows.map((r) => [r.name, r.win, r.wins]), [['Chicas', true, n], ['Chicos', false, 0]]); await night; assert.equal(R.players[0].view.crew.win, true); R.toLobby(); }
+  R.command({ c: 'reset' }); assert.equal(R.tally.size, 0); assert.ok(ps);
+});
+
 test('cada jugarreta llega al móvil de quien la hace y de quien la sufre', { timeout: 20000 }, async () => {
   const { s, ps } = await room(3, 5); const R = [...s.hub.rooms.values()][0], [a, b, c] = R.players; R.start('stars'); const st = R.stage; st.scores.set(a.id, 100); st.scores.set(b.id, 900); st.scores.set(c.id, 300);
   const use = (p, k, to) => { p.bag = [k]; p.used = 0; for (const q of R.players) q.calm = 0; R.useItem(p, { k, to: to?.id }); }, hit = (i, f) => ps[i].until((m) => m.t === 'hit' && f(m), 3000);

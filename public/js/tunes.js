@@ -68,6 +68,7 @@
     sumo: 'dembow', tag: 'ska', tron: 'synth', paint: 'funk', stars: 'disco', jump: 'chip', race: 'surf', floor: 'spanish', statues: 'swing', holes: 'surf', bridge: 'calypso',
     flappy: 'toy', tiles: 'disco', reflex: 'western', stop: 'lofi', balloon: 'circus', memory: 'bossa', odd: 'dembow', count: 'march', tower: 'calypso', pairs: 'lofi',
     song: 'disco', opening: 'ska', remix: 'dembow', hum: 'bossa', karaoke: 'surf', hits: 'funk', pulse: 'samba', hot: 'circus',
+    halves: 'bossa', meyou: 'swing', meld: 'synth', blind: 'chip', sync: 'lofi', legs: 'ska', talk: 'lofi', dares: 'dembow', stakes: 'western', mirror: 'disco', champions: 'march', dare: 'funk',
   };
   var KEYS = [0, 5, -3, 2, -5, 3], DEFAULT = Object.keys(STYLES), made = {}, chr = function (n) { return n.toString(36); };
   /** Azar con semilla: la misma entrada da siempre la misma canción, y así se acaba reconociendo. */

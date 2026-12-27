@@ -1,6 +1,6 @@
 import { CATS, CATS_KIDS, LETTERS, ORDER, PICTOS, SECRETS, KNOW } from '../content/party.js';
 import { shuffle, norm, int, rnd, rankBy } from '../stage.js';
-import { openTeams, closeTeams, TEAM } from './crew.js';
+import { openTeams, closeTeams, crewName } from './crew.js';
 
 const pub = (p) => ({ id: p.id, label: p.name, avatar: p.avatar, color: p.color });
 const MARKS = ['A', 'B', 'C', 'D'];
@@ -127,7 +127,7 @@ export const penalty = {
       const k = got.get(kicker.id)?.v ?? null, s = got.get(keeper.id)?.v ?? null, res = shoot(k, s, Math.random(), Math.random());
       if (res.goal) { score[t]++; g.award(kicker, 500); for (const p of crew[t]) g.award(p, 100); } else if (!res.miss) { g.award(keeper, 500); for (const p of crew[1 - t]) g.award(p, 100); }
       marks[t].push(res.goal ? 1 : 0);
-      await g.show({ ...v, need: undefined, done: undefined, score: [...score], marks: marks.map((m) => [...m]), over: { k, s, ...res } }, 4300, (p) => ({ type: 'wait', team: team.get(p.id), title: res.goal ? '¡Gol!' : res.miss === 'fuera' ? '¡A las nubes!' : res.miss ? 'No ha tirado' : '¡Parada!', sub: `${TEAM[0]} ${score[0]}, ${TEAM[1]} ${score[1]}`, ok: (team.get(p.id) === t) === res.goal, bad: (team.get(p.id) === t) !== res.goal }));
+      await g.show({ ...v, need: undefined, done: undefined, score: [...score], marks: marks.map((m) => [...m]), over: { k, s, ...res } }, 4300, (p) => ({ type: 'wait', team: team.get(p.id), title: res.goal ? '¡Gol!' : res.miss === 'fuera' ? '¡A las nubes!' : res.miss ? 'No ha tirado' : '¡Parada!', sub: `${crewName(g, 0)} ${score[0]}, ${crewName(g, 1)} ${score[1]}`, ok: (team.get(p.id) === t) === res.goal, bad: (team.get(p.id) === t) !== res.goal }));
       const rest = [per - marks[0].length, per - marks[1].length]; if (i < per * 2 && (score[0] > score[1] + rest[1] || score[1] > score[0] + rest[0])) break;
     }
     await closeTeams(g, T, score);

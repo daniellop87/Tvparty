@@ -10,7 +10,7 @@ console.error = (...a) => { errors.push(a.map((x) => x?.stack || x).join(' ')); 
 
 describe('partidas completas con bots', { concurrency: 12 }, () => {
  for (const game of GAMES) {
-  for (const n of [10, game.min]) {
+  for (const n of new Set([game.max || 10, game.min])) {
     it(`${game.id} con ${n}`, { timeout: 100000 }, async () => {
       const s = await boot(25);
       try {
@@ -23,6 +23,7 @@ describe('partidas completas con bots', { concurrency: 12 }, () => {
         }
         const types = new Set(); tv.on = (m) => { if (m.t === 'view') types.add(m.v.type); };
         bots[0].send({ t: 'cmd', c: 'opts', len: 0, kids: n !== 10 });
+        if (game.duo) bots[0].send({ t: 'cmd', c: 'mode', mode: 'duo' });
         bots[0].send({ t: 'cmd', c: 'select', game: game.id });
         const end = tv.until((m) => m.t === 'view' && m.v.type === 'final', 90000);
         bots[0].send({ t: 'cmd', c: 'start' });

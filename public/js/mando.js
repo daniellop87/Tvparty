@@ -12,7 +12,7 @@
     down: function () { net.className = session ? 'on' : 'on bar'; net.textContent = session ? 'Reconectando…' : 'Sin conexión con el juego. Reintentando…'; },
     message: function (m) {
       if (m.t === 'joined') { joined = true; games = m.games; session = { code: m.code, token: m.token, id: m.id }; TP.store.set('session', session); view = null; keepAwake(); }
-      else if (m.t === 'room') { room = m; onRoom(); }
+      else if (m.t === 'room') { room = m; TP.TEAMS = m.names || ['Sol', 'Luna']; onRoom(); }
       else if (m.t === 'view') { view = m.v; showPad(); }
       else if (m.t === 'rt') { if (current && current.rt) current.rt(m); }
       else if (m.t === 'splat') splat(m);
@@ -227,14 +227,15 @@
   function more() {
     var now = room.selected, n = crowd(), tag = (games.filter(function (g) { return g.id === now; })[0] || {}).tag, l = [], key = now + '|' + (room.played || []).length;
     if (!ideas || ideas.key !== key) {
-      [function (g) { return g.tag === tag; }, function (g) { return g.fresh; }, function (g) { return g.tag !== tag; }].forEach(function (f) { var o = games.filter(function (g) { return g.id !== now && g.min <= n && (!room.opts.kids || g.kids) && l.indexOf(g) < 0 && f(g); }), p = o.filter(function (g) { return room.played.indexOf(g.id) < 0; }); o = p.length ? p : o; if (o.length) l.push(o[Math.floor(Math.random() * o.length)]); });
+      [function (g) { return g.tag === tag; }, function (g) { return g.fresh; }, function (g) { return g.tag !== tag; }].forEach(function (f) { var o = games.filter(function (g) { return g.id !== now && fits(g) && g.min <= n && (!room.opts.kids || g.kids) && l.indexOf(g) < 0 && f(g); }), p = o.filter(function (g) { return room.played.indexOf(g.id) < 0; }); o = p.length ? p : o; if (o.length) l.push(o[Math.floor(Math.random() * o.length)]); });
       ideas = { key: key, l: l };
     }
     return h('div.ideas', null, h('p', null, 'O seguid con'), h('div', null, ideas.l.map(function (g) { return h('button', { style: { '--c': g.color }, onclick: function () { cmd('again', { game: g.id }); } }, ART.icon(g.id), h('b', null, g.name)); })));
   }
   function final() {
     var v = view, next = v.next && room.marathon;
-    fill(pad, h('div.wait', null, ART.who(window.ME(), v.place === 1 ? 'happy' : 'smile'), h('h1', null, v.place ? (v.place === 1 ? (v.score ? 'Has ganado' : 'Empate a cero') : v.place + '.º puesto') : 'Partida terminada'), v.place ? h('p', null, v.score + ' puntos, +' + v.stars + (v.stars === 1 ? ' estrella' : ' estrellas')) : null, v.night ? h('p.night', null, 'En la noche vas ' + v.night.place + '.º con ' + v.night.stars + (v.night.stars === 1 ? ' estrella' : ' estrellas')) : null,
+    var cw = v.crew, crewLine = cw && h('p.crewl' + (cw.win ? '.win' : ''), null, cw.tie ? 'Empate entre bandos' : cw.win ? 'Y gana tu ' + (room.opts.mode === 'pairs' ? 'pareja' : 'bando') : 'Esta vez no gana tu ' + (room.opts.mode === 'pairs' ? 'pareja' : 'bando'));
+    fill(pad, h('div.wait', null, ART.who(window.ME(), v.place === 1 ? 'happy' : 'smile'), h('h1', null, v.place ? (v.place === 1 ? (v.score ? 'Has ganado' : 'Empate a cero') : v.place + '.º puesto') : 'Partida terminada'), v.place ? h('p', null, v.score + ' puntos, +' + v.stars + (v.stars === 1 ? ' estrella' : ' estrellas')) : null, crewLine, v.night ? h('p.night', null, 'En la noche vas ' + v.night.place + '.º con ' + v.night.stars + (v.night.stars === 1 ? ' estrella' : ' estrellas')) : null,
       boss() ? h('div.after', null, h('button.main', { onclick: function () { cmd(next ? 'skip' : 'again'); } }, next ? 'Siguiente juego' : 'Otra, otra'), next ? null : more(), h('button.alt', { onclick: function () { cmd('lobby'); } }, next ? 'Dejar el maratón' : 'Ver todos los juegos')) : h('p', null, next ? 'El siguiente juego empieza enseguida.' : 'Esperando el siguiente juego')), strip());
   }
 
@@ -242,15 +243,32 @@
   function lobby() {
     clear(); dress('lobby');
     var n = room.players.filter(function (p) { return p.on; }).length, v = find(room.vip);
-    if (!boss()) { opened = ''; if (setup) shut(); return fill(pad, h('div.wait', null, ART.who(window.ME(), 'happy'), h('h1', null, 'Estás dentro'), h('p', null, (v ? v.name : 'Alguien') + ' elige el juego. Este móvil será tu mando.')), strip()); }
+    if (!boss()) { var was = opened === 'mate' ? pad.scrollTop : 0; opened = 'mate'; if (setup) shut(); fill(pad, h('div.wait', null, ART.who(window.ME(), 'happy'), h('h1', null, 'Estás dentro'), h('p', null, (v ? v.name : 'Alguien') + ' elige el juego. Este móvil será tu mando.')), crewPick(), strip()); pad.scrollTop = was; return; }
     var typing = finder && document.activeElement === finder; if (typing && !cat) { if (setup) settings(); return shelf(); } // con el teclado abierto no se rehace nada
     var key = 'boss:' + (cat || ''), keep = opened === key ? pad.scrollTop : cat ? 0 : homeAt; opened = key;
     fill(pad, cat ? aisle(n) : front(n)); if (!cat) shelf(); pad.scrollTop = keep; if (setup) settings();
   }
   // El catálogo: primero la clase de juego, luego el juego, luego cómo se juega.
   var cat = null, setup = null, finder = null, homeAt = 0, found = null, tiles = null;
-  var CATS = [['easy', 'Para empezar', 'Se entienden en diez segundos', 'balloon', '#2FBF71'], ['new', 'Recién llegados', 'Rápidos y con mucho pique', 'spark', '#FF4F79'], ['Risas', 'Risas', 'Para partirse de risa', 'quip'], ['Acción', 'Acción', 'Empujar, correr y huir', 'sumo'], ['Reflejos', 'Reflejos', 'Un toque a tiempo', 'reflex'], ['Suerte', 'Suerte', 'Apostar, mentir y rezar', 'seven'], ['Adivinar', 'Adivinar', 'Pistas, dibujos y mentiras', 'draw'], ['Equipos', 'Equipos', 'Unos contra otros, o todos a una', 'tug'], ['Palabras', 'Palabras', 'Letras, sopas y crucigramas', 'boggle'], ['Saber', 'Saber', 'Preguntas, datos y ojo', 'trivia'], ['Música', 'Música', 'Canciones y ritmo', 'song']];
-  function within(c) { return games.filter(function (g) { return c === 'new' ? g.fresh : c === 'easy' ? g.easy : g.tag === c; }); }
+  var CATS = [['easy', 'Para empezar', 'Se entienden en diez segundos', 'balloon', '#2FBF71'], ['new', 'Recién llegados', 'Rápidos y con mucho pique', 'spark', '#FF4F79'], ['Risas', 'Risas', 'Para partirse de risa', 'quip'], ['Acción', 'Acción', 'Empujar, correr y huir', 'sumo'], ['Reflejos', 'Reflejos', 'Un toque a tiempo', 'reflex'], ['Suerte', 'Suerte', 'Apostar, mentir y rezar', 'seven'], ['Adivinar', 'Adivinar', 'Pistas, dibujos y mentiras', 'draw'], ['Equipos', 'Equipos', 'Unos contra otros, o todos a una', 'tug'], ['Parejas', 'Parejas', 'De dos en dos', 'halves'], ['Palabras', 'Palabras', 'Letras, sopas y crucigramas', 'boggle'], ['Saber', 'Saber', 'Preguntas, datos y ojo', 'trivia'], ['Música', 'Música', 'Canciones y ritmo', 'song']];
+  // ---------- modalidades ----------
+  var MODES = [['free', 'Cada cual por su cuenta', 'Todos contra todos. Los equipos se hacen al azar', 'crown'], ['sexes', 'Chicas contra chicos', 'Dos bandos fijos y un marcador para toda la noche', 'tug'], ['pairs', 'Parejas contra parejas', 'Desde cuatro personas. Elegid con quién vais', 'halves'], ['duo', 'En pareja', 'Solo dos: juegos para retaros, hablar y reíros', 'talk']];
+  function mode() { return MODES.filter(function (m) { return m[0] === room.opts.mode; })[0]; }
+  /** ¿Este juego pega con la modalidad? El número de personas se mira aparte. */
+  function fits(g) { var m = room.opts.mode; return !(g.max && crowd() > g.max) && !(g.duo && m !== 'duo') && !(g.pair && m === 'sexes'); }
+  function pickMode() {
+    sheet('modes', [h('h2', null, '¿Cómo jugáis?')].concat(MODES.map(function (m) { var on = m[0] === room.opts.mode; return h('button.mode' + (on ? '.on' : ''), { 'aria-pressed': on, onclick: function () { cat = null; homeAt = 0; cmd('mode', { mode: m[0] }); buzz(20); shut(); } }, ART.icon(m[3]), h('span', null, h('b', null, m[1]), m[2])); })));
+  }
+  /** Tu bando o tu pareja: cada cual lo suyo, en su móvil. */
+  function crewPick() {
+    var m = room.opts.mode, my = find(session.id), c = room.crews; if (!my || m === 'free') return null;
+    if (m === 'duo') { var n = crowd(); return n === 2 ? null : h('div.crewp', null, h('p', null, n < 2 ? 'Falta la otra mitad: que escanee el código de la tele.' : 'Este modo es para dos y sois ' + n + '. Probad «Parejas contra parejas».')); }
+    if (m === 'sexes') return h('div.crewp', null, h('h2', null, '¿Con quién vas?'), h('div.sidesp', null, [['Chicas', 'sun', 0], ['Chicos', 'moon', 1], ['Donde haga falta', 'dice', null]].map(function (x) { var on = x[2] == null ? my.side == null : my.side === x[2]; return h('button' + (on ? '.on' : ''), { 'aria-pressed': on, onclick: function () { link.send({ t: 'side', v: x[2] }); buzz(20); } }, ART.icon(x[1]), h('b', null, x[0]), x[2] == null ? null : h('small', null, c.list[x[2]].ids.length)); })));
+    var l = room.players.filter(function (p) { return !p.gone && p.id !== session.id; });
+    return h('div.crewp', null, h('h2', null, my.mate && find(my.mate) ? 'Vas con ' + find(my.mate).name : l.length ? '¿Quién es tu pareja?' : 'Que entre tu pareja'), h('div.matesp', null, l.map(function (p) { var on = my.mate === p.id, q = !on && p.mate && find(p.mate); return h('button' + (on ? '.on' : q ? '.taken' : ''), { 'aria-pressed': on, onclick: function () { link.send({ t: 'mate', id: on ? null : p.id }); buzz(20); } }, ART.who(p, on ? 'love' : 'smile'), h('b', null, p.name), q ? h('small', null, 'con ' + q.name) : null); })),
+      boss() && l.length > 2 ? h('button.alt', { onclick: function () { cmd('mix'); buzz(20); } }, 'Emparejar al azar') : null, c.loose.length && l.length > 2 ? h('p', null, 'A quien no elija le toca al azar.') : l.length < 3 ? h('p', null, 'Hacen falta cuatro personas. Sois ' + (l.length + 1) + '.') : null);
+  }
+  function within(c) { return games.filter(function (g) { return fits(g) && (c === 'new' ? g.fresh : c === 'easy' ? g.easy : g.tag === c); }); }
   function crowd() { return room.players.filter(function (p) { return p.on; }).length; }
   function visit(c) { if (!cat) homeAt = pad.scrollTop; cat = c; if (finder) { finder.value = ''; finder.blur(); } cmd('browse', { tag: c }); lobby(); }
   function plain(s) { return s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); }
@@ -261,12 +279,12 @@
     if (!finder) { finder = h('input.find', { type: 'search', placeholder: 'Busca un juego', 'aria-label': 'Buscar un juego', autocomplete: 'off', enterKeyHint: 'search' }); finder.addEventListener('input', shelf); }
     var easy = ['corta', 'normal', 'larga'][room.opts.len];
     found = h('div'); tiles = h('div', null, h('div.quick', null, h('button', { onclick: surprise }, ART.icon('dice'), h('span', null, h('b', null, 'Sorpréndeme'), 'Uno al azar')), h('button', { onclick: function () { cmd('marathon'); } }, ART.icon('crown'), h('span', null, h('b', null, 'Maratón'), 'Cinco seguidos'))),
-      h('div.cats', null, CATS.map(function (c) { var l = within(c[0]); return l.length ? h('button', { style: { '--c': c[4] || l[0].color }, onclick: function () { visit(c[0]); } }, ART.icon(c[3]), h('b', null, c[1]), h('small', null, c[2]), h('em', null, l.length)) : null; })));
-    return h('div.boss', null, h('div.head', null, h('h1', null, '¿A qué jugamos?'), h('button.cog', { 'aria-label': 'Ajustes de la partida', onclick: settings }, ART.icon('gear'))), h('p.now', null, 'Partida ' + easy + (room.opts.kids ? ', modo peques' : '') + ' y ' + (n === 1 ? 'una persona' : n + ' personas')), finder, found, tiles, strip());
+      h('div.cats', null, (room.opts.mode === 'pairs' || room.opts.mode === 'duo' ? CATS.filter(function (c) { return c[0] === 'Parejas'; }).concat(CATS.filter(function (c) { return c[0] !== 'Parejas'; })) : room.opts.mode === 'sexes' ? CATS.filter(function (c) { return c[0] === 'Equipos'; }).concat(CATS.filter(function (c) { return c[0] !== 'Equipos'; })) : CATS).map(function (c) { var l = within(c[0]); return l.length ? h('button', { style: { '--c': c[4] || l[0].color }, onclick: function () { visit(c[0]); } }, ART.icon(c[3]), h('b', null, c[1]), h('small', null, c[2]), h('em', null, l.length)) : null; })));
+    return h('div.boss', null, h('div.head', null, h('h1', null, '¿A qué jugamos?'), h('button.cog', { 'aria-label': 'Ajustes de la partida', onclick: settings }, ART.icon('gear'))), h('p.now', null, 'Partida ' + easy + (room.opts.kids ? ', modo peques' : '') + ' y ' + (n === 1 ? 'una persona' : n + ' personas')), h('button.modeb', { onclick: pickMode }, ART.icon(mode()[3]), h('span', null, h('small', null, 'Modalidad'), h('b', null, mode()[1])), h('i.go')), crewPick(), finder, found, tiles, strip());
   }
   /** Resultados de la búsqueda, mientras se escribe. */
   function shelf() {
-    var q = finder ? plain(finder.value.trim()) : '', l = q ? games.filter(function (g) { return plain(g.name + ' ' + g.tag + ' ' + g.pitch).indexOf(q) >= 0; }) : [], n = crowd(); if (!found) return;
+    var q = finder ? plain(finder.value.trim()) : '', l = q ? games.filter(function (g) { return fits(g) && plain(g.name + ' ' + g.tag + ' ' + g.pitch).indexOf(q) >= 0; }) : [], n = crowd(); if (!found) return;
     l.sort(function (a, b) { return (plain(a.name).indexOf(q) < 0) - (plain(b.name).indexOf(q) < 0); }); tiles.style.display = q ? 'none' : '';
     fill(found, q ? l.length ? h('div.entries', null, l.map(function (g) { return entry(g, n); })) : h('p.none', null, 'No hay ninguno así. Prueba con «dibujar» o «palabras».') : null);
   }
@@ -279,13 +297,13 @@
   /** La ficha: cómo se juega y un botón enorme. */
   function show1(g, luck) {
     cmd('select', { game: g.id }); var few = g.min - crowd(), done = (room.played || []).indexOf(g.id) >= 0; setup = null;
-    sheet('info', [h('div.cover', { style: { '--c': g.color } }, ART.icon(g.id), h('div', null, h('small', null, g.tag + (g.min > 1 ? '. Desde ' + g.min + ' personas' : '. Para cualquiera') + (done ? '. Ya jugado' : '')), h('h2', null, g.name))),
+    sheet('info', [h('div.cover', { style: { '--c': g.color } }, ART.icon(g.id), h('div', null, h('small', null, g.tag + (g.max === 2 ? '. Solo para dos' : g.min > 1 ? '. Desde ' + g.min + ' personas' : '. Para cualquiera') + (done ? '. Ya jugado' : '')), h('h2', null, g.name))),
       h('p.lead', null, g.pitch), h('ol', null, g.how.map(function (t, i) { return h('li', null, h('b', null, i + 1), h('span', null, t)); })),
       h('button.main', { disabled: few > 0, onclick: function () { shut(); cmd('start'); } }, few > 0 ? (few === 1 ? 'Falta una persona' : 'Faltan ' + few + ' personas') : 'Jugar'), h('button.alt', { onclick: luck ? surprise : shut }, luck ? 'Otro' : 'Ver más juegos')]);
   }
   /** Uno al azar que se pueda jugar ya y, si es posible, que no haya salido. */
   function surprise() {
-    var n = crowd(), ok = games.filter(function (g) { return g.min <= n && g.id !== room.selected && (!room.opts.kids || g.kids); }), l = ok.filter(function (g) { return room.played.indexOf(g.id) < 0; });
+    var n = crowd(), ok = games.filter(function (g) { return g.min <= n && fits(g) && g.id !== room.selected && (!room.opts.kids || g.kids); }), l = ok.filter(function (g) { return room.played.indexOf(g.id) < 0; });
     l = l.length ? l : ok; if (l.length) show1(l[Math.floor(Math.random() * l.length)], true); buzz(20);
   }
   function settings() {

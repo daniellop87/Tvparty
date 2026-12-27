@@ -280,7 +280,7 @@
   };
   S.teams = function (v, root) {
     if (v.win >= 0) SFX.play('win');
-    fill(root, h('div.teams', { style: { '--a': GOLD } }, [0, 1].map(function (t) {
+    fill(root, h('div.teams' + (keys(v.teams).length > 8 ? '.many' : ''), { style: { '--a': GOLD } }, [0, 1].map(function (t) {
       return h('section.t' + t + (v.win === t ? '.win' : v.win >= 0 ? '.lose' : ''), null, ART.icon(t ? 'moon' : 'sun'), h('h1', null, TP.TEAMS[t]), v.score ? h('strong', null, v.score[t]) : null,
         h('div.crew', null, keys(v.teams).filter(function (id) { return v.teams[id] === t; }).map(function (id) { return h('span', null, who(id, v.win === t ? 'happy' : v.win >= 0 ? 'sad' : 'smile'), P(id).name); })));
     })));
@@ -293,6 +293,84 @@
     fill(root, score, h('div.guessing' + (v.log.length || !v.over ? '' : '.none'), null, h('div.act', null, who(v.id, v.over ? 'happy' : 'wow'), n, h('p', null, v.over ? (good === 1 ? 'palabra acertada' : 'palabras acertadas') : P(v.id).name + ' ' + v.sub)), log));
     if (v.over) SFX.play('goal');
     return { rt: function (m) { if (m.k === 'log') { put(m.e); draw(m.score); SFX.play(m.e.kind === 'ok' ? 'good' : m.e.kind === 'foul' ? 'bad' : 'move'); } } };
+  };
+
+  // ---------- parejas ----------
+  var duoFaces = function (ids, mood) { return h('span.pairf', null, ids.map(function (i, k) { return who(i, typeof mood === 'string' ? mood : mood ? mood[k] : 'smile'); })); };
+  var duoName = function (ids) { return ids.map(function (i) { return P(i).name; }).join(' y '); };
+  S.duos = function (v, root) {
+    SFX.play('star');
+    fill(root, h('div.panel', null, h('p.kicker', null, 'Estas son las parejas'), h('div.pduos.n' + v.list.length, null, v.list.map(function (ids, i) { return h('div', { style: { animationDelay: 0.15 + i * 0.35 + 's' } }, duoFaces(ids, 'love'), h('b', null, duoName(ids))); }))));
+  };
+  /** Todas las parejas a la vez: qué dice cada cual y si coinciden. */
+  S.match = function (v, root) {
+    var late, n = v.rows.length;
+    fill(root, h('div.match.m' + Math.min(n, 5) + (v.over ? '.over' : ''), null, h('p.kicker', null, v.kicker), h('h1' + (v.text.length > 38 ? '.long' : ''), null, FX.words(v.text)),
+      v.options ? h('div.mopts', null, v.options.map(function (o) { return h('span', null, h('i', { style: { backgroundColor: TP.MARKS[o.mark] } }), o.label); })) : null,
+      h('div.mrows', null, v.rows.map(function (r, i) {
+        var mood = v.over ? r.ok ? 'love' : ['sad', 'angry'] : r.ok ? 'happy' : 'think';
+        var mid = r.big ? h('strong', null, r.big) : r.says ? h('div.mans', null, h('b', null, r.says[0]), ART.icon(r.ok ? 'r_love' : 'broken'), h('b', null, r.says[1])) : r.base ? h('div.mans.base', null, h('b', null, r.base[0]), h('i', null, '+'), h('b', null, r.base[1])) : h('div.mans.base', null, r.note ? h('small', null, P(r.ids[0]).name + ' ' + r.note[0] + ', ' + P(r.ids[1]).name + ' ' + r.note[1]) : ART.icon('sync'));
+        return h('div.mrow' + (r.ok ? '.ok' : v.over ? '.no' : ''), { style: { animationDelay: i * 0.12 + 's' } }, who(r.ids[0], typeof mood === 'string' ? mood : mood[0]), h('div.mid', null, mid, h('small.nm', null, duoName(r.ids), r.tag ? h('em', null, r.tag) : null)), who(r.ids[1], typeof mood === 'string' ? mood : mood[1]));
+      }))));
+    if (v.over) { SFX.play(v.good ? 'good' : 'bad'); late = setTimeout(function () { Array.prototype.forEach.call(root.querySelectorAll('.mrow.ok .mid'), function (e) { FX.burst(e, { n: 16, v: 34, colors: ['#FF5D7A', '#FFC91F', '#fff'] }); }); }, 420); }
+    return { rt: function (m) { if (m.k === 'hit') { var e = root.querySelector('[data-p="' + m.id + '"]'); if (e) { e.classList.add('hitp'); SFX.play('move'); } } }, stop: function () { clearTimeout(late); } };
+  };
+  S.mazes = function (v, root) {
+    var S1 = v.S, U = 20, W = S1 * U, box = v.rows.map(function (r, i) {
+      var svg = TP.svg('svg', { viewBox: '-3 -3 ' + (W + 6) + ' ' + (W + 6) }), cells = TP.svg('g', { class: 'mcells' }), dot = TP.svg('circle', { cx: U / 2, cy: U / 2, r: 6.5, fill: P(r.ids[1]).color, stroke: INK, 'stroke-width': 1.6 }), seen = {}, x = {};
+      svg.appendChild(TP.svg('rect', { x: 0, y: 0, width: W, height: W, rx: 6, class: 'mfog' })); svg.appendChild(cells); svg.appendChild(TP.svg('rect', { x: W - U + 3, y: W - U + 3, width: U - 6, height: U - 6, rx: 4, class: 'mgoal' }));
+      if (v.walls) { var d = '', g = v.walls[i]; for (var c = 0; c < S1 * S1; c++) { var cx = c % S1 * U, cy = Math.floor(c / S1) * U; if (g[c].indexOf('R') < 0) d += 'M' + (cx + U) + ' ' + cy + 'v' + U; if (g[c].indexOf('D') < 0) d += 'M' + cx + ' ' + (cy + U) + 'h' + U; } svg.appendChild(TP.svg('path', { d: 'M0 0h' + W + 'v' + W + 'H0z' + d, class: 'mwall' })); }
+      svg.appendChild(dot); x.go = function (n) { if (!seen[n]) { seen[n] = 1; cells.appendChild(TP.svg('rect', { x: n % S1 * U + 1, y: Math.floor(n / S1) * U + 1, width: U - 2, height: U - 2, rx: 3 })); } dot.style.transform = 'translate(' + n % S1 * U + 'px,' + Math.floor(n / S1) * U + 'px)'; }; r.seen.forEach(x.go); x.go(r.at);
+      x.note = h('b', null, r.done ? r.done + '.º' : ''); x.el = h('div.mz' + (r.done ? '.ok' : ''), null, svg, h('div.mzn', null, duoFaces(r.ids, r.done ? 'happy' : 'wow'), h('span', null, duoName(r.ids)), x.note)); return x;
+    });
+    fill(root, h('div.mazes.m' + v.rows.length + (v.walls ? '.shown' : ''), null, h('h1', null, v.count != null && v.count !== '' ? v.count : v.over ? 'Así era el camino' : '¡Gritad por dónde!'), h('div', null, box.map(function (x) { return x.el; }))));
+    return { rt: function (m) { var x = box[m.i]; if (!x) return; if (m.k === 'bump') { FX.restart(x.el, 'ouch'); SFX.play('hit'); } if (m.k === 'at') { x.go(m.n); if (m.done) { x.note.textContent = m.done + '.º'; x.el.classList.add('ok'); SFX.play('goal'); FX.burst(x.el, { n: 40 }); } else SFX.play('move'); } } };
+  };
+  S.legs = function (v, root) {
+    var lanes = v.rows.map(function (r) { var f = duoFaces(r.ids, r.done ? 'happy' : 'smile'), run = h('div.lrun', { style: { left: r.x * 0.86 + '%' } }, h('i.band'), f), note = h('b', null, r.done ? r.done + '.º' : ''); return { el: h('div.lane2', null, h('small', null, duoName(r.ids)), run, note), run: run, note: note, down: 0 }; });
+    fill(root, h('div.legs2', null, h('h1', null, v.count ? v.count : v.over ? 'A la pata coja' : 'Tú, yo, tú, yo'), h('div.track2', null, lanes.map(function (l) { return l.el; }))));
+    return { rt: function (m) {
+      if (m.k === 'x') m.xs.forEach(function (x, i) { var l = lanes[i]; if (l) { l.run.style.left = x[0] * 0.86 + '%'; if (l.down !== x[1]) { l.down = x[1]; l.run.classList.toggle('down', !!x[1]); } } });
+      if (m.k === 'fall') { SFX.play('bad'); v.rows[m.i].ids.forEach(function (id) { ART.feel(id, 'dizzy', 1100); }); }
+      if (m.k === 'home') { lanes[m.i].note.textContent = m.n + '.º'; SFX.play(m.n === 1 ? 'win' : 'good'); FX.burst(lanes[m.i].run, { n: 34 }); }
+    } };
+  };
+  /** Una carta grande para dos: conversación, verdad, reto o beso. */
+  S.paper2 = function (v, root) {
+    fill(root, h('div.pp' + (v.kind ? '.k-' + v.kind : ''), null, who(v.ids[0], v.stamp ? v.hit ? 'love' : 'nervous' : 'smile', 'ppf'), h('div.ppc', null, v.art ? ART.icon(v.art) : null, h('p.kicker', null, v.kicker), h('h1' + (v.text.length > 60 ? '.long' : ''), null, FX.words(v.text)),
+      v.got ? h('div.ppg', null, v.ids.map(function (i) { return v.got[i] ? ART.icon('r_' + v.got[i]) : null; })) : null, v.stamp ? h('b.stamp2' + (v.hit ? '' : '.no'), null, v.stamp) : null, v.hearts ? h('div.pph', null, Array.apply(null, Array(Math.min(12, v.hearts))).map(function () { return ART.icon('r_love'); })) : null), who(v.ids[1], v.hit ? 'love' : 'smile', 'ppf')));
+    if (v.stamp || v.got) { SFX.play(v.hit ? 'win' : 'bad'); if (v.hit) FX.burst(root.querySelector('.ppc'), { n: 40, wide: true, colors: ['#FF5D7A', '#FF9BC0', '#fff'] }); }
+  };
+  /** Duelo relámpago de uno contra uno. */
+  S.champ = function (v, root) {
+    var end = v.state === 'end', nums = [], halves = [0, 1].map(function (i) {
+      var id = v.ids && v.ids[i], win = end && v.winner === i, num = nums[i] = h('strong', null, end ? v.res[i] : ''), t = v.teams ? h('p.tm', null, teamName(i)) : null;
+      return h('section.ch' + i + (win ? '.win' : end && v.winner >= 0 ? '.lose' : ''), { style: id ? { '--c': P(id).color } : null }, t, v.state === 'pick' ? h('div.cpick', null, v.can[i].map(function (p) { return who(p, 'wow'); })) : who(id, end ? win ? 'laugh' : v.winner < 0 ? 'idle' : 'cry' : 'angry', 'cbig'), id ? h('h2', null, P(id).name) : null, num);
+    }), lamp = h('div.clamp' + (v.kind === 'green' && v.state === 'play' ? '.on' : ''), null, v.state === 'play' && v.text ? h('b', null, v.text) : ART.icon(v.kind === 'green' && v.state === 'play' ? 'lock' : 'champions'));
+    fill(root, v.wins ? h('div.cwins', null, h('b', null, v.wins[0]), h('span', null, v.stake || 'Duelo'), h('b', null, v.wins[1])) : null, h('div.champ', null, halves[0], h('div.cmid', null, h('h1', null, v.name), lamp, h('p', null, v.state === 'pick' ? '¿A quién mandáis?' : v.what)), halves[1]));
+    if (v.state === 'intro') SFX.play('go'); if (end) { SFX.play(v.winner < 0 ? 'bad' : 'win'); if (v.winner >= 0) FX.burst(root.querySelector('.win .cbig'), { n: 50 }); }
+    return { rt: function (m) {
+      if (m.k === 'green') { lamp.className = 'clamp on go'; fill(lamp, h('b', null, '¡YA!')); SFX.play('go'); }
+      if (m.k === 'n') m.n.forEach(function (x, i) { nums[i].textContent = x; }); if (m.k === 'hit') { var i = v.ids.indexOf(m.id); nums[i].textContent = 'Tocado'; SFX.play('move'); }
+    } };
+  };
+  S.dare = function (v, root) {
+    var end = v.state === 'end', n = h('strong', null, v.state === 'play' || end ? v.n : ''), pips = [], i; if (v.goal && v.state !== 'who') for (i = 0; i < v.goal; i++) pips.push(h('i' + (i < v.n ? '.on' : '')));
+    fill(root, versus(v.score, v.team), h('div.big.dare', null, h('p.kicker', null, v.state === 'bid' ? '¿Cuántas sois capaces de decir?' : v.state === 'who' ? 'La apuesta más alta' : end ? v.ok ? 'Lo han clavado' : 'No han llegado' : 'Sin repetir y en voz alta'), h('h1', null, v.text.charAt(0).toUpperCase() + v.text.slice(1)),
+      v.state === 'who' ? h('div.bids', null, [0, 1].map(function (t) { return h('span' + (v.team === t ? '.on' : ''), null, teamName(t), h('b', null, v.bid[t])); })) : v.goal ? h('div.dcount', null, n, h('em', null, 'de ' + v.goal)) : null, pips.length ? h('div.pips', null, pips) : null, v.ref && !end ? h('p', null, 'Cuenta ' + P(v.ref).name) : null));
+    if (end) SFX.play(v.ok ? 'win' : 'bad');
+    return { rt: function (m) { if (m.k === 'n') { n.textContent = m.n; FX.restart(n, 'bump'); if (pips[m.n - 1]) pips[m.n - 1].className = 'on'; SFX.play('good'); } } };
+  };
+  /** Bando contra bando o pareja contra pareja: resultado del juego y puntos de la noche. */
+  S.sides = function (v, root) {
+    var tie = !v.rows.some(function (r) { return r.win; }), late = [], two = v.rows.length === 2; TV.flood(INK);
+    var rows = two ? v.rows : v.rows.slice().sort(function (a, b) { return b.score - a.score; });
+    fill(root, h('div.sidesv' + (two ? '.two' : ''), null, h('h1', null, tie ? 'Empate' : v.mode === 'sexes' ? (rows[0].win ? 'Ganan las chicas' : 'Ganan los chicos') : v.mode === 'duo' ? 'Gana ' + rows.filter(function (r) { return r.win; })[0].name : 'Ganan ' + rows.filter(function (r) { return r.win; })[0].name),
+      h('div.sv', null, rows.map(function (r, i) {
+        var pts = h('strong', null, r.wins - (r.win ? 1 : 0)); if (r.win) late.push(setTimeout(function () { pts.textContent = r.wins; pts.classList.add('bump'); FX.ring(pts, GOLD, 16); FX.burst(pts, { n: 46, v: 54 }); SFX.play('star'); }, 1500));
+        return h('section' + (r.win ? '.win' : ''), { style: { animationDelay: i * 0.14 + 's' } }, h('div.svf', null, r.ids.map(function (id) { return who(id, r.win ? 'laugh' : tie ? 'smile' : 'sad'); })), h('h2', null, v.mode === 'sexes' ? ART.icon(i ? 'moon' : 'sun') : null, r.name), h('p', null, v.mode === 'duo' ? r.score + ' puntos' : r.score + ' de media'), h('div.svn', null, pts, h('small', null, r.wins === 1 ? 'juego ganado' : 'juegos ganados')));
+      }))));
+    SFX.play(tie ? 'board' : 'win'); return { stop: function () { late.forEach(clearTimeout); } };
   };
 
   // ---------- palabras ----------
@@ -432,7 +510,7 @@
   S.tug = function (v, root) {
     var side = function (t, mood) { return h('div.crew.c' + t, null, keys(v.teams).filter(function (id) { return v.teams[id] === t; }).map(function (id) { return h('span', null, who(id, mood), h('small', null, P(id).name)); })); };
     var mood = function (t) { return v.win == null || v.win < 0 ? 'idle' : v.win === t ? 'happy' : 'dizzy'; }, rope = h('div.rope', null, side(0, mood(0)), h('i.knot'), side(1, mood(1)));
-    fill(root, h('div.tug', null, h('div.sides', null, teamName(0), teamName(1)), h('div.pit', null, h('i.goal.l'), h('i.goal.r'), h('i.mid'), rope), h('h1', null, v.win == null ? 'Tirad todos a la vez' : v.win < 0 ? 'Empate' : 'Gana el equipo ' + TP.TEAMS[v.win])));
+    fill(root, h('div.tug', null, h('div.sides', null, teamName(0), teamName(1)), h('div.pit', null, h('i.goal.l'), h('i.goal.r'), h('i.mid'), rope), h('h1', null, v.win == null ? 'Tirad todos a la vez' : v.win < 0 ? 'Empate' : TV.wins(v.win))));
     var put = function (x) { rope.style.transform = 'translateX(' + x * 0.13 + 'rem)'; }; put(v.x); countOver(root, v); if (v.win >= 0) SFX.play('win');
     return { rt: function (m) { if (m.k === 'x') put(m.x); } };
   };

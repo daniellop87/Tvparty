@@ -1,5 +1,5 @@
 import { rnd, clamp } from '../stage.js';
-import { teamsOf } from './crew.js';
+import { teamsOf, sideWon } from './crew.js';
 
 /** Cuenta zancadas válidas: alternando pies y con un ritmo humanamente posible. */
 function stepper() {
@@ -74,7 +74,7 @@ export const tug = {
           return Math.abs(x) >= 100;
         },
       });
-      const win = Math.abs(x) < 1 ? -1 : x < 0 ? 0 : 1;
+      const win = Math.abs(x) < 1 ? -1 : x < 0 ? 0 : 1; sideWon(g, win);
       for (const p of g.active) if (team.has(p.id) && mine.get(p.id)) g.award(p, win < 0 ? 400 : team.get(p.id) === win ? 1000 : 200);
       await g.show({ ...view, win, x }, 3500, (p) => ({ type: 'wait', title: win < 0 ? 'Empate' : team.get(p.id) === win ? '¡Habéis ganado!' : 'Habéis perdido', sub: 'Mira la tele', ok: team.get(p.id) === win }));
       await g.board(3500);

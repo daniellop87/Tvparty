@@ -1,6 +1,6 @@
 // Rondas sorpresa entre partida y partida: aquí no se juega por los puntos de un juego, sino por las estrellas de toda la noche.
 import { int, rnd, sample, shuffle } from './stage.js';
-import { teamsOf, TEAM } from './games/crew.js';
+import { teamsOf, crewWins } from './games/crew.js';
 
 const plural = (n) => `${Math.abs(n)} ${Math.abs(n) === 1 ? 'estrella' : 'estrellas'}`;
 const card = (p) => ({ id: p.id, label: p.name, avatar: p.avatar, color: p.color });
@@ -95,7 +95,7 @@ export const CREWS = [
       const g = b.g, n = [0, 0], size = [0, 0], last = new Map(); for (const p of b.ps) size[b.team.get(p.id)]++; g.pads((p) => ({ type: 'tap', label: 'Prepárate', art: 'fist', ...b.tag(p) })); await g.show(b.view('ask'), 6000);
       const score = () => n.map((x, i) => x / (size[i] || 1)); g.tv(b.view('play'), 7000); g.pads((p) => ({ type: 'tap', label: '¡Dale!', art: 'fist', ...b.tag(p) })); let beat = 0;
       await g.live({ ms: 7000, hz: 12, tick: () => { if (++beat % 2) { const [x, y] = score(); g.tvRt({ k: 'pull', x: (x - y) / Math.max(12, x + y) }); } }, input: (p, v) => { const now = performance.now(); if (v !== 'tap' || now - (last.get(p) || 0) < 55 / g.room.speed) return; last.set(p, now); n[b.team.get(p.id)]++; } });
-      const [x, y] = score(), w = x === y ? -1 : x > y ? 0 : 1; if (w >= 0) { const win = shuffle(b.ps.filter((p) => b.team.get(p.id) === w)); let pot = 0; for (const p of b.ps) if (b.team.get(p.id) !== w) pot -= b.add(p, -1, 'Han tirado más fuerte'); win.forEach((p, i) => b.add(p, Math.max(1, Math.floor(pot / win.length) + (i < pot % win.length ? 1 : 0)), 'Brazos de acero')); } await b.close(w < 0 ? 'Empate' : `Gana el equipo ${TEAM[w]}`, { win: w });
+      const [x, y] = score(), w = x === y ? -1 : x > y ? 0 : 1; if (w >= 0) { const win = shuffle(b.ps.filter((p) => b.team.get(p.id) === w)); let pot = 0; for (const p of b.ps) if (b.team.get(p.id) !== w) pot -= b.add(p, -1, 'Han tirado más fuerte'); win.forEach((p, i) => b.add(p, Math.max(1, Math.floor(pot / win.length) + (i < pot % win.length ? 1 : 0)), 'Brazos de acero')); } await b.close(w < 0 ? 'Empate' : crewWins(g, w), { win: w });
     } },
   { id: 'flip', art: 'double', title: 'Moneda de equipo', sub: 'Cada equipo vota cara o cruz. Acertar da dos a cada cual; fallar quita una', ask: '¿Qué dice tu equipo?', min: 2,
     async run(b) {
@@ -119,7 +119,7 @@ export const CREWS = [
 /** Decide si toca, elige una que no haya salido hace poco y la juega. */
 export async function interlude(g) {
   const ps = g.active.filter((p) => p.connected); if (!g.opts.extra || !g.room.games || ps.length < 2) return;
-  const crew = g.def.tag === 'Equipos' && ps.length > 3, can = (e) => ps.length >= e.min && (!g.kids || e.kids) && (!e.ok || e.ok(ps)), list = (crew ? CREWS : EVENTS).filter(can), past = g.room.extras ||= [], fresh = list.filter((e) => !past.includes(e.id)); if (!list.length) return;
+  const crew = (g.def.tag === 'Equipos' || g.mode === 'sexes') && ps.length > 3, can = (e) => ps.length >= e.min && (!g.kids || e.kids) && (!e.ok || e.ok(ps)), list = (crew ? CREWS : EVENTS).filter(can), past = g.room.extras ||= [], fresh = list.filter((e) => !past.includes(e.id)); if (!list.length) return;
   const ev = sample(fresh.length ? fresh : list.filter((e) => e.id !== past.at(-1)).concat(list.length < 2 ? list : [])); if (fresh.length < 2) past.splice(0, past.length - 1); past.push(ev.id);
   const team = crew ? teamsOf(g) : null; g.preset = team && new Map(team);
   g.room.host.say(`b_${ev.id}`, {}, 2); g.bonus = true; try { await ev.run(new Bonus(g, ev, ps, team)); } finally { g.bonus = false; }

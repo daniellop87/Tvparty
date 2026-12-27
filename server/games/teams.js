@@ -2,7 +2,7 @@ import { SURVEY, WAVE } from '../content/teams.js';
 import { DRAW, DRAW_KIDS, IMPOSTOR } from '../content/words.js';
 import { clamp, int, norm, shuffle } from '../stage.js';
 import { sketchpad, INKS } from './words.js';
-import { TEAM, teamsOf, openTeams, closeTeams } from './crew.js';
+import { ofCrew, theCrew, teamsOf, openTeams, closeTeams, sideWon } from './crew.js';
 
 const on = (list) => list.filter((p) => p.connected);
 
@@ -33,7 +33,7 @@ export const codes = {
             if (words.some((o) => !o.s && (norm(o.w).includes(w) || w.includes(norm(o.w))))) return { error: 'Esa está en el tablero' };
             return { v: { w: String(v.w).trim().slice(0, 18), n: k } };
           },
-          others: { type: 'wait', title: `Turno del equipo ${TEAM[t]}`, sub: `${cap.name} piensa la pista` },
+          others: { type: 'wait', title: `Turno ${ofCrew(g, t)}`, sub: `${cap.name} piensa la pista` },
         });
         const clue = got.get(cap.id)?.v;
         if (!clue) { await g.show(view({ team: t, id: cap.id, say: 'se ha quedado en blanco' }), 1800); continue; }
@@ -117,7 +117,7 @@ export const survey = {
       }
       score[won] += view.pot; for (const p of crew[won]) g.award(p, view.pot * 5);
       ans.forEach((a, i) => { if (!rows[i]) rows[i] = { label: a[0], pts: a[1], by: null }; });
-      await g.show({ ...view, rows, score, team: won, over: true }, 5500, (p) => ({ type: 'wait', title: view.pot ? (team.get(p.id) === won ? `+${view.pot}` : 'Nada de nada') : 'Bote vacío', sub: `Bote para el equipo ${TEAM[won]}`, ok: view.pot > 0 && team.get(p.id) === won, team: team.get(p.id) }));
+      await g.show({ ...view, rows, score, team: won, over: true }, 5500, (p) => ({ type: 'wait', title: view.pot ? (team.get(p.id) === won ? `+${view.pot}` : 'Nada de nada') : 'Bote vacío', sub: `Bote para ${theCrew(g, won)}`, ok: view.pot > 0 && team.get(p.id) === won, team: team.get(p.id) }));
     }
     await closeTeams(g, T, score);
   },
@@ -138,7 +138,7 @@ export const wave = {
       const got = await g.ask({
         ms: 60000, who: [id], tv: { ...base, x: 50 }, pad: { type: 'wave', mode: 'clue', a, b, target, team: t },
         check: (p, v) => (typeof v === 'string' && v.trim().length > 1 ? { v: v.trim().slice(0, 40) } : { error: 'Escribe una pista' }),
-        others: { type: 'wait', title: `Turno del equipo ${TEAM[t]}`, sub: `${id.name} busca una pista` },
+        others: { type: 'wait', title: `Turno ${ofCrew(g, t)}`, sub: `${id.name} busca una pista` },
       });
       const clue = got.get(id.id)?.v; if (!clue) { await g.show({ ...base, x: 50, clue: 'Sin pista' }, 1800); continue; }
       const at = new Map(), ready = new Set(); const mean = () => (at.size ? [...at.values()].reduce((s, x) => s + x, 0) / at.size : 50);
@@ -219,7 +219,7 @@ export const boats = {
         input: (p, v) => { const t = team.get(p.id); if (v !== 'tap' || t == null || time < lock[t] || x[t] >= goal) return; (cur[t] ||= { t: time, ids: new Set() }).ids.add(p.id); if (cur[t].ids.size >= on(g.active.filter((q) => team.get(q.id) === t)).length) pull(t); },
         tick: (dt) => { time += dt; for (const t of [0, 1]) if (cur[t] && time - cur[t].t > 0.3) pull(t); return x[0] >= goal || x[1] >= goal; },
       });
-      const win = x[0] === x[1] ? -1 : x[0] > x[1] ? 0 : 1;
+      const win = x[0] === x[1] ? -1 : x[0] > x[1] ? 0 : 1; sideWon(g, win);
       for (const p of g.active) if (team.has(p.id) && sync.get(p.id)[0]) g.award(p, win < 0 ? 500 : team.get(p.id) === win ? 1000 : 250);
       await g.show({ ...view, win }, 3500, (p) => ({ type: 'wait', title: win < 0 ? 'Empate' : team.get(p.id) === win ? '¡A la meta!' : 'Habéis hecho agua', sub: 'Mira la tele', ok: team.get(p.id) === win, bad: win >= 0 && team.get(p.id) !== win }));
       await g.board(3500);

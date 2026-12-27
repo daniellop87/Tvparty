@@ -6,7 +6,7 @@
   // «pointerdown» en vez de «click»: responde al tocar, no al levantar el dedo.
   var press = function (fn) { return function (e) { e.preventDefault(); fn(e); }; };
   var me = function (mood, look) { return ART.who(window.ME(), mood, '', look); };
-  var teamTag = function (v) { return v.team == null ? null : h('p.team.t' + v.team, null, ART.icon(v.team ? 'moon' : 'sun'), 'Equipo ' + TP.TEAMS[v.team]); };
+  var teamTag = function (v) { return v.team == null ? null : h('p.team.t' + v.team, null, ART.icon(v.team ? 'moon' : 'sun'), (TP.TEAMS[v.team] === ['Sol', 'Luna'][v.team] ? 'Equipo ' : '') + TP.TEAMS[v.team]); };
   var title = function (t) { return h('h2' + (t.length > 70 ? '.long' : ''), null, t.split('___').reduce(function (o, s, i) { return i ? o.concat(h('i.blank'), s) : [s]; }, [])); };
   function shake(el) { el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake'); buzz(120); }
 
@@ -135,7 +135,7 @@
   // ---------- botones ----------
   PADS.tap = function (v, root, send) {
     var b = h('div.push', null, tinted(v.art, v.tint), h('b', null, v.label)), area = h('div.tap', { role: 'button', 'aria-label': v.label, onpointerdown: press(function () { send('tap'); buzz(15); b.className = 'push hit'; }), onpointerup: up, onpointercancel: up }, b); function up() { b.className = 'push'; }
-    if (v.team == null) fill(root, area); else { var sync = h('p.sync', null, 'Todos a la vez'); fill(root, h('div.crewtap', null, teamTag(v), area, sync)); }
+    if (v.team == null) fill(root, area); else if (v.solo) fill(root, h('div.crewtap', null, teamTag(v), area)); else { var sync = h('p.sync', null, 'Todos a la vez'); fill(root, h('div.crewtap', null, teamTag(v), area, sync)); }
     return { again: function (n) { b.lastChild.textContent = n.label; }, rt: function (m) { if (m.k === 'floor') { b.lastChild.textContent = m.n + (m.n === 1 ? ' piso' : ' pisos'); if (m.sharp) buzz([20, 20, 40]); } if (m.k === 'no') shake(b); if (m.k === 'sync' && sync) { sync.textContent = m.q === 1 ? '¡A la vez!' : m.me ? 'Has remado con el ' + Math.round(m.q * 100) + ' %' : 'Te has perdido esa'; sync.className = 'sync' + (m.q === 1 ? ' ok' : ''); if (m.q === 1) buzz(30); } } };
   };
   PADS.run = function (v, root, send) {
@@ -205,6 +205,15 @@
     var iv = setInterval(function () { var m = { x: Math.round(x * 100) / 100, y: Math.round(y * 100) / 100 }, s = m.x + ',' + m.y; if (s !== sent && send(m)) sent = s; }, 40);
     return { again: function (n) { hint.textContent = n.hint; area.classList.remove('hot'); sent = ''; }, stop: function () { clearInterval(iv); }, rt: function (m) { if (m.k === 'hot') { area.classList.toggle('hot', m.on); hint.textContent = m.on ? 'Tienes la patata: pásala' : 'Corre'; if (m.on) buzz([100, 50, 100]); } if (m.k === 'no') shake(knob.firstChild); } };
   };
+  /** El mapa del lazarillo: lo ve quien guía, y la ficha se mueve sola según anda su pareja. */
+  PADS.maze = function (v, root) {
+    var S = v.S, U = 40, W = S * U, d = '', at = v.at, dot = TP.svg('g', { class: 'mdot' }), svg = TP.svg('svg', { viewBox: '-5 -5 ' + (W + 10) + ' ' + (W + 10), class: 'maze' }), tip = h('p', null, v.wait ? 'Estudia el camino' : 'Dile por dónde ir');
+    for (var i = 0; i < S * S; i++) { var x = i % S * U, y = Math.floor(i / S) * U; if (v.go[i].indexOf('R') < 0) d += 'M' + (x + U) + ' ' + y + 'v' + U; if (v.go[i].indexOf('D') < 0) d += 'M' + x + ' ' + (y + U) + 'h' + U; }
+    svg.appendChild(TP.svg('rect', { x: W - U + 5, y: W - U + 5, width: U - 10, height: U - 10, rx: 9, class: 'mgoal' })); svg.appendChild(TP.svg('path', { d: 'M0 0h' + W + 'v' + W + 'H0z' + d, class: 'mwall' })); dot.appendChild(TP.svg('circle', { cx: U / 2, cy: U / 2, r: 12 })); svg.appendChild(dot);
+    function put() { dot.style.transform = 'translate(' + at % S * U + 'px,' + Math.floor(at / S) * U + 'px)'; } put();
+    fill(root, h('div.mzpad', null, h('h2', null, 'Guía a ' + v.mate), svg, tip));
+    return { again: function (n) { at = n.at; put(); tip.textContent = 'Dile por dónde ir'; }, rt: function (m) { if (m.k === 'at') { at = m.n; put(); buzz(8); } if (m.k === 'bump') { shake(svg); tip.textContent = '¡Pared!'; } } };
+  };
   PADS.dpad = function (v, root, send) {
     var last = '', svg = TP.svg('svg', { viewBox: '0 0 300 300', class: 'dpad' }), arrow = {};
     svg.appendChild(TP.svg('path', { d: 'M125 0h50a25 25 0 0 1 25 25v75h75a25 25 0 0 1 25 25v50a25 25 0 0 1-25 25h-75v75a25 25 0 0 1-25 25h-50a25 25 0 0 1-25-25v-75H25a25 25 0 0 1-25-25v-50a25 25 0 0 1 25-25h75V25a25 25 0 0 1 25-25z', class: 'plus' }));
@@ -215,7 +224,7 @@
     wrap.addEventListener('pointerdown', press(function (e) { try { wrap.setPointerCapture(e.pointerId); } catch (x) { /* ya soltado */ } last = ''; on = e; at(e); }));
     wrap.addEventListener('pointermove', function (e) { if (e.buttons || e.pointerType === 'touch') { on = e; at(e); } });
     ['pointerup', 'pointercancel'].forEach(function (n) { wrap.addEventListener(n, function () { on = null; }); });
-    fill(root, wrap); return { again: function (n) { tip.textContent = n.hint || 'Desliza sin levantar el dedo'; last = ''; if (on) at(on); } };
+    fill(root, wrap); return { again: function (n) { tip.textContent = n.hint || 'Desliza sin levantar el dedo'; last = ''; if (on) at(on); }, rt: function (m) { if (m.k === 'bump') { shake(svg); last = ''; } } };
   };
   PADS.draw = function (v, root, send) {
     var cv = h('canvas', { width: 1000, height: 1000 }), c = cv.getContext('2d'), strokes = v.strokes, ink = v.inks[0], w = 14, id = null, buf = [], fresh = false, lx, ly;

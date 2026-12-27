@@ -1,5 +1,5 @@
 import { rnd, int, clamp, sample } from '../stage.js';
-import { teamsOf, TEAM } from './crew.js';
+import { teamsOf, crewWins, sideWon } from './crew.js';
 
 export const W = 160, H = 90;
 const r1 = (n) => Math.round(n * 10) / 10;
@@ -148,7 +148,7 @@ export const soccer = {
       };
       place();
       const ms = g.len(60000, 80000, 100000);
-      const view = base('pitch', bodies, { ball: [ball.x, ball.y], score, teams: TEAM });
+      const view = base('pitch', bodies, { ball: [ball.x, ball.y], score });
       const pad = (hint) => (p) => ({ type: 'stick', hint, team: team.get(p.id) });
       await g.countdown(view, pad('Prepárate…'));
       g.pads(pad('¡A por el balón!')); g.tv(view, ms);
@@ -182,8 +182,8 @@ export const soccer = {
         },
       });
       const win = score[0] === score[1] ? -1 : score[0] > score[1] ? 0 : 1;
-      for (const b of bodies) if (!b.p.gone) g.award(b.p, (win < 0 ? 500 : b.team === win ? 1000 : 200) + 250 * (scorers.get(b.p) || 0));
-      await g.show({ type: 'big', title: win < 0 ? '¡Empate!' : `¡Gana el equipo ${TEAM[win]}!`, sub: `${score[0]} – ${score[1]}`, ids: win < 0 ? [] : bodies.filter((b) => b.team === win).map((b) => b.p.id) }, 3800,
+      sideWon(g, win); for (const b of bodies) if (!b.p.gone) g.award(b.p, (win < 0 ? 500 : b.team === win ? 1000 : 200) + 250 * (scorers.get(b.p) || 0));
+      await g.show({ type: 'big', title: win < 0 ? '¡Empate!' : crewWins(g, win), sub: `${score[0]} – ${score[1]}`, ids: win < 0 ? [] : bodies.filter((b) => b.team === win).map((b) => b.p.id) }, 3800,
         (p) => ({ type: 'wait', title: win < 0 ? 'Empate' : team.get(p.id) === win ? '¡Victoria!' : 'Derrota', sub: `${score[0]} – ${score[1]}`, ok: team.get(p.id) === win }));
       await g.board();
     }

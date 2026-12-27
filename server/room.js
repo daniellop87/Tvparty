@@ -8,7 +8,8 @@ import { randomBytes, randomInt } from 'node:crypto';
 import { GAMES, byId, NEW, EASY } from './games/index.js';
 import { BAG, ITEMS, give, use } from './items.js';
 import { ACCENT, COLORS, SHAPES, THROWS } from './palette.js';
-import { Stage, Abort } from './stage.js';
+import { MODES, fits, groups, lineup, verdict } from './modes.js';
+import { Stage, Abort, shuffle } from './stage.js';
 import { pack } from './pack.js';
 
 export const MAX_PLAYERS = 10;
@@ -19,7 +20,7 @@ const STARS = [5, 3, 2];
 
 const token = () => randomBytes(16).toString('hex');
 const clean = (s, n) => String(s ?? '').replace(/[\p{C}]/gu, '').replace(/\s+/g, ' ').trim().slice(0, n);
-const CATALOG = GAMES.map(({ id, name, min, tag, pitch, how, kids }) => ({ id, name, color: ACCENT[tag], min, tag, pitch, how, kids: !!kids, fresh: NEW.has(id) || undefined, easy: EASY.has(id) || undefined }));
+const CATALOG = GAMES.map(({ id, name, min, max, pair, duo, tag, pitch, how, kids }) => ({ id, name, color: ACCENT[tag], min, max, pair, duo, tag, pitch, how, kids: !!kids, fresh: NEW.has(id) || undefined, easy: EASY.has(id) || undefined }));
 
 export class Hub {
   constructor({ speed, voice = null, settings = null }) { this.settings = settings; this.brake = new Brake(20, 10 * 60000); this.rooms = new Map(); this.speed = speed; this.voice = voice;
@@ -84,9 +85,9 @@ class Room {
     this.code = code; this.speed = hub.speed;
     this.tvToken = token(); this.tv = null; this.players = [];
     this.phase = 'lobby'; this.selected = 'boggle'; // se puede jugar sin compañía
-    this.opts = { len: 1, kids: false, sound: 2, host: true, items: true, extra: true }; // sonido: 0 nada, 1 sin música, 2 todo
+    this.opts = { len: 1, kids: false, sound: 2, host: true, items: true, extra: true, mode: 'free' }; // sonido: 0 nada, 1 sin música, 2 todo
     this.stage = null; this.tvView = null; this.decks = new Map(); this.marathon = null; this.played = [];
-    this.emptyAt = 0; this.seq = 0; this.king = null;
+    this.emptyAt = 0; this.seq = 0; this.king = null; this.lineup = null; this.names = null; this.tally = new Map(); // puntos de la noche por bando o por pareja
     this.host = new Host(this, hub.voice); this.audible = false;
   }
 
@@ -147,7 +148,7 @@ class Room {
   }
 
   remove(p) {
-    p.gone = true; p.connected = false;
+    p.gone = true; p.connected = false; this.split(p);
     if (p.conn) { p.conn.room = null; p.conn.player = null; p.conn.send({ t: 'left' }); p.conn = null; }
     if (this.phase === 'lobby') this.players = this.here;
     this.sync();
@@ -162,10 +163,24 @@ class Room {
     if (m.t === 'in' && p) return this.stage?.input(p, m.v, m.a);
     if (m.t === 'throw' && p) return this.throwAt(p, m);
     if (m.t === 'use' && p) return this.useItem(p, m);
+    if (m.t === 'side' && p) return this.takeSide(p, m.v);
+    if (m.t === 'mate' && p) return this.takeMate(p, m.id);
     if (m.t === 'leave' && p) return this.remove(p);
     if (m.t === 'clips' && p && p === this.vip) return this.clips(p, m);
     if (m.t === 'cmd' && (conn.tv || p === this.vip)) this.command(m, conn);
   }
+
+  // ---------- bandos y parejas ----------
+  takeSide(p, v) { if (this.phase === 'game') return; p.side = v === 0 || v === 1 ? v : null; this.sync(); }
+  /** Emparejarse es cosa de dos, pero basta con que toque uno: así no hay que ponerse de acuerdo dos veces. */
+  takeMate(p, id) {
+    if (this.phase === 'game') return; const q = id && this.here.find((x) => x.id === id && x !== p); if (id && !q) return;
+    this.split(p); if (q) { this.split(q); p.mate = q.id; q.mate = p.id; q.conn?.send({ t: 'toast', m: `${p.name} quiere ir contigo` }); } this.sync();
+  }
+  split(p) { for (const x of this.players) if (x.mate === p.id) x.mate = null; p.mate = null; }
+  /** Nombres de los dos equipos de esta partida, para la tele y los móviles. */
+  name(names) { if (this.names === names) return; this.names = names; this.sync(); }
+  count(rows) { for (const r of rows) { const t = this.tally.get(r.k) || { wins: 0 }; t.wins += r.win ? 1 : 0; this.tally.set(r.k, t); r.wins = t.wins; } return rows; }
 
   /** Hasta dos seguidos y luego uno cada 0,45 s. Con un tope fijo entre golpes, la red junta dos y el segundo se perdía. */
   arm(p, now) { const q = Math.min(2, (p.ammo ?? 2) + (now - (p.threw || now)) / 450); p.threw = now; p.ammo = q; if (q < 1) return false; p.ammo--; return true; }
@@ -216,8 +231,14 @@ class Room {
 
   command(m, conn) {
     switch (m.c) {
+      case 'mode': if (this.phase === 'lobby' && MODES.includes(m.mode) && m.mode !== this.opts.mode) {
+        this.opts.mode = m.mode; const n = this.here.filter((p) => p.connected).length, ok = GAMES.filter((g) => fits(g, m.mode, n || 1)), top = ok.find((g) => (m.mode === 'pairs' ? g.pair : m.mode === 'duo' ? g.duo : m.mode === 'sexes' && g.tag === 'Equipos'));
+        if (top && !fits(byId[this.selected], m.mode, n || 1) || top && m.mode !== 'free') this.selected = top.id; else if (!fits(byId[this.selected], m.mode, n || 1) && ok[0]) this.selected = ok[0].id;
+        this.browse = null; this.sync(); this.host.say(`mode_${m.mode}`, {}, 2);
+      } break;
+      case 'mix': if (this.phase === 'lobby') { const l = shuffle(this.here); for (const p of l) p.mate = null; while (l.length > 1) { const [a, b] = l.splice(0, 2); a.mate = b.id; b.mate = a.id; } this.sync(); } break;
       case 'select': if (byId[m.game] && this.phase === 'lobby') { this.selected = m.game; this.sync(); } break;
-      case 'browse': if (this.phase === 'lobby') { this.browse = m.tag === 'new' || m.tag === 'easy' || GAMES.some((g) => g.tag === m.tag) ? m.tag : null; const l = GAMES.filter((g) => (this.browse === 'new' ? NEW.has(g.id) : this.browse === 'easy' ? EASY.has(g.id) : g.tag === this.browse)); if (l.length && !l.some((g) => g.id === this.selected)) this.selected = l[0].id; this.sync(); } break;
+      case 'browse': if (this.phase === 'lobby') { this.browse = m.tag === 'new' || m.tag === 'easy' || GAMES.some((g) => g.tag === m.tag) ? m.tag : null; const n = this.here.filter((p) => p.connected).length || 1, l = GAMES.filter((g) => (fits(g, this.opts.mode, Math.max(n, g.min)) && (this.browse === 'new' ? NEW.has(g.id) : this.browse === 'easy' ? EASY.has(g.id) : g.tag === this.browse))); if (l.length && !l.some((g) => g.id === this.selected)) this.selected = l[0].id; this.sync(); } break;
       case 'opts':
         if ([0, 1, 2].includes(m.len)) this.opts.len = m.len;
         if ([0, 1, 2].includes(m.sound)) this.opts.sound = m.sound;
@@ -234,7 +255,7 @@ class Room {
       case 'lobby': this.marathon = null; this.toLobby(); break;
       case 'skip': if (this.phase === 'game') this.stage?.skip(); else if (this.phase === 'final' && this.marathon) this.nextMarathon(conn); break;
       case 'kick': { const x = this.here.find((q) => q.id === m.id); if (x && this.phase === 'lobby') this.remove(x); break; }
-      case 'reset': if (this.phase === 'lobby') { for (const q of this.players) { q.stars = q.wins = q.total = 0; q.gain = null; } this.games = 0; this.host.boss = null; this.sync(); } break;
+      case 'reset': if (this.phase === 'lobby') { for (const q of this.players) { q.stars = q.wins = q.total = 0; q.gain = null; } this.games = 0; this.tally.clear(); this.host.boss = null; this.sync(); } break;
     }
   }
 
@@ -243,7 +264,12 @@ class Room {
     const def = byId[id];
     const n = this.here.filter((p) => p.connected).length;
     if (n < def.min) { this.marathon = null; return conn?.send({ t: 'toast', m: `Para jugar a ${def.name} hacen falta al menos ${def.min}.` }); }
-    clearTimeout(this.auto); clearTimeout(this.swap);
+    const mode = this.opts.mode, stop = (t) => { this.marathon = null; this.sync(); return conn?.send({ t: 'toast', m: t }); }, line = lineup(mode, this.here.filter((p) => p.connected));
+    if (line.error) return stop(line.error);
+    if (!fits(def, mode, n)) return stop(def.duo && mode !== 'duo' ? `${def.name} es para el modo «En pareja».` : def.max && n > def.max ? `${def.name} es solo para ${def.max}.` : `${def.name} no encaja en esta modalidad.`);
+    if (mode === 'pairs') for (const { ps } of line.list) if (ps.length === 2 && ps.every((p) => !this.here.some((q) => q.id === p.mate))) { ps[0].mate = ps[1].id; ps[1].mate = ps[0].id; } // las hechas al azar se quedan para toda la noche
+    this.lineup = line.list; this.names = null;
+    clearTimeout(this.auto); clearTimeout(this.swap); clearTimeout(this.swap2);
     this.phase = 'game';
     this.selected = id;
     this.played = [...this.played.filter((g) => g !== id), id].slice(-30);
@@ -278,6 +304,7 @@ class Room {
       const got = []; for (const [r, why] of [[ranking[0], 'champ'], [ranking.at(-1), 'next'], [ranking.at(-1), 'next']]) { if (!r.score && r === ranking[0]) continue; const k = give(this.players.find((x) => x.id === r.id), why === 'next'); if (k) got.push({ id: r.id, k, why }); }
       this.gifts(got);
     }
+    const mode = this.opts.mode, two = mode === 'duo' && ranking.length === 2, sides = stage.lineup || two ? this.count(verdict(stage.lineup || rows.map((r) => ({ k: r.p.id, name: r.p.name, ps: [r.p] })), ranking, mode === 'sexes' ? stage.won : null)) : null;
     const mar = this.marathon;
     if (mar) mar.left--;
     const champion = mar && mar.left === 0;
@@ -286,20 +313,21 @@ class Room {
       marathon: mar && { left: mar.left, total: mar.total },
       champions: champion ? this.here.map((p) => ({ id: p.id, stars: Math.max(0, p.stars - (mar.base.get(p.id) || 0)) })).sort((a, b) => b.stars - a.stars) : null,
     };
-    if (mar && !champion) this.tvView.timer = this.timer(20000);
+    if (mar && !champion) this.tvView.timer = this.timer(sides ? 26000 : 20000);
     for (const p of this.here) {
       const r = ranking.find((x) => x.id === p.id);
-      p.view = { type: 'final', place: r?.place, score: r?.score, stars: r?.stars, next: !!mar && !champion, night: table && this.games > 1 ? { place: table.rows.find((x) => x.id === p.id)?.place, stars: p.stars, n: this.games } : undefined };
+      p.view = { type: 'final', place: r?.place, score: r?.score, stars: r?.stars, next: !!mar && !champion, crew: sides && !two ? (({ name, win }) => ({ name, win, tie: !sides.some((x) => x.win) }))(sides.find((x) => x.ids.includes(p.id)) || {}) : undefined, night: table && this.games > 1 ? { place: table.rows.find((x) => x.id === p.id)?.place, stars: p.stars, n: this.games } : undefined };
       p.conn?.send({ t: 'view', v: pack(p.view) });
     }
     if (champion) this.marathon = null;
     this.tv?.send({ t: 'view', v: pack(this.tvView) });
     this.host.final(this.tvView);
-    if (mar && !champion) this.auto = setTimeout(() => this.nextMarathon(), 20000 / this.speed);
+    if (mar && !champion) this.auto = setTimeout(() => this.nextMarathon(), (sides ? 26000 : 20000) / this.speed);
     // Tras el podio, cómo queda la noche entera.
-    if (table) this.swap = setTimeout(() => {
+    const later = this.tvView.timer; if (sides) this.swap2 = setTimeout(() => { this.tvView = { type: 'sides', mode, game: stage.def.id, rows: sides, timer: later }; this.tv?.send({ t: 'view', v: pack(this.tvView) }); this.host.sides(this.tvView); }, 8000 / this.speed);
+    if (table && !two) this.swap = setTimeout(() => {
       this.tvView = { type: 'session', game: stage.def.id, ...table, timer: this.tvView.timer }; this.tv?.send({ t: 'view', v: pack(this.tvView) }); this.host.session(this.tvView);
-    }, 8500 / this.speed);
+    }, (sides ? 16000 : 8500) / this.speed);
     this.sync();
   }
 
@@ -317,15 +345,16 @@ class Room {
     if (!this.marathon) return;
     this.toLobby();
     const n = this.here.filter((p) => p.connected).length;
-    const ok = GAMES.filter((g) => g.min <= n && (!this.opts.kids || g.kids));
+    const ok = GAMES.filter((g) => fits(g, this.opts.mode, n) && (!this.opts.kids || g.kids));
     if (!ok.length || !n) { this.marathon = null; this.sync(); return conn?.send({ t: 'toast', m: 'Hace falta al menos un jugador.' }); }
     const last = this.played.slice(-12), fresh = ok.filter((g) => !last.includes(g.id));
-    const pool = fresh.length ? fresh : ok;
+    const own = { duo: (g) => g.duo || g.pair, pairs: (g) => g.pair || g.tag === 'Equipos', sexes: (g) => g.tag === 'Equipos' }[this.opts.mode], best = own ? fresh.filter(own) : [];
+    const pool = best.length && randomInt(3) ? best : fresh.length ? fresh : ok; // en cada modalidad, sobre todo lo suyo
     this.start(pool[randomInt(pool.length)].id, conn);
   }
 
   toLobby() {
-    clearTimeout(this.auto); clearTimeout(this.swap);
+    clearTimeout(this.auto); clearTimeout(this.swap); clearTimeout(this.swap2); this.names = null;
     const s = this.stage; this.stage = null; s?.abort();
     this.phase = 'lobby'; this.tvView = null;
     this.players = this.here;
@@ -336,13 +365,14 @@ class Room {
   timer(ms) { return { total: ms / this.speed, ends: Date.now() + ms / this.speed }; }
 
   sync() {
-    const vip = this.vip?.id;
+    const vip = this.vip?.id, mode = this.opts.mode, g = mode === 'sexes' || mode === 'pairs' ? groups(mode, this.here) : null, wins = (k) => this.tally.get(k)?.wins || 0;
     const msg = {
       t: 'room', phase: this.phase, selected: this.selected, browse: this.browse || undefined, played: this.played, opts: this.opts, vip,
+      crews: g && { list: g.list.map((x) => ({ name: x.name, ids: x.ps.map((p) => p.id), wins: wins(x.k) })), loose: g.loose.map((p) => p.id) }, names: this.names || undefined, duo: mode === 'duo' ? Object.fromEntries(this.here.map((p) => [p.id, wins(p.id)])) : undefined,
       marathon: this.marathon && { left: this.marathon.left, total: this.marathon.total },
       playing: this.stage ? this.stage.players.map((p) => p.id) : null,
       players: this.players.map((p) => ({
-        id: p.id, name: p.name, avatar: p.avatar, color: p.color, on: !!p.connected, gone: p.gone, stars: p.stars,
+        id: p.id, name: p.name, avatar: p.avatar, color: p.color, on: !!p.connected, gone: p.gone, stars: p.stars, side: p.side ?? undefined, mate: p.mate || undefined,
         hat: p.id === this.king ? 'crown' : undefined,
         score: this.stage?.scores.get(p.id) ?? 0, bag: this.opts.items ? p.bag?.length || 0 : 0, fx: p.fx?.shield || p.fx?.double ? ['shield', 'double'].filter((k) => p.fx[k]) : undefined,
       })),

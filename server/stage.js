@@ -32,6 +32,7 @@ export class Stage {
     this.scores = new Map(this.players.map((p) => [p.id, 0]));
     this.gains = new Map(); this.lately = new Map(); this.dry = 0; // lo ganado desde el último reparto, y cuántos resultados hace
     this.stats = new Map(this.players.map((p) => [p.id, { n: 0, t: 0, missed: 0, thrown: 0, hit: 0, worst: 0 }]));
+    this.mode = room.opts.mode; this.lineup = room.lineup; // quién va con quién
     this.medals = []; this.places = null;
     this.cur = null; this.dead = false; this.askSeq = 0; this.round = null;
   }

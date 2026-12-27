@@ -10,13 +10,13 @@ const long = (t) => 800 + plain(t).length * 66 + (t.split('|').length - 1) * 400
 const pick = (l) => l[randomInt(l.length)];
 const HUSH = new Set(['intro', 'listen', 'clip', 'karaoke', 'pulse', 'awards']); // aquí hay que escuchar, o ya habla él
 const hush = (v) => v.hush || (HUSH.has(v.type) && v.state !== 'end') || (v.type === 'simon' && v.play);
-const CALM = new Set(['quiz', 'order', 'zoom', 'cross', 'soup', 'hidden', 'letters', 'tutti', 'panel', 'codes', 'survey', 'wave', 'pairs', 'boggle', 'clue']); // se piensa más que se corre
+const CALM = new Set(['quiz', 'match', 'paper2', 'order', 'zoom', 'cross', 'soup', 'hidden', 'letters', 'tutti', 'panel', 'codes', 'survey', 'wave', 'pairs', 'boggle', 'clue']); // se piensa más que se corre
 /** Lo que hace falta decir aunque se acaben las frases: se repite la que haga más que no se oye. El resto, antes callar que cansar. */
-const NEEDED = new Set(['sfirst', 'slead', 'shold', 'stie', 'sclimb', 'sfall', 'srun', 'snear', 'smid', 'b_gift', 'b_steal', 'b_bet', 'b_chest', 'b_wheel', 'b_tax', 'b_last', 'b_grab', 'b_pull', 'b_flip', 'b_pact', 'b_heist', 'bwin', 'blose', 'bmutual', 'bcaught', 'btraitor', 'bmeh', 'record', 'hello', 'turn', 'win', 'champ', 'teamwin', 'award', 'gala', 'goal', 'save', 'out', 'rush']);
+const NEEDED = new Set(['girls', 'boys', 'sidetie', 'nightg', 'nightb', 'nighttie', 'pairwin', 'duowin', 'duotie', 'mode_free', 'mode_sexes', 'mode_pairs', 'mode_duo', 'sfirst', 'slead', 'shold', 'stie', 'sclimb', 'sfall', 'srun', 'snear', 'smid', 'b_gift', 'b_steal', 'b_bet', 'b_chest', 'b_wheel', 'b_tax', 'b_last', 'b_grab', 'b_pull', 'b_flip', 'b_pact', 'b_heist', 'bwin', 'blose', 'bmutual', 'bcaught', 'btraitor', 'bmeh', 'record', 'hello', 'turn', 'win', 'champ', 'teamwin', 'award', 'gala', 'goal', 'save', 'out', 'rush']);
 /** La cara que pone según lo que cuenta. */
 const FEEL = Object.fromEntries(Object.entries({
-  joy: 'join newbie go ok back hello rush doubled goal quick first live gift heat b_gift b_chest b_wheel bmutual', clap: 'record bwin all best gala award win champ teamwin solo clap roster word sweep unison', laugh: 'bcaught flop fooled far robbed bounced storm funny mob slast sfall', shock: 'only close save caught quickall newlead drama sclimb slead streak btraitor',
-  sad: 'blose none out cold flat', sly: 'b_steal b_heist b_pact b_last b_tax eye voted hexed armed robin giftlast king lead runaway chat smid srun shold confess', think: 'think ask tight stie snear', bored: 'bmeh late hurry', point: 'b_grab b_pull b_bet b_flip turn rally last round sfirst',
+  joy: 'join newbie go ok back hello rush doubled goal quick first live gift heat b_gift b_chest b_wheel bmutual', clap: 'girls boys pairwin duowin record bwin all best gala award win champ teamwin solo clap roster word sweep unison', laugh: 'bcaught flop fooled far robbed bounced storm funny mob slast sfall', shock: 'only close save caught quickall newlead drama sclimb slead streak btraitor',
+  sad: 'blose none out cold flat', sly: 'mode_free mode_sexes mode_pairs mode_duo nightg nightb pairlast b_steal b_heist b_pact b_last b_tax eye voted hexed armed robin giftlast king lead runaway chat smid srun shold confess', think: 'sidetie nighttie duotie think ask tight stie snear', bored: 'bmeh late hurry', point: 'b_grab b_pull b_bet b_flip turn rally last round sfirst',
 }).flatMap(([m, l]) => l.split(' ').map((k) => [k, m])));
 const mien = (t) => (/<laugh>/.test(t) ? 'laugh' : /<sigh>/.test(t) ? 'sad' : null), guess = (t) => mien(t) || (/\?/.test(t) ? 'think' : /¡/.test(t) ? 'joy' : pick(['smile', 'sly', 'smile']));
 const REST = 20 * 3600000; // una broma no vuelve en toda la sesión
@@ -100,7 +100,7 @@ export class Host {
       if (ids.length > 1 && randomInt(3)) this.say(king && randomInt(2) ? 'king' : 'eye', { a: king || N(this.who(ids)) }, 2);
     } else if (v.type === 'teams') {
       if (v.win == null) this.say('teams');
-      else if (v.win >= 0) { const of = (t) => pick(Object.keys(v.teams).filter((id) => v.teams[id] === t)); this.say('teamwin', { t: ['Sol', 'Luna'][v.win], a: N(of(v.win)), b: N(of(1 - v.win)) }, 2); }
+      else if (v.win >= 0 && this.crew(v)) { /* con bandos o parejas, lo cuenta a su manera */ } else if (v.win >= 0) { const of = (t) => pick(Object.keys(v.teams).filter((id) => v.teams[id] === t)); this.say('teamwin', { t: ['Sol', 'Luna'][v.win], a: N(of(v.win)), b: N(of(1 - v.win)) }, 2); }
     } else if (v.type === 'quiz') this.quiz(v, N, once);
     else if (v.read && once(v.read)) this.speak(aloud(v.read), { prio: 2, quiet: true, view: v });
     else if (v.type === 'faceoff') { const r = v.reveal; if (r) this.say(v.sweep ? 'sweep' : r.correct.length === 1 ? 'best' : 'drama', { a: N(r.authors[r.correct[0]]?.[0]) }, 2); }
@@ -181,6 +181,17 @@ export class Host {
   thrown(a, b) {
     const now = Date.now(); this.hits = this.hits.filter((x) => now - x.at < 9000).concat({ at: now, to: b.id });
     if (this.hits.filter((x) => x.to === b.id).length >= 3) { this.hits = []; this.say('mob', { a: a.name, b: b.name }); }
+  }
+  crew(v) {
+    const n = this.room.names?.[v.win]; if (!n || n === 'Sol' || n === 'Luna') return false; if (n === 'Chicas' || n === 'Chicos') return this.say(n === 'Chicas' ? 'girls' : 'boys', {}, 2), true;
+    const l = Object.keys(v.teams).filter((id) => v.teams[id] === v.win); this.say('pairwin', { a: this.name(l[0]), b: this.name(l[1]) }, 2); return true;
+  }
+  /** Bando contra bando o pareja contra pareja: quién se lleva el juego y cómo va la noche. */
+  sides(v) {
+    const N = (id) => this.name(id), l = v.rows, w = l.find((r) => r.win), z = [...l].sort((a, b) => a.score - b.score)[0];
+    if (v.mode === 'sexes') { this.say(w ? (w === l[0] ? 'girls' : 'boys') : 'sidetie', {}, 2); if (l[0].wins + l[1].wins > 1) this.say(l[0].wins === l[1].wins ? 'nighttie' : l[0].wins > l[1].wins ? 'nightg' : 'nightb', {}, 2); return; }
+    if (v.mode === 'duo') return this.say(w ? 'duowin' : 'duotie', w ? { a: N(w.ids[0]), b: N(l.find((r) => r !== w).ids[0]) } : {}, 2);
+    this.say(w ? 'pairwin' : 'sidetie', w ? { a: N(w.ids[0]), b: N(w.ids[1]) } : {}, 2); if (l.length > 2 && z !== w && randomInt(2)) this.say('pairlast', { a: N(z.ids[0]), b: N(z.ids[1]) }, 2);
   }
   /** La tabla de la noche: cuenta lo más jugoso que haya pasado en ella, y no lo mismo que la vez anterior. */
   session(v) {
