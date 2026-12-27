@@ -54,16 +54,31 @@
     } }, h('h1', null, 'TV Party'), getApp(), h('label', { htmlFor: 'c' }, 'Código de la tele'), c, h('label', { htmlFor: 'n' }, 'Nombre'), n, h('p.lab', null, 'Tu personaje'), f, h('button.main', { type: 'submit' }, 'Entrar'), extras()));
   }
 
+  // El iPad se presenta como un Mac: se le nota en que tiene pantalla táctil.
+  var UA = navigator.userAgent, APPLE = /iPhone|iPod|iPad/.test(UA) || /Macintosh/.test(UA) && navigator.maxTouchPoints > 1, HOMED = navigator.standalone || !!window.matchMedia && matchMedia('(display-mode: standalone)').matches;
+  /** iOS no deja instalar con un botón: se enseña dónde tocar. */
+  function install() {
+    var draw = function (d) { var e = TP.svg('svg', { viewBox: '0 0 24 24' }); e.appendChild(TP.svg('path', { d: d })); return h('i', null, e); }, step = function (d, t, x) { return h('li', null, draw(d), h('span', null, h('b', null, t), x)); };
+    var share = 'M12 15V3M8 6.500L12 2.500l4 4M8 10H6v11h12V10h-2', add = 'M4 4h16v16H4zM12 8v8M8 12h8', ok = 'M4 12.500l5.500 5.500L20 7', out = 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M15.500 8.500l-2 5-5 2 2-5z';
+    var other = /CriOS|FxiOS|EdgiOS|OPiOS|OPT\//.test(UA), inside = !other && !/Safari\//.test(UA) || /FBAN|FBAV|Instagram|Line\/|TikTok|musical_ly|Snapchat/.test(UA);
+    sheet('ios', [h('h2', null, 'Instalar TV Party'), h('ol', null,
+      inside ? step(out, 'Ábrelo en Safari', 'Desde dentro de otra app no se puede instalar. Copia el enlace y pégalo allí.') : null,
+      step(share, 'Toca Compartir', other || !/iPhone|iPod/.test(UA) ? 'Está arriba, junto a la dirección.' : 'Está abajo, en el centro. Si no lo ves, toca antes los tres puntos.'),
+      step(add, '«Añadir a pantalla de inicio»', 'Baja por la lista hasta encontrarlo. Si no sale, toca «Ver más».'),
+      step(ok, 'Toca «Añadir»', 'Y ábrelo desde su icono. Si pregunta, deja activado abrirlo como app web.')),
+      h('p.fine', null, 'La primera vez, pon tu nombre y el código de cuatro letras que sale en la tele.'),
+      inside && navigator.clipboard ? h('button.main', { onclick: function () { navigator.clipboard.writeText(location.origin + '/jugar').then(function () { TP.toast('Enlace copiado'); }, function () { TP.toast(location.host + '/jugar'); }); } }, 'Copiar el enlace') : h('button.main', { onclick: shut }, 'Entendido')]);
+  }
   /** En un Android sin la app: la descarga, a la vista y de un toque. */
   function getApp() {
+    if (APPLE && !HOMED) return h('div.getapp', null, h('img', { src: '/apple-touch-icon.png', alt: '' }), h('p', null, h('b', null, 'Ponlo como app'), 'Con icono y sin barras'), h('button.dl', { type: 'button', onclick: install }, 'Instalar'));
     if (window.TVApp || !/Android/.test(navigator.userAgent)) return null;
     return h('div.getapp', null, h('img', { src: '/icon.svg', alt: '' }), h('p', null, h('b', null, 'App Android'), h('a', { href: '/descargar#apps' }, 'Cómo instalar')), h('a.dl', { href: '/app/mando', download: 'tvparty-mando.apk' }, 'Descargar'));
   }
-  /** En la app, el lector de QR; en un iPhone, cómo ponerlo en la pantalla de inicio. */
+  /** En la app, el lector de QR; el cambio de servidor. */
   function extras() {
     if (window.TVApp) return h('div.extras', null, h('button.alt', { type: 'button', onclick: function () { TVApp.scan(); } }, 'Escanear el QR de la tele'), h('button.alt', { type: 'button', onclick: function () { TVApp.setup(); } }, 'Cambiar de servidor'));
-    var ios = /iPhone|iPod/.test(navigator.userAgent); if (!ios || navigator.standalone) return null;
-    return h('p.tip', null, h('b', null, 'Tenlo como una app: '), 'pulsa Compartir y luego «Añadir a pantalla de inicio».');
+    return null;
   }
 
   // ---------- cabecera ----------
@@ -270,5 +285,6 @@
       others.length ? h('div', null, h('h3', null, 'Jugadores'), others.map(function (p) { return h('div.kick', null, ART.who(p, p.on ? 'idle' : 'sleep'), h('span', null, p.name + (p.on ? '' : ', sin conexión')), h('button', { 'aria-label': 'Quitar a ' + p.name, onclick: function () { cmd('kick', { id: p.id }); } }, 'Quitar')); }), h('button.alt', { onclick: function () { cmd('reset'); } }, 'Poner las estrellas a cero')) : null, h('button.main', { onclick: shut }, 'Listo')];
     if (again) fill(tray.firstChild, kids); else sheet('setup', kids); setup = true; tray.firstChild.scrollTop = at;
   }
+  if (location.hash === '#instalar') { history.replaceState(null, '', location.pathname); if (APPLE && !HOMED) setTimeout(install, 300); }
   if (!session) home(); // la entrada se ve aunque aún no haya conexión
 })();
