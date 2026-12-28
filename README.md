@@ -152,7 +152,7 @@ El móvil se inclina, se agita y se balancea. Hace falta entrar por HTTPS: en `h
 | **Baile sincronizado** | Por parejas, moverse igual y a la vez | Bailar | 2 |
 | **Pulso de piedra** | Aguantar sin temblar mientras la tele pide cosas raras y dibuja el pulso | Quietud | 1 |
 | **El cable** | Llevar la anilla por el cable sin rozarlo | Inclinar | 1 |
-| **A ojo** | Clavar el ángulo que pide la tele, sin transportador | Inclinar | 1 |
+| **Ángulo perfecto** | Clavar el ángulo que pide la tele, sin transportador | Inclinar | 1 |
 | **Microgestos** | Una orden, dos segundos, y cada vez menos | Gestos | 1 |
 | **La bolera del salón** | Balancear el brazo y tirar los bolos, con efecto si lo ladeas | Balancear | 1 |
 | **La catana** | Uno ataca y el otro para el golpe justo a tiempo | Tajo | 2 |

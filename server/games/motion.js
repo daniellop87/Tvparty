@@ -212,7 +212,7 @@ export const wire = {
 };
 
 export const angle = {
-  id: 'angle', name: 'A ojo', min: 1, tag: 'Movimiento', kids: true,
+  id: 'angle', name: 'Ángulo perfecto', min: 1, tag: 'Movimiento', kids: true,
   pitch: 'La tele pide un ángulo y tú inclinas el móvil a ojo. Sin transportador.',
   how: ['Tumbado son cero grados. De pie, noventa.', 'Inclina el móvil hasta el ángulo que pide la tele.', 'Pulsa «Fijar» sin mover la muñeca. Gana quien más se acerque.'],
   async run(g) {

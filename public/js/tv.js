@@ -178,7 +178,7 @@
   function show(v) {
     clear(); view = v; need = v.need || []; done = v.done || []; risen = {};
     var g = game(v.game), clock = null, bar = null;
-    app.className = 'play t-' + v.type; app.style.setProperty('--a', g.color); app.style.setProperty('--p', '#ECEEF2');
+    app.className = 'play t-' + v.type + (v.type === 'intro' && v.page === 2 ? ' points' + (room.opts.host && room.opts.sound ? ' told' : '') : ''); app.style.setProperty('--a', g.color); app.style.setProperty('--p', '#ECEEF2');
     flood(null);
     if (v.timer) { bar = h('i'); clock = h('b.clock'); }
     fill(top, h('div.line', null, bar), v.type === 'between' ? h('b.gname.next', null, 'Después: ' + g.name) : ART.icon(g.id), v.type === 'between' ? null : h('b.gname', null, g.name), v.round ? rounds(v.round) : null, h('span.space'), clock, h('span.mini', null, info.code));
