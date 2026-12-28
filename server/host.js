@@ -165,6 +165,7 @@ export class Host {
     const lie = Object.keys(r.picks).find((o) => by(o) && r.picks[o].length); if (lie) return this.say('fooled', { a: N(by(lie)), b: N(pick(r.picks[lie])) });
     const run = !r.team && this.runs(right, wrong);
     if (!run && n > 2 && Date.now() - this.asked < 4500 / this.room.speed && !randomInt(3)) return this.say('quickall', {}, 2); if (run && n > 1) return this.say(run[0], { a: N(run[1]) }, 2);
+    if (v.swift?.length > 1 && !randomInt(3)) return this.say('quick', { a: N(v.swift[0].id) }, 2);
     if (r.team || n < 2) return this.say(right.length ? 'ok' : 'none', right.length ? { a: N(right[0]) } : {}, 2);
     if (!right.length) this.say('none', {}, 2); else if (n > 2 && right.length === 1) this.say('only', { a: N(right[0]) }, 2);
     else if (n > 2 && wrong.length === 1) this.say('flop', { a: N(wrong[0]) }, 2); else if (!wrong.length) this.say('all', {}, 2); else this.say('ok', { a: N(this.who(right)) }, 2);

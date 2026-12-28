@@ -54,7 +54,7 @@
     else if (page === 1) body = h('div', null, h('h2', null, 'Cómo se juega'), steps(true));
     else body = h('div.cards3', null, card('micro', 'En tu móvil', v.hand, 0), card('crown', 'Los puntos', v.pts, 1), card('star', 'Un consejo', v.tip, 2));
     fill(root, ART.rays(), h('div.intro.p' + page, null, page === 2 ? null : ART.icon(g.id), body), h('div.bfbar', null, v.short ? null : h('span.bdots', null, [0, 1, 2].map(function (i) { return h('i' + (i === page ? '.now' : i < page ? '.past' : '')); })), foot));
-    say('Pulsad «Entendido» en el móvil para empezar antes');
+    say('Para empezar antes: «Entendido» en los móviles, u OK en el mando de la tele');
     if (!page) late = setTimeout(function () { var i = root.querySelector('.intro .art'); if (!i) return; FX.ring(i, '#fff', 24); FX.burst(i, { n: 34, colors: ['#fff', INK, g.color], v: 62 }); }, 330); else SFX.play('move');
     return { stop: function () { clearTimeout(late); }, rt: function (m) { if (m.k === 'last') say('¿Todo claro? Empezamos enseguida'); } };
   };
