@@ -66,7 +66,7 @@ export class Stage {
     const full = () => { if (this.online.length && this.online.every((p) => ready.has(p.id))) { b.over = true; this.cur?.end(); } };
     const input = (p, v) => { if (v !== 'ok' || ready.has(p.id)) return; ready.add(p.id); this.pad(p, { type: 'brief', hand, pts, tip, ok: true }); this.tvRt({ k: 'done', ids: [...ready] }); full(); };
     this.pads({ type: 'brief', hand, pts, tip });
-    const read = (t) => 2200 + t.length * 78, times = short ? [8000] : [Math.max(6500, read(goal)) + this.room.host.extra(), read(this.def.how.join(' ')) + 2500, read(pts) + 5500];
+    const read = (t) => 2200 + t.length * 78, times = short ? [8000] : [Math.max(7200, read(goal) + 700) + this.room.host.extra(), read(this.def.how.join(' ')) + 2500, read(pts) + 5500];
     for (const [page, ms] of times.entries()) { this.tv({ ...view, page, need: this.online.map((p) => p.id), done: [...ready] }); await this.wait(ms, { input, presence: full }); if (b.over) break; }
     // Un respiro para quien siga leyendo en el móvil.
     if (!short && !b.over) { this.tvRt({ k: 'last' }); await this.wait(8000, { input, presence: full }); }
