@@ -109,6 +109,7 @@ export const LINES = {
   runaway: ['{a} se nos va. | Que alguien haga algo.', 'Hay quien juega a otra cosa. | ¿Le bajamos un poquito los humos?', 'Yo no digo que haya que tirarle tomates a quien va ganando. | Pero los tomates están ahí.', '<sigh> Qué paliza. | Bueno, aún queda.'],
   king: ['{a} viene de ganar. | Ya sabéis a por quién hay que ir.', 'Ojo, que {a} trae la corona puesta. | Se la podéis quitar.', 'La corona sigue en juego. | ¿Quién se atreve?', 'Quien ganó la última vez está muy tranquilo. | Demasiado.'],
   hurry: ['Queda poquito, ¿eh?', 'Se acaba… | se acaba…', '<breath> Cinco segundos. | Más o menos.', 'Yo que vosotros iría contestando.', 'Si alguien está esperando una señal, | es esta.', '¡Que cierro!'],
+  swift: ['{a} ya había contestado | cuando yo aún leía la pregunta.', 'Qué prisas, {a}. | Y encima, bien.', '¡{a}, qué dedo! | Eso son puntos extra.', 'El extra por rapidez va para {a}. | El resto, a desayunar mejor.', '{a} no piensa. | {a} dispara.', 'Hay quien acierta y hay quien acierta corriendo. | Miradlo en la tele.', 'Los puntos gordos, para quien no se lo piensa.', 'La rapidez cobra. | Y hoy, muy bien.'],
   quickall: ['¿Ya? | ¿Todos? | Pues sí que lo teníais claro.', 'Qué rapidez. | Me habéis pillado bebiendo agua.', 'Ni pensarlo, ¿eh? | A ver si es para bien.'],
   // Modalidades: chicas contra chicos, parejas contra parejas y en pareja.
   mode_free: ['Cada cual por su cuenta. | Sin aliados y sin excusas.', 'Volvemos al todos contra todos. | Mi favorito.'],
