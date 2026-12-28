@@ -224,8 +224,8 @@ export const tone = {
         ms: 40000, who: g.active.filter((p) => p !== star), tv: { type: 'quiz', star: star.id, mute: true, kicker: `¿Cómo lo dice ${star.name}?`, text, options }, others: { type: 'wait', title: truth.label, sub: `Di en voz alta: ${text}`, art: 'tone' },
         pad: { type: 'choice', title: `¿Cómo lo dice ${star.name}?`, options }, check: (p, v) => options.some((o) => o.id === v) && { v },
       });
-      const picks = picksOf(votes), right = picks[truth.id] || []; for (const id of right) g.award(by(g, id), 500); g.award(star, right.length * 250); fun.set(star.id, (fun.get(star.id) || 0) + right.length);
-      await g.show({ type: 'quiz', star: star.id, kicker: 'Lo decía…', text, options, reveal: { correct: [truth.id], picks } }, 4500, (p) => (p === star ? { type: 'wait', title: right.length ? `Te han pillado ${right.length}` : 'Nadie lo ha pillado', sub: `+${right.length * 250}`, ok: right.length > 0, bad: !right.length } : { type: 'wait', title: right.includes(p.id) ? '+500' : 'No era eso', sub: truth.label, ok: right.includes(p.id), bad: !right.includes(p.id) }));
+      const picks = picksOf(votes), right = picks[truth.id] || []; g.race(votes, (id) => right.includes(id), { base: 300, top: 300 }); g.award(star, right.length * 250); fun.set(star.id, (fun.get(star.id) || 0) + right.length);
+      await g.show({ type: 'quiz', star: star.id, kicker: 'Lo decía…', text, options, reveal: { correct: [truth.id], picks } }, 4500, (p) => (p === star ? { type: 'wait', title: right.length ? `Te han pillado ${right.length}` : 'Nadie lo ha pillado', sub: `+${right.length * 250}`, ok: right.length > 0, bad: !right.length } : { type: 'wait', title: right.includes(p.id) ? '¡Buen oído!' : 'No era eso', sub: truth.label, ok: right.includes(p.id), bad: !right.includes(p.id) }));
       if (r % 4 === 3 && r < n - 1) await g.board();
     }
     const [id, v] = [...fun].sort((a, b) => b[1] - a[1])[0] || []; if (v > 1) g.medal(by(g, id), 'Mejor interpretación', `${v} personas le han pillado el tono`, 'tone');

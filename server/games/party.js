@@ -73,7 +73,8 @@ export const order = {
         ms: g.kids ? 45000 : 32000, tv: { type: 'order4', q: s.q, items }, pad: { type: 'order', title: s.q, items },
         check: (p, v) => { if (!Array.isArray(v) || v.length !== 4) return; const n = v.map((x) => items.findIndex((i) => i.id === x)); return new Set(n).size === 4 && !n.includes(-1) && { v: v.map((x) => +x.slice(1)) }; },
       });
-      const res = [...got].map(([id, a]) => { const n = good(a.v), pts = n * 100 + (n === 6 ? 200 + Math.round(a.left * 200) : 0); g.award(by(g, id), pts); return { id, n, pts }; }).sort((a, b) => b.pts - a.pts);
+      const res = [...got].map(([id, a]) => { const n = good(a.v), pts = n * 100; if (n < 6) g.award(by(g, id), pts); return { id, n, pts }; });
+      const quick = g.race(got, (_, a) => good(a.v) === 6, { base: 700, top: 500 }); for (const x of res) x.pts = quick.get(x.id) ?? x.pts; res.sort((a, b) => b.pts - a.pts);
       await g.show({ type: 'order4', q: s.q, items: all.map((x) => ({ id: 'i' + x.id, label: x.label, shown: x.shown })), res, over: true }, 6500, (p) => { const x = res.find((q) => q.id === p.id); return { type: 'wait', title: !x ? 'Sin respuesta' : x.n === 6 ? '¡Clavado!' : `${x.n} de 6 parejas`, sub: x ? `+${x.pts}` : '', ok: x?.n === 6, bad: !x || x.n < 3 }; });
       if (r % 2 && r < sets.length - 1) await g.board();
     }
@@ -92,7 +93,7 @@ export const zoom = {
       const opts = shuffle([name, ...shuffle(PICTOS.filter((x) => x[1] !== name)).slice(0, 3).map((x) => x[1])]).map((label, i) => ({ id: MARKS[i], mark: i, label })), right = opts.find((o) => o.label === name).id;
       const at = 2 * int(0, spots.length / 2 - 1), v = { type: 'zoom', icon, x: spots[at], y: spots[at + 1], options: opts };
       const got = await g.ask({ ms: g.kids ? 22000 : 16000, tv: v, pad: { type: 'choice', title: '¿Qué es?', options: opts }, check: (p, x) => opts.some((o) => o.id === x) && { v: x } });
-      for (const [id, a] of got) if (a.v === right) g.award(by(g, id), 300 + 700 * a.left);
+      g.race(got, (id, a) => a.v === right);
       await g.show({ ...v, need: undefined, done: undefined, name, reveal: { correct: [right], picks: picksOf(got) } }, 3800, (p) => { const a = got.get(p.id); return { type: 'wait', title: a?.v === right ? `+${g.gains.get(p.id) || 0}` : a ? 'No era eso' : 'Sin respuesta', sub: name, ok: a?.v === right, bad: a?.v !== right }; });
       g.gains.clear(); if (r % 3 === 2 && r < list.length - 1) await g.board();
     }
@@ -151,9 +152,9 @@ export const whosaid = {
           ms: 20000, who: g.active.filter((p) => p !== author), tv: { type: 'quiz', kicker: '¿De quién es?', text, options: opts }, others: { type: 'wait', title: 'Es la tuya', sub: 'Pon cara de póquer' },
           pad: (p) => ({ type: 'choice', title: text, options: opts.filter((o) => o.id !== p.id) }), check: (p, v) => v !== p.id && opts.some((o) => o.id === v) && { v },
         });
-        const picks = picksOf(votes); for (const p of picks[id] || []) g.award(by(g, p), 500);
+        const picks = picksOf(votes); g.race(votes, (_, a) => a.v === id, { base: 300, top: 300 });
         g.award(author, 150 * [...votes.values()].filter((x) => x.v !== id).length);
-        await g.show({ type: 'quiz', kicker: 'Lo ha dicho…', text, options: opts, reveal: { correct: [id], picks } }, 4500, (p) => (p === author ? { type: 'wait', title: 'Te han visto', sub: `${(picks[id] || []).length} han acertado` } : { type: 'wait', title: votes.get(p.id)?.v === id ? '+500' : 'No era', sub: `Era de ${author.name}`, ok: votes.get(p.id)?.v === id, bad: votes.get(p.id)?.v !== id }));
+        await g.show({ type: 'quiz', kicker: 'Lo ha dicho…', text, options: opts, reveal: { correct: [id], picks } }, 4500, (p) => (p === author ? { type: 'wait', title: 'Te han visto', sub: `${(picks[id] || []).length} han acertado` } : { type: 'wait', title: votes.get(p.id)?.v === id ? '¡Le has pillado!' : 'No era', sub: `Era de ${author.name}`, ok: votes.get(p.id)?.v === id, bad: votes.get(p.id)?.v !== id }));
       }
       await g.board();
     }
@@ -172,8 +173,8 @@ export const knowme = {
       const text = q.replace('{a}', star.name), options = opts.map((label, i) => ({ id: MARKS[i], mark: i, label })), tv = { type: 'quiz', kicker: `Sobre ${star.name}`, text, options };
       const got = await g.ask({ ms: 25000, tv, pad: (p) => ({ type: 'choice', title: p === star ? `${text} Di la verdad.` : text, options }), check: (p, v) => options.some((o) => o.id === v) && { v } });
       const truth = got.get(star.id)?.v; if (!truth) { await g.show({ type: 'big', ids: [star.id], title: `${star.name} no suelta prenda`, sub: 'Pasamos a la siguiente' }, 2500); continue; }
-      got.delete(star.id); const picks = picksOf(got), right = (picks[truth] || []).length; for (const id of picks[truth] || []) g.award(by(g, id), 500); g.award(star, right * 200);
-      await g.show({ ...tv, need: undefined, done: undefined, kicker: `${star.name} ha dicho…`, reveal: { correct: [truth], picks } }, 4500, (p) => (p === star ? { type: 'wait', title: right ? `Te conocen ${right}` : 'Nadie te conoce', sub: `+${right * 200}`, ok: right > 0 } : { type: 'wait', title: got.get(p.id)?.v === truth ? '+500' : 'Pues no', ok: got.get(p.id)?.v === truth, bad: got.get(p.id)?.v !== truth }));
+      got.delete(star.id); const picks = picksOf(got), right = (picks[truth] || []).length; g.race(got, (_, a) => a.v === truth, { base: 300, top: 300 }); g.award(star, right * 200);
+      await g.show({ ...tv, need: undefined, done: undefined, kicker: `${star.name} ha dicho…`, reveal: { correct: [truth], picks } }, 4500, (p) => (p === star ? { type: 'wait', title: right ? `Te conocen ${right}` : 'Nadie te conoce', sub: `+${right * 200}`, ok: right > 0 } : { type: 'wait', title: got.get(p.id)?.v === truth ? '¡Le conoces!' : 'Pues no', ok: got.get(p.id)?.v === truth, bad: got.get(p.id)?.v !== truth }));
       if (r % 3 === 2 && r < qs.length - 1) await g.board();
     }
   },

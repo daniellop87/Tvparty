@@ -46,7 +46,7 @@ const base = (field, bodies, extra) => ({ type: 'arena', field, ents: bodies.map
 export const sumo = {
   id: 'sumo', name: 'Sumo', min: 2, tag: 'Acción', kids: true,
   pitch: 'Echa a los demás de la isla a empujones. ¡Y se encoge!',
-  how: ['El móvil es un joystick: arrastra el dedo.', 'Coge carrerilla y empuja a los demás fuera.', 'La isla se hace pequeña. El último en pie gana.'],
+  how: ['El móvil es un joystick: arrastra el dedo.', 'Coge carrerilla y empuja a los demás fuera.', 'La isla se hace pequeña. Gana quien quede en pie.'],
   async run(g) {
     const n = g.len(2, 4, 6);
     for (let r = 0; r < n; r++) {
@@ -193,7 +193,7 @@ export const soccer = {
 export const stars = {
   id: 'stars', name: 'Lluvia de estrellas', min: 1, tag: 'Acción', kids: true,
   pitch: 'Atrapa lo que brilla y esquiva las bombas.',
-  how: ['Mueve el dedo a izquierda y derecha.', 'Estrella 1 punto, diamante 3.', 'Las bombas te quitan 2 y te dejan mareado un momento.'],
+  how: ['Mueve el dedo a izquierda y derecha.', 'Coge estrellas. Y los diamantes, que valen por tres.', 'Esquiva las bombas: te quitan puntos y te marean un momento.'],
   async run(g) {
     const n = g.len(1, 2, 3);
     for (let r = 0; r < n; r++) {

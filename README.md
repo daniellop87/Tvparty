@@ -23,7 +23,13 @@ npm start
 
 Usa la IP del servidor y no `localhost`: el QR lleva a la misma dirección que has abierto en la tele.
 
-### Que se actualice solo
+### Explicación y puntos por rapidez
+
+Al entrar en un juego, la tele lo explica en tres pantallas (de qué va, cómo se juega y cómo se puntúa) y el presentador las lee. Se pasa cuando todos pulsan «Entendido», cuando quien manda pulsa «Empezar ya» o con el OK del mando de la tele. Si toda la mesa ya lo ha visto esa noche, sale solo un resumen. Las reglas siguen a mano en el menú del móvil, en «Cómo se juega». Los textos están en `server/content/guide.js`.
+
+En los juegos de contestar, acertar da una parte fija y el resto depende del tiempo. La tele enseña lo que ha tardado cada persona, y se descuenta el retardo de su conexión para que no pierda quien tiene peor wifi.
+
+## Que se actualice solo
 
 No hay que instalar nada más: lo hace la propia aplicación, con Docker o sin él.
 

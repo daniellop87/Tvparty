@@ -1,5 +1,6 @@
 (function () {
   'use strict';
+  var briefed = false; // lo último fue la explicación: si se salta, el presentador se calla
   var h = TP.h, fill = TP.fill, $ = function (id) { return document.getElementById(id); };
   var app = $('app'), top = $('top'), scene = $('scene'), bars = $('bars'), floodEl = $('flood');
   var info = null, room = null, view = null, current = null, stopTimer = null, known = {}, risen = {};
@@ -201,7 +202,7 @@
   function sound(v) {
     var g = game(v.game), key = MOMENT[v.type] || (v.type !== 'intro' && (g.id in SILENT || g.tag === 'Música') ? null : g.id);
     SFX.music(key); SFX.hurry(1); SFX.calm(!MOMENT[v.type] && (v.reveal || v.type === 'board')); // al dar la respuesta baja, y vuelve con la siguiente
-    if (v.type === 'intro' || v.type === 'pulse' && v.state === 'play' || v.type === 'listen' && !v.reveal) SFX.hush(); // cuando hay que escuchar, nadie habla
+    if (v.type === 'intro' || briefed || v.type === 'pulse' && v.state === 'play' || v.type === 'listen' && !v.reveal) SFX.hush(); briefed = v.type === 'intro'; // cuando hay que escuchar, nadie habla
     if (v.type === 'awards' || v.type === 'final') SFX.flush(); // lo que quedaba por decir ya es viejo
   }
   function rounds(r) { var l = []; for (var i = 1; i <= r[1]; i++) l.push(h('i' + (i < r[0] ? '.past' : i === r[0] ? '.now' : ''))); return h('span.rounds', { 'aria-label': 'Ronda ' + r[0] + ' de ' + r[1] }, l); }
@@ -213,6 +214,8 @@
     var all = list.map(function (x) { return Number(x.score) || 0; }), hi = Math.max.apply(null, all), lo = Math.min.apply(null, all), mine = Number(p.score) || 0;
     return hi === lo ? 'idle' : mine === hi ? (room.phase === 'final' ? 'happy' : 'smug') : mine === lo && list.length > 2 ? 'sad' : 'idle';
   }
+  /** Lo que ha tardado quien ha acertado; en dorado, quien lo hizo antes. */
+  function swift(id) { var l = room.phase === 'game' && view && view.swift || [], x = l.filter(function (q) { return q.id === id; })[0]; return x ? h('span.swf' + (l[0] === x && l.length > 1 ? '.one' : ''), null, x.s + ' s') : null; }
   function drawBars() {
     if (!room || !info) return;
     var lobby = room.phase === 'lobby', list = lobby ? room.players : room.players.filter(function (p) { return !p.gone && (!room.playing || room.playing.indexOf(p.id) >= 0); });
@@ -223,7 +226,7 @@
       var note = !p.on ? 'sin conexión' : lobby || room.phase === 'final' ? (p.stars ? p.stars + (p.stars === 1 ? ' estrella' : ' estrellas') : p.id === room.vip ? 'elige el juego' : 'dentro') : String(p.score), g1 = group[p.id], mate = crews && room.opts.mode === 'pairs' && p.mate && P(p.mate);
       if (crews && p.on) note = room.opts.mode === 'sexes' ? ['Chicas', 'Chicos'][g1] || 'elige bando' : mate ? 'con ' + mate.name : 'busca pareja';
       return h('div.pl' + (up ? '.up' : '') + (fresh ? '.fresh' : '') + (wait ? '.wait' : '') + (p.on ? '' : '.off') + (lobby && p.id === room.vip ? '.vip' : '') + (crews ? (g1 == null ? '.loose' : '.g' + g1 % 5) + (i && g1 !== group[list[i - 1].id] ? '.cut' : '') : ''), null,
-        tag(p.id, ART.who(p, !p.on ? 'sleep' : up ? 'happy' : lobby ? 'smile' : wait ? 'think' : temper(p, list), '', wait ? [0, -1] : null)), p.fx && !lobby ? h('span.aura', null, p.fx.map(function (k) { return ART.icon(k); })) : null, p.bag && !lobby ? h('span.sack', null, p.bag) : null, h('b', null, p.name), h('small', null, note));
+        tag(p.id, ART.who(p, !p.on ? 'sleep' : up ? 'happy' : lobby ? 'smile' : wait ? 'think' : temper(p, list), '', wait ? [0, -1] : null)), p.fx && !lobby ? h('span.aura', null, p.fx.map(function (k) { return ART.icon(k); })) : null, p.bag && !lobby ? h('span.sack', null, p.bag) : null, swift(p.id), h('b', null, p.name), h('small', null, note));
     });
     if (lobby) for (var i = list.length; i < info.max; i++) out.push(h('div.pl.free', null, h('i')));
     fill(bars, out);
@@ -296,7 +299,8 @@
       e.preventDefault();
       var i = info.games.indexOf(game(room.selected)) + step;
       if (i >= 0 && i < info.games.length) { SFX.play('move'); cmd('select', { game: info.games[i].id }); }
-    } else if (room.phase === 'final' && ok) cmd(room.marathon ? 'skip' : 'lobby');
+    } else if (room.phase === 'game' && ok && view && view.type === 'intro') { e.preventDefault(); if (was) cmd('skip'); }
+    else if (room.phase === 'final' && ok) cmd(room.marathon ? 'skip' : 'lobby');
   });
   if (navigator.wakeLock) { var keep = function () { if (!document.hidden) navigator.wakeLock.request('screen').catch(function () {}); }; keep(); document.addEventListener('visibilitychange', keep); }
 })();

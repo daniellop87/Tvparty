@@ -4,7 +4,7 @@ import { teamsOf, sideWon, crewWins } from './crew.js';
 
 const num = (v, a, b) => (typeof v === 'number' && Number.isFinite(v) ? clamp(v, a, b) : 0), r2 = (x) => Math.round(x * 100) / 100, obj = (v) => v && typeof v === 'object', on = (p) => p.connected && !p.gone;
 /** Un golpe de muñeca: fuerza de 0 a 1 y ladeo de -1 a 1. */
-const hit = (v) => (obj(v) && typeof v.swing === 'number' ? { f: num(v.swing, 0, 1), x: num(v.x, -1, 1) } : null);
+const hit = (v) => (obj(v) && typeof v.swing === 'number' ? { f: num(v.swing, 0, 1), x: num(v.x, -1, 1), ago: num(v.ago || 0, 0, 160) } : null); // `ago`: lo que ha tardado el móvil en medir el golpe
 
 const GESTURES = {
   shake: ['¡Agita!', (s) => s.e > 7], down: ['¡Boca abajo!', (s) => s.z < -0.7], stand: ['¡De pie!', (s) => s.y > 0.78], head: ['¡Del revés!', (s) => s.y < -0.65],
@@ -15,17 +15,17 @@ export const micro = {
   pitch: 'Una orden, dos segundos. Luego otra, y menos segundos. ¿Hasta dónde llegas?',
   how: ['La tele da una orden: agita, boca abajo, de pie…', 'Hazla con el móvil antes de que se acabe el tiempo.', 'Cada vez va más rápido. Tienes tres vidas.'],
   async run(g) {
-    const st = g.active.map((p) => ({ p, x: 0, y: 0, z: 1, e: 0, g: null, lives: 3, n: 0, hold: 0, ok: false })), of = new Map(st.map((s) => [s.p, s])), view = { type: 'micro', ids: st.map((s) => s.p.id), l: st.map(() => 3), g: null, say: 'Preparad la muñeca', turn: 0 }, pad = { type: 'motion', kind: 'gesture', art: 'micro', hint: 'Mira la tele', list: Object.entries(GESTURES).map(([k, [t]]) => [k, t]) };
+    const st = g.active.map((p) => ({ p, x: 0, y: 0, z: 1, e: 0, g: null, lives: 3, n: 0, q: 0, hold: 0, ok: false })), of = new Map(st.map((s) => [s.p, s])), view = { type: 'micro', ids: st.map((s) => s.p.id), l: st.map(() => 3), g: null, say: 'Preparad la muñeca', turn: 0 }, pad = { type: 'motion', kind: 'gesture', art: 'micro', hint: 'Mira la tele', list: Object.entries(GESTURES).map(([k, [t]]) => [k, t]) };
     await g.countdown(view, { ...pad, wait: true }); g.pads(pad); g.tv(view); let k = null, left = 1, len = 0, turn = 0, rest = true, last = null; const max = g.len(18, 26, 40);
-    await g.live({ ms: 240000, hz: 15, input: (p, v) => { const s = of.get(p); if (!s || !obj(v)) return; if (typeof v.g === 'string') { s.g = v.g; return; } s.x = num(v.x, -1, 1); s.y = num(v.y, -1, 1); s.z = num(v.z, -1, 1); s.e = num(v.e, 0, 40); },
+    await g.live({ ms: 240000, hz: 20, input: (p, v) => { const s = of.get(p); if (!s || !obj(v)) return; if (typeof v.g === 'string') { s.g = v.g; return; } s.x = num(v.x, -1, 1); s.y = num(v.y, -1, 1); s.z = num(v.z, -1, 1); s.e = num(v.e, 0, 40); },
       tick: (dt) => {
         left -= dt; const live = st.filter((s) => s.lives && on(s.p));
-        if (!rest) for (const s of live) { if (s.ok) continue; const yes = s.g ? s.g === k : GESTURES[k][1](s); s.hold = yes ? s.hold + dt : 0; if (s.g || s.hold > (k === 'still' ? 0.6 : 0.18)) { s.ok = yes; if (yes) { s.n++; g.tvRt({ k: 'ok', id: s.p.id }); g.padRt(s.p, { k: 'good' }); } else s.g = null; } }
+        if (!rest) for (const s of live) { if (s.ok) continue; const yes = s.g ? s.g === k : GESTURES[k][1](s); s.hold = yes ? s.hold + dt : 0; if (s.g || s.hold > (k === 'still' ? 0.6 : 0.18)) { s.ok = yes; if (yes) { s.n++; s.q += clamp(left / len, 0, 1); g.tvRt({ k: 'ok', id: s.p.id }); g.padRt(s.p, { k: 'good' }); } else s.g = null; } }
         if (left > 0) return;
         if (!rest) { for (const [i, s] of st.entries()) if (s.lives && !s.ok) { s.lives--; view.l[i] = s.lives; g.tvRt({ k: 'miss', id: s.p.id, l: s.lives }); if (s.lives) g.padRt(s.p, { k: 'no', m: `Te quedan ${s.lives}` }); else g.pad(s.p, { type: 'wait', title: 'Fuera', sub: `${s.n} gestos seguidos de vértigo`, bad: true, buzz: true }); } rest = true; left = Math.max(0.35, 0.8 - turn * 0.02); const up = st.filter((s) => s.lives && on(s.p)).length; return !up || (st.length > 1 && up < 2) || turn >= max; }
         k = sample(Object.keys(GESTURES).filter((x) => x !== last)); last = k; turn++; rest = false; len = left = Math.max(g.kids ? 1.7 : 1.15, (g.kids ? 3.6 : 2.9) - turn * 0.09); for (const s of st) { s.ok = false; s.hold = 0; s.g = null; } view.turn = turn; view.g = k; view.say = GESTURES[k][0]; g.tvRt({ k: 'do', g: k, m: view.say, ms: Math.round(len * 1000 / g.room.speed), n: turn }); for (const s of live) g.padRt(s.p, { k: 'do', m: view.say });
       } });
-    const v = (s) => s.lives * 1000 + s.n, l = rankBy(st.filter((s) => !s.p.gone), (s) => -v(s)); if (st.length === 1) g.award(st[0].p, Math.min(1000, st[0].n * 40)); else g.awardRank(l.map((q) => q.map((s) => s.p))); const w = l[0]?.map((s) => s.p) || [];
+    const v = (s) => s.lives * 1000 + s.n + s.q / 1000, l = rankBy(st.filter((s) => !s.p.gone), (s) => -v(s)); if (st.length === 1) g.award(st[0].p, Math.min(1000, st[0].n * 40)); else g.awardRank(l.map((q) => q.map((s) => s.p))); const w = l[0]?.map((s) => s.p) || [];
     await g.show({ ...view, g: null, say: 'Se acabó', n: st.map((s) => s.n), win: w[0]?.id, over: true }, 4000, (p) => ({ type: 'wait', title: w.includes(p) ? '¡Muñeca de campeonato!' : `${of.get(p)?.n || 0} gestos`, sub: 'Mira la tele', ok: w.includes(p) })); await g.board();
   },
 };
@@ -70,8 +70,8 @@ export const katana = {
       g.pads((p) => { const d = of.get(p); return d ? { type: 'motion', kind: 'swing', art: d.a === p ? 'katana' : 'shield', hint: d.a === p ? 'Baja el tajo cuando quieras' : 'Levanta el móvil para pararlo', grip: true } : { type: 'wait', title: 'Esta la miras', sub: 'Y a distancia' }; }); g.tv({ ...view, state: 'play' }, 9000);
       const end = (d, res) => { d.res = res; g.tvRt({ k: 'cut', i: duel.indexOf(d), res }); const won = res === 'hit' || res === 'early' ? d.a : d.b; g.award(won, 500); if (res === 'block') g.award(won, 200); for (const p of [d.a, d.b]) g.pad(p, { type: 'wait', title: { hit: p === d.a ? '¡Tajo limpio!' : 'En toda la frente', block: p === d.b ? '¡Parada!' : 'Te la han parado', early: p === d.b ? 'Has parado el aire' : 'Se ha asustado', slow: p === d.a ? 'Te has dormido' : 'Ni se ha atrevido' }[res], sub: 'Mira la tele', ok: p === won, bad: p !== won }); };
       await g.live({ ms: 9000, hz: 20,
-        input: (p, v) => { const d = of.get(p); if (!d || d.res || !hit(v)) return; const t = performance.now(); if (p === d.a) { if (!d.t) { d.t = t; g.tvRt({ k: 'swing', i: duel.indexOf(d) }); } } else if (!d.t) end(d, 'early'); else end(d, (t - d.t) * g.room.speed < 700 ? 'block' : 'hit'); },
-        tick: () => { for (const d of duel) if (!d.res && (!on(d.a) || !on(d.b))) d.res = 'none'; else if (!d.res && d.t && (performance.now() - d.t) * g.room.speed > 750) end(d, 'hit'); return duel.every((d) => d.res); } });
+        input: (p, v) => { const d = of.get(p); if (!d || d.res || !hit(v)) return; const t = g.when(p, false) - hit(v).ago; if (p === d.a) { if (!d.t) { d.t = t; g.tvRt({ k: 'swing', i: duel.indexOf(d) }); } } else if (!d.t) end(d, 'early'); else end(d, (t - d.t) * g.room.speed < 700 ? 'block' : 'hit'); },
+        tick: () => { for (const d of duel) if (!d.res && (!on(d.a) || !on(d.b))) d.res = 'none'; else if (!d.res && d.t && (performance.now() - d.t - 2 * g.lag(d.b, false)) * g.room.speed > 750) end(d, 'hit'); return duel.every((d) => d.res); } });
       for (const d of duel) if (!d.res) end(d, 'slow'); await g.show({ ...view, state: 'end', res: duel.map((d) => d.res), over: true }, 3400); if (r % 2 || r === n - 1) await g.board(3500);
     }
   },
@@ -89,8 +89,8 @@ export const tennis = {
       let t = serve, flight = g.kids ? 2.5 : 2.1, who = next(t), rally = 0, at = 0, time = 0, lost = -1, why = ''; if (!who) break; const tried = new Map();
       g.pads((p) => ({ type: 'motion', kind: 'swing', art: 'tennis', team: team.get(p.id), hint: 'Prepara la raqueta', grip: true })); g.tv(view); const go = () => { at = time + flight; view.to = who.id; view.side = t; g.tvRt({ k: 'fly', side: t, id: who.id, ms: Math.round(flight * 1000 / g.room.speed), n: rally }); for (const p of g.active) g.padRt(p, { k: 'do', m: p === who ? '¡Tuya!' : `Va para ${who.name}`, me: p === who }); }; go();
       await g.live({ ms: 60000, hz: 30,
-        input: (p, v) => { const h = hit(v); if (!h || p !== who || lost >= 0) return; const off = time - at; if (off < -0.75) return; if (off < -0.34) { if (tried.get(p) === rally) return; tried.set(p, rally); return g.padRt(p, { k: 'no', m: '¡Muy pronto! Dale otra vez' }); } g.award(p, 60 + (Math.abs(off) < 0.1 ? 40 : 0)); rally++; g.tvRt({ k: 'pock', id: p.id, good: Math.abs(off) < 0.1 }); g.padRt(p, { k: 'good' }); t = 1 - t; who = next(t); flight = Math.max(g.kids ? 1.1 : 0.85, flight * 0.92); if (!who) { lost = t; return; } go(); },
-        tick: (dt) => { time += dt; if (lost < 0 && time > at + 0.36) { lost = t; why = who.name; } return lost >= 0; } });
+        input: (p, v) => { const h = hit(v); if (!h || p !== who || lost >= 0) return; const off = time - at - (g.lag(p) + h.ago) * g.room.speed / 1000; if (off < -0.75) return; if (off < -0.34) { if (tried.get(p) === rally) return; tried.set(p, rally); return g.padRt(p, { k: 'no', m: '¡Muy pronto! Dale otra vez' }); } g.award(p, 60 + (Math.abs(off) < 0.1 ? 40 : 0)); rally++; g.tvRt({ k: 'pock', id: p.id, good: Math.abs(off) < 0.1 }); g.padRt(p, { k: 'good' }); t = 1 - t; who = next(t); flight = Math.max(g.kids ? 1.1 : 0.85, flight * 0.92); if (!who) { lost = t; return; } go(); },
+        tick: (dt) => { time += dt; if (lost < 0 && time > at + 0.36 + (who ? g.lag(who) * g.room.speed / 1000 : 0)) { lost = t; why = who.name; } return lost >= 0; } });
       if (lost < 0) break; score[1 - lost]++; serve = lost; for (const p of crew[1 - lost]) g.award(p, 150); await g.show({ ...view, point: 1 - lost, rally, miss: why }, 2600, (p) => ({ type: 'wait', title: team.get(p.id) === lost ? (why === p.name ? 'Se te ha escapado' : 'Punto en contra') : '¡Punto!', sub: `${score[0]} – ${score[1]}`, ok: team.get(p.id) !== lost, team: team.get(p.id) }));
     }
     const win = score[0] === score[1] ? -1 : score[0] > score[1] ? 0 : 1; sideWon(g, win); if (win >= 0) for (const p of crew[win]) g.award(p, 400);
@@ -109,7 +109,7 @@ export const fishing = {
     const tell = (s, w, x) => { view.kg = st.map((q) => q.kg); g.tvRt({ k: 'f', id: s.p.id, s: w, kg: s.kg, ...x }); };
     await g.live({ ms, hz: 20,
       input: (p, v) => { const s = of.get(p); if (!s || !hit(v) || s.s === 'rest') return; if (s.s === 'bite') { const [name, kg] = s.fish; s.kg += kg; s.n++; s.best = Math.max(s.best, kg); g.padRt(p, { k: kg ? 'good' : 'no', m: kg ? `¡${name}! ${kg} kg` : `${name}. Vaya` }); tell(s, 'catch', { m: name, w: kg }); } else { g.padRt(p, { k: 'no', m: 'Lo has asustado' }); tell(s, 'scare'); } s.s = 'rest'; s.left = 1.6; },
-      tick: (dt) => { for (const s of st) { if (!on(s.p) || (s.left -= dt) > 0) continue; if (s.s === 'rest') { again(s); tell(s, 'wait'); g.padRt(s.p, { k: 'do', m: 'Quieto, que los asustas', calm: true }); } else if (s.s === 'bite') { g.padRt(s.p, { k: 'no', m: 'Se ha escapado' }); tell(s, 'gone'); s.s = 'rest'; s.left = 1; } else if (s.nib-- > 0) { s.left = rnd(1, 2.6); g.padRt(s.p, { k: 'nibble' }); tell(s, 'nibble'); } else { s.s = 'bite'; s.fish = sample(FISH.slice(randomSkew())); s.left = g.kids ? 1.4 : Math.max(0.75, 1.2 - s.fish[1] * 0.05); g.padRt(s.p, { k: 'bite' }); tell(s, 'bite'); } } } });
+      tick: (dt) => { for (const s of st) { if (!on(s.p) || (s.left -= dt) > 0) continue; if (s.s === 'rest') { again(s); tell(s, 'wait'); g.padRt(s.p, { k: 'do', m: 'Quieto, que los asustas', calm: true }); } else if (s.s === 'bite') { g.padRt(s.p, { k: 'no', m: 'Se ha escapado' }); tell(s, 'gone'); s.s = 'rest'; s.left = 1; } else if (s.nib-- > 0) { s.left = rnd(1, 2.6); g.padRt(s.p, { k: 'nibble' }); tell(s, 'nibble'); } else { s.s = 'bite'; s.fish = sample(FISH.slice(randomSkew())); s.left = g.kids ? 1.4 : Math.max(0.75, 1.2 - s.fish[1] * 0.05); s.left += 2 * g.lag(s.p, false) * g.room.speed / 1000; g.padRt(s.p, { k: 'bite' }); tell(s, 'bite'); } } } });
     if (st.length === 1) g.award(st[0].p, Math.min(1000, st[0].kg * 40)); else g.awardRank(rankBy(st.filter((s) => s.kg && !s.p.gone), (s) => -s.kg).map((l) => l.map((s) => s.p))); const hi = Math.max(...st.map((s) => s.kg));
     await g.show({ ...view, kg: st.map((s) => s.kg), over: true, win: hi ? st.find((s) => s.kg === hi).p.id : undefined }, 4000, (p) => ({ type: 'wait', title: `${of.get(p)?.kg || 0} kilos`, sub: of.get(p)?.kg === hi && hi ? 'Hoy cenamos pescado' : 'Se te veía con hambre', ok: !!hi && of.get(p)?.kg === hi })); await g.board();
   },
@@ -125,7 +125,7 @@ export const marbles = {
     for (let r = 0; r < n; r++) {
       g.round = [r + 1, n]; let c; do c = int(1, 6); while (c === was); was = c; g.pads({ type: 'motion', kind: 'marbles', art: 'marbles', n: c, hint: 'Ladéala despacio' }); g.tv({ type: 'marbles' }, 13000); await g.wait(13000);
       const got = await g.ask({ ms: 10000, tv: { type: 'marbles', ask: true }, pad: { type: 'choice', title: '¿Cuántas había?', options }, check: (p, v) => (options.some((o) => o.id === v) ? { v: +v } : null) });
-      const off = (id) => Math.abs(got.get(id).v - c); for (const p of g.active) if (got.has(p.id)) g.award(p, [600, 200][off(p.id)] || 0); const good = [...got.keys()].filter((id) => !off(id));
+      const off = (id) => Math.abs(got.get(id).v - c); for (const p of g.active) if (got.has(p.id) && off(p.id) === 1) g.award(p, 150); g.race(got, (id) => !off(id), { base: 400, top: 300 }); const good = [...got.keys()].filter((id) => !off(id));
       await g.show({ type: 'marbles', n: c, says: [...got].map(([id, a]) => [id, a.v]), good, over: true }, 4800, (p) => ({ type: 'wait', title: good.includes(p.id) ? '¡Oído de murciélago!' : `Había ${c}`, sub: 'Mira la tele', ok: good.includes(p.id) }));
     }
     g.round = null; await g.board();

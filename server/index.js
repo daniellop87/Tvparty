@@ -126,12 +126,20 @@ export function createServer({ speed = 1, voice = null, settings = null, news = 
 
   const wss = new WebSocketServer({ server, path: '/ws', maxPayload: 32 * 1024 });
   wss.on('connection', (ws, req) => {
-    ws.alive = true;
-    ws.on('pong', () => { ws.alive = true; });
+    ws.alive = true; let trips = [], asked = 0;
+    ws.on('pong', () => { // lo que tarda un mensaje en llegar: la mitad del mejor viaje de los últimos
+      ws.alive = true; if (!asked) return; trips = [...trips.slice(-4), performance.now() - asked]; asked = 0;
+      const was = conn.lag; conn.lag = Math.min(250, Math.min(...trips) / 2); if (Math.abs(was - conn.lag) > 4) conn.send({ t: 'lag', ms: Math.round(conn.lag * 2) });
+    });
+    ws.probe = () => { if (ws.readyState === 1) { asked = performance.now(); ws.ping(); } };
     ws.on('error', () => {});
     const conn = {
-      room: null, player: null, tv: false, budget: 200,
-      send: (m) => { if (ws.readyState === 1) ws.send(JSON.stringify(m)); },
+      room: null, player: null, tv: false, budget: 200, lag: 0,
+      send: (m) => {
+        if (ws.readyState !== 1) return;
+        if (ws.bufferedAmount > 16384 && m.t === 'rt' && (m.k === 's' || m.k === 'f' || m.k === 'at')) return; // con la red atascada, mejor saltarse posiciones que ir con retraso
+        ws.send(JSON.stringify(m));
+      },
       close: () => ws.close(),
       joinInfo: (code) => {
         const base = baseUrl(req, server.address()?.port, settings?.url), url = `${base}/j/${code}`;
@@ -150,6 +158,7 @@ export function createServer({ speed = 1, voice = null, settings = null, news = 
   });
 
   const budget = setInterval(() => { for (const ws of wss.clients) if (ws.conn) ws.conn.budget = Math.min(200, ws.conn.budget + 100); }, 1000);
+  const probe = setInterval(() => { for (const ws of wss.clients) ws.probe?.(); }, 2500);
   const beat = setInterval(() => {
     for (const ws of wss.clients) {
       if (!ws.alive) { ws.terminate(); continue; }
@@ -157,7 +166,7 @@ export function createServer({ speed = 1, voice = null, settings = null, news = 
     }
     hub.sweep();
   }, 10000);
-  server.on('close', () => { clearInterval(beat); clearInterval(budget); });
+  server.on('close', () => { clearInterval(beat); clearInterval(probe); clearInterval(budget); });
   return { server, wss, hub };
 }
 

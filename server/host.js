@@ -2,6 +2,7 @@
 // Con ElevenLabs la voz se graba al momento; sin él, habla la síntesis del navegador de la tele.
 import { randomInt } from 'node:crypto';
 import { LINES } from './content/host.js';
+import { GUIDE } from './content/guide.js';
 import { BANTER } from './content/banter.js';
 import { cut, plain, split } from './pieces.js';
 import { aloud, QUESTIONS, solution, SOLUTIONS } from './content/spoken.js';
@@ -20,6 +21,8 @@ const FEEL = Object.fromEntries(Object.entries({
 }).flatMap(([m, l]) => l.split(' ').map((k) => [k, m])));
 const mien = (t) => (/<laugh>/.test(t) ? 'laugh' : /<sigh>/.test(t) ? 'sad' : null), guess = (t) => mien(t) || (/\?/.test(t) ? 'think' : /¡/.test(t) ? 'joy' : pick(['smile', 'sly', 'smile']));
 const REST = 20 * 3600000; // una broma no vuelve en toda la sesión
+/** La explicación hablada: el objetivo, los pasos y los puntos. */
+export const lesson = (d) => [`${title(d)} | ${GUIDE[d.id][0]}`, d.how.join(' | '), GUIDE[d.id][2]];
 export const title = (d) => `¡${d.name.replace(/[¡!]/g, '')}!`;
 const WAIT = 2500; // (la gratuita pide algo más en `wait`) si la voz tarda más, la frase sale sin ella: un chiste tarde no es un chiste
 
@@ -92,12 +95,13 @@ export class Host {
     const round = v.round || [0, 0], fresh = v.type !== 'intro' && this.at !== round.join();
     if (fresh) this.at = round.join();
     if (v.type === 'intro') {
-      this.at = null; this.until = 0; // la tele corta lo que viniera de la sala
-      const d = this.room.stage.def; this.last = {}; const key = `juego ${d.id}`, first = this.fresh([key]).length; this.note(key); // las reglas, solo la primera vez
-      this.speak(first ? `${title(d)} | ${d.pitch}` : title(d), { prio: 2, quiet: true, view: v });
+      const d = this.room.stage.def; this.until = 0; // la tele corta lo que viniera de antes
+      if (v.page) { this.speak(lesson(d)[v.page], { prio: 2, quiet: true, view: v, pieces: null }); return; }
+      this.at = null; this.last = {}; const key = `juego ${d.id}`, first = v.short && this.fresh([key]).length; if (v.short) this.note(key); // el resumen lleva gancho la primera vez; luego, el título basta
+      this.speak(!v.short ? lesson(d)[0] : first ? `${title(d)} | ${d.pitch}` : title(d), { prio: 2, quiet: true, view: v, pieces: null });
       this.run = {}; this.top = null; const king = ids.includes(this.room.king) && N(this.room.king);
       if (this.arrived?.length) { if (this.arrived.length > 1) this.roster(this.arrived, v); else this.say('newbie', { a: N(this.arrived[0]) }, 2); return; }
-      if (ids.length > 1 && randomInt(3)) this.say(king && randomInt(2) ? 'king' : 'eye', { a: king || N(this.who(ids)) }, 2);
+      if (v.short && ids.length > 1 && randomInt(3)) this.say(king && randomInt(2) ? 'king' : 'eye', { a: king || N(this.who(ids)) }, 2);
     } else if (v.type === 'teams') {
       if (v.win == null) this.say('teams');
       else if (v.win >= 0 && this.crew(v)) { /* con bandos o parejas, lo cuenta a su manera */ } else if (v.win >= 0) { const of = (t) => pick(Object.keys(v.teams).filter((id) => v.teams[id] === t)); this.say('teamwin', { t: ['Sol', 'Luna'][v.win], a: N(of(v.win)), b: N(of(1 - v.win)) }, 2); }

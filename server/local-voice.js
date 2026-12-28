@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { AUDIO_DIR, hash } from './audio.js';
 import { GAMES } from './games/index.js';
-import { FIXED, title } from './host.js';
+import { FIXED, lesson, title } from './host.js';
 import { spell } from './numbers.js';
 import { LINES } from './content/host.js';
 import { QUESTIONS, SOLUTIONS } from './content/spoken.js';
@@ -21,7 +21,7 @@ const SHA = '82fa96f91c4ef8abaae3a14a3f4153facf88bed821d1f7331cec2700f432c427';
 export const VOICES = { hombre: 5, mujer: 1 };
 /** Todo lo que no lleva nombres viene ya grabado con el juego (`npm run voces`). */
 export const VOCES = fileURLToPath(new URL('../public/voces', import.meta.url));
-export const script = () => [...new Set([...GAMES.map(title), ...GAMES.map((g) => `${title(g)} | ${g.pitch}`), ...FIXED, ...SOLUTIONS, ...QUESTIONS])];
+export const script = () => [...new Set([...GAMES.map(title), ...GAMES.map((g) => `${title(g)} | ${g.pitch}`), ...GAMES.flatMap(lesson), ...FIXED, ...SOLUTIONS, ...QUESTIONS])];
 export const SLOW = 0.92;
 const KEEP = 4000; // frases guardadas como mucho, unos 150 MB
 

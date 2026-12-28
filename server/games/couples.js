@@ -129,7 +129,7 @@ export const sync = {
       const [text, sub] = BEATS[r % BEATS.length]; g.round = [r + 1, n]; const l = cast(g, r), hit = new Map(), of = new Map(l.flatMap((x) => [[x.a, x], [x.b, x]])), view = { type: 'match', kicker: sub, text, rows: rowsOf(l, () => ({})) };
       const pad = { type: 'tap', label: '¡Ya!', art: 'sync' }; rest(g, [...of.keys()]); g.pads(pad, [...of.keys()]); g.tv(view, 18000);
       await g.live({ ms: 18000, hz: 10, tick: () => l.every((x) => (hit.has(x.a) || !x.a.connected) && (hit.has(x.b) || !x.b.connected)),
-        input: (p, v) => { if (v !== 'tap' || !of.has(p) || hit.has(p)) return; hit.set(p, performance.now()); g.pad(p, { type: 'wait', title: 'Tocado', sub: 'A ver tu pareja…' }); g.tvRt({ k: 'hit', id: p.id }); } });
+        input: (p, v) => { if (v !== 'tap' || !of.has(p) || hit.has(p)) return; hit.set(p, g.when(p, false)); g.pad(p, { type: 'wait', title: 'Tocado', sub: 'A ver tu pareja…' }); g.tvRt({ k: 'hit', id: p.id }); } });
       const dif = (x) => (hit.has(x.a) && hit.has(x.b) ? Math.round(Math.abs(hit.get(x.a) - hit.get(x.b)) * g.room.speed) : null), done = l.filter((x) => dif(x) != null), best = Math.min(...done.map(dif)), ok = new Set();
       for (const x of done) { const d = dif(x); awardDuo(g, x.d, Math.max(100, Math.round((1000 - d) / 20) * 10) + (l.length > 1 && d === best ? 300 : 0)); if (d === best || d < 60) ok.add(x.a.id).add(x.b.id); }
       await g.show({ ...view, timer: undefined, kicker: 'Diferencia', rows: rowsOf(l, (x) => { const d = dif(x); return { big: d == null ? 'Sin tocar' : `${d} ms`, ok: d != null && d === best, tag: d != null && d < 40 ? 'Una sola persona' : undefined }; }), over: true, good: ok.size > 0 }, 4800, close(ok, '¡Al unísono!', 'Cada cual por su lado'));

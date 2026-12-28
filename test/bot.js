@@ -66,6 +66,7 @@ export class Bot extends Client {
         case 'draw': go({ n: 1, c: '#FF5D5D', w: 14, p: Array.from({ length: 20 }, () => Math.random() * 1000) }); break;
         case 'guess': go(pick(['casa', 'perro', 'sol'])); break;
         case 'ready': go(1); break;
+        case 'brief': if (!v.ok) go('ok'); break;
         case 'card': go(Math.random() < 0.7 ? 'ok' : 'pass'); break;
         case 'judge': if (Math.random() < 0.1) go('foul'); break;
         case 'cross': go({ id: Math.floor(Math.random() * v.words.length), w: pick(WORDS) }); break;

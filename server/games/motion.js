@@ -46,7 +46,7 @@ export const waiter = {
     for (let r = 0; r < n; r++) {
       g.round = [r + 1, n]; const st = g.active.map((p) => ({ p, x: 0, y: 0, vx: 0, vy: 0, tx: 0, ty: 0, t: 0, out: false })), of = new Map(st.map((s) => [s.p, s])), view = { type: 'trays', ids: st.map((s) => s.p.id), at: st.map(() => [0, 0]), wave: [0, 0], out: [] }, pad = { type: 'motion', kind: 'tilt', art: 'waiter', tray: true, hint: 'Que no se caiga la copa' };
       await g.countdown(view, { ...pad, wait: true }); g.pads(pad); g.tv(view); let time = 0, next = 0, a = 0, wx = 0, wy = 0;
-      await g.live({ ms: 75000, hz: 20, input: (p, v) => { const s = of.get(p); if (s && obj(v)) { s.tx = num(v.x, -1, 1); s.ty = num(v.y, -1, 1); } },
+      await g.live({ ms: 75000, hz: 30, input: (p, v) => { const s = of.get(p); if (s && obj(v)) { s.tx = num(v.x, -1, 1); s.ty = num(v.y, -1, 1); } },
         tick: (dt) => {
           time += dt; if ((next -= dt) <= 0) { next = rnd(1, 2.4); a = rnd(0, 6.28); } const f = (g.kids ? 0.25 : 0.4) + time * (g.kids ? 0.012 : 0.022); wx += (Math.cos(a) * f - wx) * dt * 3; wy += (Math.sin(a) * f - wy) * dt * 3;
           for (const s of st) if (!s.out) {
@@ -72,13 +72,13 @@ export const western = {
       g.round = [r + 1, n]; const ps = g.active, down = new Set(), early = new Set(), hits = new Map(), ids = ps.map((p) => p.id); let phase = 'ready', left = 9, go = 0; const words = shuffle(HOLSTER).slice(0, int(0, g.kids ? 1 : 3)), view = { type: 'west', ids, word: 'Móviles al cinto', phase, down: [], early: [], hits: {} };
       const say = (w, ph, t) => { phase = ph; left = t; view.word = w; view.phase = ph; g.tvRt({ k: 'word', w, s: ph }); };
       const pad = { type: 'motion', kind: 'draw', art: 'western', hint: 'Apunta al suelo' }; g.pads(pad); g.tv(view);
-      await g.live({ ms: 45000, hz: 20,
+      await g.live({ ms: 45000, hz: 40,
         input: (p, v) => {
           if (early.has(p) || hits.has(p) || !ids.includes(p.id)) return;
           if (v === 'down') { down.add(p); view.down = [...down].map((q) => q.id); return g.tvRt({ k: 'down', id: p.id, on: 1 }); } if (v !== 'up' || !down.has(p)) return;
           if (phase === 'ready') { down.delete(p); view.down = [...down].map((q) => q.id); return g.tvRt({ k: 'down', id: p.id, on: 0 }); }
           if (phase !== 'go') { early.add(p); view.early.push(p.id); g.tvRt({ k: 'early', id: p.id }); return g.pad(p, out('¡Te has disparado en el pie!', 'Fuera de esta ronda')); }
-          const t = Math.round((performance.now() - go) * g.room.speed); hits.set(p, t); view.hits[p.id] = t; g.tvRt({ k: 'hit', id: p.id, ms: t }); g.pad(p, { type: 'wait', title: `${t} ms`, sub: '¡Pum!', ok: true });
+          const t = Math.max(1, Math.round((g.when(p) - go) * g.room.speed)); hits.set(p, t); view.hits[p.id] = t; g.tvRt({ k: 'hit', id: p.id, ms: t }); g.pad(p, { type: 'wait', title: `${t} ms`, sub: '¡Pum!', ok: true });
         },
         tick: (dt) => {
           left -= dt; const all = ps.filter(on); if (phase === 'ready' && all.length && all.every((p) => down.has(p))) left = Math.min(left, 0.4); if (!all.some((p) => !early.has(p) && !hits.has(p))) return true;
@@ -199,7 +199,7 @@ export const wire = {
     for (let r = 0; r < n; r++) {
       g.round = [r + 1, n]; const w = [rnd(0.7, 1), rnd(0, 6), rnd(1.5, 2.1), rnd(0, 6)].map(r2), st = g.active.map((p) => ({ p, x: 0, tx: 0, hits: 0, safe: 0, t: 0 })), of = new Map(st.map((s) => [s.p, s])), view = { type: 'wire', ids: st.map((s) => s.p.id), x: st.map(() => 0), hits: st.map(() => 0), w, at: 0, kids: g.kids }, pad = { type: 'motion', kind: 'tilt', art: 'wire', flat: true, hint: 'Sigue el cable en la tele' };
       await g.countdown(view, { ...pad, wait: true }); g.pads(pad); g.tv(view, ms); let time = 0;
-      await g.live({ ms, hz: 20, input: (p, v) => { const s = of.get(p); if (s && obj(v)) s.tx = num(v.x, -1, 1); },
+      await g.live({ ms, hz: 30, input: (p, v) => { const s = of.get(p); if (s && obj(v)) s.tx = num(v.x, -1, 1); },
         tick: (dt) => {
           time += dt; const c = bend(w, time), wide = gap(time, g.kids);
           for (const [i, s] of st.entries()) { if (s.hits > 4 || !on(s.p)) continue; s.t = time; s.safe -= dt; s.x += (s.tx - s.x) * Math.min(1, dt * 9); if (time > 2 && s.safe <= 0 && Math.abs(s.x - c) > wide) { s.hits++; s.safe = 1.3; view.hits[i] = s.hits; g.tvRt({ k: 'zap', id: s.p.id, n: s.hits }); if (s.hits > 4) g.pad(s.p, out('Frito', 'Cinco calambres')); else g.padRt(s.p, { k: 'no', m: `¡Calambre! Van ${s.hits}` }); } }
@@ -220,7 +220,7 @@ export const angle = {
     for (let r = 0; r < n; r++) {
       g.round = [r + 1, n]; let deg; do deg = int(8, 84); while (Math.abs(deg - was) < 12); was = deg; const view = { type: 'angle', deg }, ps = g.active;
       const got = await g.ask({ ms: 16000, tv: view, pad: { type: 'motion', kind: 'angle', art: 'angle', hint: `${deg} grados`, button: 'Fijar' }, check: (p, v) => (obj(v) && Number.isFinite(v.lock) ? { v: Math.round(clamp(v.lock, 0, 90)) } : null), sent: 'Fijado' });
-      const off = (p) => Math.abs(got.get(p.id).v - deg), l = ps.filter((p) => got.has(p.id)); for (const p of l) g.award(p, Math.max(0, 1000 - off(p) * 45)); const lo = Math.min(...l.map(off));
+      const off = (p) => Math.abs(got.get(p.id).v - deg), l = ps.filter((p) => got.has(p.id)); for (const p of l) g.award(p, Math.max(0, 1000 - off(p) * 45) + (off(p) < 9 ? 200 * got.get(p.id).left : 0)); const lo = Math.min(...l.map(off));
       await g.show({ ...view, need: undefined, done: undefined, marks: l.sort((a, b) => off(a) - off(b)).map((p) => [p.id, got.get(p.id).v]), over: true }, 5000, (p) => ({ type: 'wait', title: got.has(p.id) ? `${got.get(p.id).v} grados` : 'Sin fijar', sub: got.has(p.id) ? (off(p) ? `Te has ido por ${off(p)}` : '¡Clavado!') : 'Mira la tele', ok: got.has(p.id) && off(p) === lo }));
       if (r === Math.ceil(n / 2) - 1 && n > 4) await g.board(3500);
     }

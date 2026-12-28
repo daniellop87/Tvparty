@@ -121,7 +121,7 @@ export function soup(words, S, ways) {
 export const search = {
   id: 'search', name: 'Sopa de letras', min: 1, tag: 'Palabras', kids: true,
   pitch: 'La misma sopa para todos. Quien ve la palabra, se la queda.',
-  how: ['La sopa sale en la tele y en tu móvil.', 'Desliza el dedo de la primera a la última letra.', 'Cada palabra es del primero que la marca.'],
+  how: ['La sopa sale en la tele y en tu móvil.', 'Desliza el dedo de la primera a la última letra.', 'Cada palabra es de quien antes la marque.'],
   async run(g) {
     const n = g.len(1, 2, 3), S = g.kids ? 8 : 11;
     const cats = shuffle(Object.keys(IMPOSTOR));
@@ -163,10 +163,11 @@ export function score5(guess, word) {
 export const hidden = {
   id: 'hidden', name: 'Palabra oculta', min: 1, tag: 'Palabras',
   pitch: 'Cinco letras, seis intentos y todos a la vez.',
-  how: ['Todos buscáis la misma palabra de cinco letras.', 'Verde: en su sitio. Amarillo: está, pero en otro sitio.', 'Cuantos menos intentos, más puntos. La tele enseña cómo va cada uno.'],
+  how: ['Todos buscáis la misma palabra de cinco letras.', 'Verde: en su sitio. Amarillo: está, pero en otro sitio.', 'Cuantos menos intentos y menos tiempo, más puntos. La tele enseña cómo va cada uno.'],
   async run(g) {
     const dict = loadWords(); const ws = g.deal('five', FIVE, g.len(1, 2, 4));
     for (const [r, word] of ws.entries()) {
+      let first = 200; const extra = () => { const x = first; first = Math.max(0, first - 50); return x; }; // premio por acabar antes
       if (ws.length > 1) g.round = [r + 1, ws.length];
       const rows = Object.fromEntries(g.active.map((p) => [p.id, []])), mine = Object.fromEntries(g.active.map((p) => [p.id, []])), end = new Set();
       const view = { type: 'hidden', rows, won: {} }; const ms = 180000; g.tv(view, ms);
@@ -180,7 +181,7 @@ export const hidden = {
           if (!dict.has(w) && !FIVE.includes(w)) { g.toast(p, 'No está en el diccionario'); return g.padRt(p, { k: 'no' }); }
           const m = score5(w, word); mine[p.id].push({ w, m }); rows[p.id].push(m);
           g.padRt(p, { k: 'row', w, m }); const win = m.every((x) => x === 2);
-          if (win) { view.won[p.id] = 1; g.award(p, [1000, 900, 750, 600, 450, 300][rows[p.id].length - 1]); }
+          if (win) { view.won[p.id] = 1; g.award(p, [1000, 900, 750, 600, 450, 300][rows[p.id].length - 1] + extra()); }
           g.tvRt({ k: 'row', id: p.id, m, win });
           if (win || mine[p.id].length >= 6) { end.add(p.id); g.pad(p, { type: 'wait', title: win ? '¡La tienes!' : `Era «${word}»`, sub: win ? `En ${mine[p.id].length} ${mine[p.id].length === 1 ? 'intento' : 'intentos'}` : 'No lo digas en voz alta', ok: win, bad: !win }); all(); }
         },
@@ -317,7 +318,7 @@ export const duel = {
         return Object.entries(c).sort((a, b) => b[1].n - a[1].n || a[1].t - b[1].t)[0]?.[0];
       });
       for (const t of [0, 1]) if (pick[t] === right) { score[t]++; for (const p of g.active) if (team.get(p.id) === t) g.award(p, 400); }
-      for (const [id, a] of got) if (a.v === right) g.award(g.players.find((p) => p.id === id), 150);
+      g.race(got, (_, a) => a.v === right, { base: 100, top: 200 });
       const picks = {}; for (const [id, a] of got) (picks[a.v] ||= []).push(id);
       await g.show({ type: 'quiz', kicker: 'Respuesta', text: q[0], options: opts, score, reveal: { correct: [right], picks, team: pick } }, 5500, (p) => {
         const ok = pick[team.get(p.id)] === right; return { type: 'wait', title: ok ? '¡Punto!' : 'Sin punto', sub: ok ? 'Tu equipo ha acertado' : `Era: ${q[1]}`, ok, team: team.get(p.id) };

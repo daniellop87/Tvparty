@@ -38,9 +38,9 @@ export const bluff = {
       });
       const picks = picksOf(votes);
       for (const o of all) for (const pid of picks[o.id] || []) {
-        if (o.ok) g.award(g.players.find((p) => p.id === pid), 1000);
-        else for (const a of o.by) g.award(g.players.find((p) => p.id === a), 500);
+        if (!o.ok) for (const a of o.by) g.award(g.players.find((p) => p.id === a), 500);
       }
+      g.race(votes, (_, a) => all.find((o) => o.id === a.v)?.ok, { base: 700, top: 300 }); const quick = g.swift; g.swift = null; // se cuenta al destapar la verdad
       // Se destapan primero las mentiras que han colado y al final la verdad.
       const view = { type: 'quiz', kicker: 'A ver quién ha picado…', text: fact, options: pub, reveal: { correct: [], picks: {}, authors: {}, out: [] } };
       g.pads({ type: 'wait', title: 'A ver, a ver…', sub: 'Mira la tele' });
@@ -52,6 +52,7 @@ export const bluff = {
       const t = all.find((o) => o.ok);
       view.kicker = 'La verdad era…'; view.reveal.correct = [t.id]; view.reveal.picks[t.id] = picks[t.id] || [];
       for (const o of all) if (o.by.length) view.reveal.authors[o.id] = o.by;
+      g.swift = quick;
       await g.show(view, 5000);
       await g.board();
     }

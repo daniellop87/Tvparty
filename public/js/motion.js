@@ -72,12 +72,15 @@
       var up = Math.hypot(st.x, st.y); if (up > 0.35) { var d = Math.atan2(st.x, st.y) * 57.3, k = d - lastDial; if (k > 180) k -= 360; if (k < -180) k += 360; lastDial = d; turn = cut(turn + k, -180, 180); }
       return { x: cut((st.x - zero.x) * 2.3, -1, 1), y: cut((st.y - zero.y) * 2.3, -1, 1), z: st.z, a: Math.asin(cut(Math.abs(st.y), 0, 1)) * 57.3, d: turn };
     }
-    function hitOut(p, x) { if (v.wait) return; swingAt = Date.now(); send({ swing: r2(p), x: r2(x) }); buzz(30); vis.classList.remove('swung'); void vis.offsetWidth; vis.classList.add('swung'); }
+    function hitOut(p, x, ago) { if (v.wait) return; swingAt = Date.now(); send({ swing: r2(p), x: r2(x), ago: ago || 0 }); buzz(30); vis.classList.remove('swung'); void vis.offsetWidth; vis.classList.add('swung'); }
+    // Desenfundar tampoco espera al siguiente envío.
+    function drawn() { if (finger || !st.ready) return; if (!low && st.y < -0.5) { low = true; send('down'); buzz(20); } else if (low && st.y > -0.2) { low = false; send('up'); buzz(60); } vis.classList.toggle('low', low); }
+    if (kind === 'draw') addEventListener('deviceorientation', drawn);
     // El golpe se nota en el momento: se mira cada muestra, no cada envío.
-    function sample(e) { if (kind !== 'swing' || finger || v.wait) return; var a = e.acceleration, now = Date.now(); if (!a || a.x == null) return; var m = Math.sqrt(a.x * a.x + a.y * a.y + a.z * a.z); if (now - swingAt < 650) return; if (m > 13 && !rise) { rise = now; peak = m; side = st.x; } if (rise) { peak = Math.max(peak, m); if (m < peak * 0.75 || now - rise > 140) { rise = 0; hitOut(cut((peak - 10) / 28, 0.05, 1), cut(side * 1.1, -1, 1)); } } }
+    function sample(e) { if (kind !== 'swing' || finger || v.wait) return; var a = e.acceleration, now = Date.now(); if (!a || a.x == null) return; var m = Math.sqrt(a.x * a.x + a.y * a.y + a.z * a.z); if (now - swingAt < 650) return; if (m > 13 && !rise) { rise = now; peak = m; side = st.x; } if (rise) { peak = Math.max(peak, m); if (m < peak * 0.75 || now - rise > 140) { var ago = now - rise; rise = 0; hitOut(cut((peak - 10) / 28, 0.05, 1), cut(side * 1.1, -1, 1), ago); } } }
     if (kind === 'swing') addEventListener('devicemotion', sample);
     if (kind === 'marbles') for (var i = 0; i < v.n; i++) balls.push({ p: i * 0.03, s: 0, g: 0.75 + i * 0.13, end: 0 });
-    var last = performance.now(), iv = setInterval(function () {
+    var FAST = kind === 'tilt' || kind === 'gesture' || kind === 'dial' || kind === 'angle' || kind === 'draw' || kind === 'marbles', last = performance.now(), iv = setInterval(function () { // inclinar pide ir fino; el temblor necesita juntar unas cuantas muestras
       var now = performance.now(), dt = Math.min(0.2, (now - last) / 1000), o = value(), m = M.take(), e = m.e, still = m.still; last = now; if (!finger && !st.ready) return;
       if (finger) {
         e = cut(run / dt / 45, 0, 26); run = 0;
@@ -87,16 +90,16 @@
       else if (kind === 'shake' || kind === 'dance') { if (!v.wait) send(kind === 'dance' ? { x: r2(finger ? f.x : st.x), y: r2(finger ? f.y : st.y), e: r2(e) } : { e: r2(e) }); art.style.transform = 'rotate(' + Math.sin(now / 40) * Math.min(24, e * 1.6) + 'deg) scale(' + (1 + Math.min(0.25, e / 60)) + ')'; }
       else if (kind === 'still') { if (!v.wait) send({ e: r2(still) }); if (cx) { hist.push(still); if (hist.length > 64) hist.shift(); draw(); } else art.style.transform = 'rotate(' + Math.sin(now / 30) * Math.min(18, still * 3 + heat / 9) + 'deg)'; }
       else if (kind === 'gesture') { if (!finger && !v.wait) send({ x: r2(st.x), y: r2(st.y), z: r2(st.z), e: r2(e) }); art.style.transform = 'rotate(' + (finger ? 0 : st.x * 80) + 'deg)'; }
-      else if (kind === 'draw' && !finger) { if (!low && st.y < -0.5) { low = true; send('down'); buzz(20); } else if (low && st.y > -0.2) { low = false; send('up'); buzz(60); } vis.classList.toggle('low', low); }
+      else if (kind === 'draw') drawn();
       else if (kind === 'dial') { if (!v.wait) send({ d: Math.round(o.d) }); wheel.style.transform = 'rotate(' + o.d + 'deg)'; if (near && now > nextTick) { nextTick = now + [0, 520, 280, 130, 55][near]; M.tick(500 + near * 220); buzz(near === 4 ? 30 : 8); } }
       else if (kind === 'angle') needle.style.transform = 'rotate(' + -o.a + 'deg)';
       else if (kind === 'marbles') balls.forEach(function (q) { q.s += o.x * q.g * 5 * dt - q.s * 0.6 * dt; q.p += q.s * dt; if (Math.abs(q.p) > 1) { var hard = Math.abs(q.s); q.p = q.p > 0 ? 1 : -1; if (hard > 0.35 && q.end !== q.p) { M.tick(700 + Math.random() * 500); buzz(14); } q.end = q.p; q.s = 0; } else if (Math.abs(q.p) < 0.6) q.end = 0; });
-    }, 62);
+    }, FAST ? 33 : 62);
     function draw() { cx.clearRect(0, 0, 640, 320); cx.strokeStyle = 'rgba(255,255,255,.13)'; cx.lineWidth = 2; for (var i = 1; i < 8; i++) { cx.beginPath(); cx.moveTo(i * 80, 0); cx.lineTo(i * 80, 320); cx.moveTo(0, i * 40); cx.lineTo(640, i * 40); cx.stroke(); } cx.strokeStyle = '#5CFFB1'; cx.lineWidth = 6; cx.lineJoin = 'round'; cx.beginPath(); hist.forEach(function (e, i) { cx.lineTo(i * 10, 160 + (i % 2 ? 1 : -1) * Math.min(150, e * 48)); }); cx.stroke(); }
     function flash(ok, t) { if (t) note.textContent = t; vis.classList.remove('yes', 'nope'); void vis.offsetWidth; vis.classList.add(ok ? 'yes' : 'nope'); buzz(ok ? 25 : [90, 50, 90]); }
     return {
       again: function (n) { if (v.wait && !n.wait) { zero = null; t0 = 0; turn = 0; lastDial = Math.atan2(st.x, st.y) * 57.3; f.d = 0; } v = n; hint.textContent = n.hint; rest(); },
-      stop: function () { dead = true; clearInterval(iv); removeEventListener('devicemotion', sample); },
+      stop: function () { dead = true; clearInterval(iv); removeEventListener('devicemotion', sample); removeEventListener('deviceorientation', drawn); },
       rt: function (m) {
         if (m.k === 'at' && knob && !v.flat) knob.style.transform = 'translate(' + m.x * 118 + 'px,' + m.y * 118 + 'px)';
         if (m.k === 'who') { hint.textContent = (m.s === 'pass' ? 'Dásela a ' : 'La sujeta ') + m.name; buzz(m.s === 'pass' ? [40, 60, 40] : 20); }

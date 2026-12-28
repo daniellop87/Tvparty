@@ -70,7 +70,7 @@ export const poker = {
       const votes = await g.ask({ ms: 13000, who, tv: { ...base, state: 'vote' }, sent: 'Votado', check: (q, v) => (v === 'si' || v === 'no' ? { v } : null), others: wait('Aguanta el tipo', lie ? 'Que no se te note' : 'Parece mentira, pero es verdad'),
         pad: { type: 'choice', title: `${p.name} dice que es ${want[2]}`, options: [{ id: 'si', label: 'Me lo creo', art: 'r_love' }, { id: 'no', label: '¡Mentira!', art: 'thieves' }] } });
       const said = (x) => who.filter((q) => votes.get(q.id)?.v === x), right = said(lie ? 'no' : 'si'), wrong = said(lie ? 'si' : 'no');
-      for (const q of right) g.award(q, 400);
+      g.race(votes, (id) => right.some((q) => q.id === id), { base: 300, top: 200 });
       const cast = right.length + wrong.length, gain = cast ? Math.round(wrong.length / cast * (lie ? 1000 : 700)) : 0; g.award(p, gain);
       await g.show({ ...base, state: 'flip', card: card[0], lie, yes: said('si').map((q) => q.id), no: said('no').map((q) => q.id), gain, over: true }, 6000,
         (q) => (q === p ? wait(gain ? `+${gain}` : 'No ha colado', wrong.length ? `Has engañado a ${wrong.length}` : 'Se te lee la cara', { ok: !!gain, bad: !gain }) : right.includes(q) ? wait('¡Bien visto!', '+400', { ok: true }) : wait(lie ? 'Te la han colado' : 'Era verdad', lie ? 'Era un farol' : 'Qué desconfianza', { bad: true })));
@@ -256,7 +256,8 @@ export const higher = {
         const j = pool.findIndex((x) => far(x[1], a[1], s.year)); if (j < 0) break; const b = pool.splice(j, 1)[0], more = b[1] > a[1]; g.round = [++i, sets.length * per];
         const view = { type: 'higher', q: s.q, a: { name: a[0], text: show(s, a[1]) }, b: { name: b[0] }, first: !k };
         const got = await g.ask({ ms: k ? 9000 : 12000, tv: view, check: (p, v) => (v === 'mas' || v === 'menos' ? { v } : null), pad: (p) => ({ type: 'choice', title: `${b[0]} ${s.year ? '¿va después?' : ''}`.trim(), options: [{ id: 'mas', label: s.year ? 'Más tarde' : 'Más', sub: `que ${a[0]}`, art: 'up' }, { id: 'menos', label: s.year ? 'Antes' : 'Menos', sub: runs.get(p) > 1 ? `Racha de ${runs.get(p)}. No la pierdas` : `que ${a[0]}`, art: 'down' }] }) });
-        const yes = [], no = []; for (const p of g.active) { const v = got.get(p.id)?.v; if (v && (v === 'mas') === more) { runs.set(p, runs.get(p) + 1); top.set(p, Math.max(top.get(p) || 0, runs.get(p))); yes.push(p); g.award(p, 100 + Math.min(6, runs.get(p)) * 100); } else { runs.set(p, 0); if (v) no.push(p); } }
+        const yes = [], no = []; for (const p of g.active) { const v = got.get(p.id)?.v; if (v && (v === 'mas') === more) { runs.set(p, runs.get(p) + 1); top.set(p, Math.max(top.get(p) || 0, runs.get(p))); yes.push(p); } else { runs.set(p, 0); if (v) no.push(p); } }
+        g.race(got, (id) => yes.some((p) => p.id === id), { base: 100, top: 200, plus: (p) => Math.min(6, runs.get(p)) * 100 });
         await g.show({ ...view, b: { name: b[0], text: show(s, b[1]) }, more, over: true, yes: yes.map((p) => p.id), no: no.map((p) => p.id), runs: Object.fromEntries([...runs].map(([p, x]) => [p.id, x])) }, 4200, (p) => { const x = runs.get(p); return wait(x ? (x > 1 ? `¡Racha de ${x}!` : '¡Bien!') : 'Se acabó la racha', x ? `+${100 + Math.min(6, x) * 100}` : show(s, b[1]), { ok: !!x, bad: !x }); });
         a = b;
       }

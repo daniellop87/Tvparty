@@ -169,7 +169,7 @@ test('el hielo cae también en juegos en directo, no se pisa y se devuelve si no
   assert.match((await no('steal')).m, /nada que robar/); assert.match((await no('storm')).m, /Aún no hay puntos/); assert.equal(a.bag.length, 3);
   a.used = 0; ps[0].send({ t: 'use', k: 'ice', to: b.id }); await settle(); assert.equal(b.hex.k, 'ice'); assert.deepEqual(a.bag, ['steal', 'storm']);
   a.bag = ['ink']; b.calm = 0; assert.match((await no('ink')).m, /ya tiene una/); a.bag = ['steal', 'storm'];
-  const hex = ps[1].until((m) => m.t === 'hex', 15000); while (ps[1].view.type === 'wait') { st.skip(); await settle(); assert.ok(b.hex || ps[1].view.type !== 'wait'); }
+  const hex = ps[1].until((m) => m.t === 'hex', 15000); const idle = () => ['wait', 'brief'].includes(ps[1].view.type); while (idle()) { st.skip(); await settle(); assert.ok(b.hex || !idle()); }
   while (!st.cur?.live) { st.skip(); await settle(); } assert.equal((await hex).k, 'ice'); assert.equal(b.hex, null);
   // Si la partida acaba sin que le toque jugar, la jugarreta vuelve a su bolsa; y los regalos del final se anuncian.
   st.scores.set(a.id, 500); b.hex = { k: 'ice', from: a.name, by: a.id }; const got = ps[1].until((m) => m.t === 'bag' && m.got); R.finish(st); assert.ok(a.bag.includes('ice')); assert.equal(b.hex, null); assert.equal((await got).got.why, 'next');
@@ -313,4 +313,24 @@ test('las cartas encajan en la frase con las contracciones del español', async 
   assert.deepEqual(fit('Vienen a por ___.', 'el gato'), ['Vienen a por ___.', 'el gato']); assert.deepEqual(fit('Por culpa de ___.', 'un gato'), ['Por culpa de ___.', 'un gato']);
   for (const b of BLANKS) { assert.equal(b.split('___').length, 2, b); for (const c of CARDS) assert.ok(!/ (de|a) el /.test(' ' + fit(b, c).reduce((t, x) => t.replace('___', x)))); }
   assert.ok(CARDS.length >= 10 * 6 + 10 && new Set(CARDS).size === CARDS.length); // diez manos de seis, y para reponer
+});
+
+test('cada juego tiene su explicación, y se pasa cuando todos la entienden o lo pide quien manda', { timeout: 20000 }, async () => {
+  const { GUIDE } = await import('../server/content/guide.js'), { GAMES } = await import('../server/games/index.js');
+  assert.deepEqual(Object.keys(GUIDE).sort(), GAMES.map((g) => g.id).sort());
+  for (const [id, l] of Object.entries(GUIDE)) { assert.equal(l.length, 4, id); for (const t of l) assert.ok(t.length > 14 && t.length < 190 && /[.!?…]$/.test(t), `${id}: ${t}`); }
+  const { s, tv, ps } = await room(3, 5); const R = [...s.hub.rooms.values()][0], page = (n) => tv.until((m) => m.t === 'view' && m.v.type === 'intro' && m.v.page === n, 8000), past = () => tv.until((m) => m.t === 'view' && m.v.type !== 'intro' && m.v.game, 3000);
+  const a = page(0), b = page(1); R.start('trivia'); assert.equal((await a).v.short, false); assert.equal(ps[0].view.type, 'brief'); await b;
+  ps[0].send({ t: 'in', v: 'ok' }); ps[1].send({ t: 'in', v: 'ok' }); await settle(); assert.ok(R.stage.briefing); const out = past(); ps[2].send({ t: 'in', v: 'ok' }); await out; assert.equal(R.stage.briefing, null); R.toLobby();
+  // La segunda vez, solo el resumen; y con alguien nuevo en la mesa, otra vez entera.
+  const c = page(0); R.start('trivia'); assert.equal((await c).v.short, true); const go = past(); ps[0].send({ t: 'cmd', c: 'skip' }); await go; R.toLobby();
+  R.taught.get('trivia').delete(R.players[1].id); const d = page(0); R.start('trivia'); assert.equal((await d).v.short, false); const jump = past(); ps[0].send({ t: 'cmd', c: 'skip' }); await jump; R.toLobby();
+});
+
+test('acertar antes da más puntos, y el retardo de la red no penaliza', async () => {
+  const { s } = await room(4, 5); const R = [...s.hub.rooms.values()][0]; R.start('trivia'); const st = R.stage, [a, b, c, d] = R.players;
+  const got = new Map([[a.id, { v: 1, left: 0.4, t: 9000 }], [b.id, { v: 1, left: 0.9, t: 1500 }], [c.id, { v: 2, left: 0.95, t: 700 }], [d.id, { v: 1, left: 0.7, t: 4500 }]]);
+  const pts = st.race(got, (_, x) => x.v === 1); assert.equal(pts.size, 3); assert.ok(pts.get(b.id) > pts.get(d.id) && pts.get(d.id) > pts.get(a.id) && pts.get(a.id) > 400); assert.ok(pts.get(b.id) - pts.get(a.id) > 250); assert.ok(pts.get(b.id) <= 1000);
+  assert.deepEqual(st.swift.map((x) => x.id), [b.id, d.id, a.id]); assert.equal(st.swift[0].s, '1,5');
+  a.conn.lag = 80; R.tv.lag = 20; assert.equal(st.lag(a), 100); assert.ok(Math.abs(performance.now() - 100 - st.when(a)) < 5); assert.equal(st.lag(a, false), 80); st.abort();
 });

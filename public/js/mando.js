@@ -5,7 +5,7 @@
   var session = TP.store.get('session'), me = TP.store.get('me') || { name: '' };
   if (!(me.avatar >= 0 && me.avatar < ART.SHAPES)) me.avatar = Math.floor(Math.random() * ART.SHAPES);
   if (session && code && session.code !== code) session = null; // QR de otra sala
-  var room = null, games = null, view = null, current = null, stopTimer = null, bar = null, joined = false, menu = false, sure = false, opened = '';
+  var room = null, games = null, view = null, current = null, stopTimer = null, bar = null, joined = false, menu = false, sure = false, lag = null, opened = '';
 
   var link = TP.Link({
     up: function (l) { net.className = ''; if (session) l.send({ t: 'join', code: session.code, token: session.token, resume: true }); else if (!pad.querySelector('.enter')) home(); },
@@ -13,6 +13,7 @@
     message: function (m) {
       if (m.t === 'joined') { MOTION.when(function () { link.send({ t: 'sense', v: 1 }); }); joined = true; games = m.games; session = { code: m.code, token: m.token, id: m.id }; TP.store.set('session', session); view = null; keepAwake(); }
       else if (m.t === 'room') { room = m; TP.TEAMS = m.names || ['Sol', 'Luna']; onRoom(); }
+      else if (m.t === 'lag') lag = m.ms;
       else if (m.t === 'view') { view = m.v; showPad(); }
       else if (m.t === 'rt') { if (current && current.rt) current.rt(m); }
       else if (m.t === 'splat') splat(m);
@@ -87,7 +88,12 @@
     bar = h('i'); if (view && view.timer && current) bar.style.transform = 'scaleX(0)';
     fill(top, h('div.time', null, bar), ART.who(p, 'smile'), h('b', null, p.name), h('span.pts', null, room.phase === 'game' ? p.score : p.stars + (p.stars === 1 ? ' estrella' : ' estrellas')),
       h('button.menu' + (menu ? '.open' : ''), { 'aria-label': 'Menú', 'aria-expanded': menu, onclick: function () { menu = !menu; sure = false; drawTop(); } }, h('i'), h('i')),
-      menu ? h('div.sheet', null, boss() && room.phase === 'game' ? [item(room.opts.sound === 2 ? 'Quitar la música' : 'Poner la música', function () { cmd('opts', { sound: room.opts.sound === 2 ? 1 : 2 }); }), item('Saltar esta fase', function () { cmd('skip'); }), sure ? item('Sí, terminar para todos', function () { cmd('lobby'); }) : h('button', { onclick: function () { sure = true; drawTop(); } }, 'Terminar el juego')] : null, h('button', { onclick: function () { location.href = '/ajustes'; } }, 'Ajustes'), item('Salir de la sala', function () { link.send({ t: 'leave' }); })) : null);
+      menu ? h('div.sheet', null, room.phase === 'game' && view && view.game ? item('Cómo se juega', function () { rules(view.game); }) : null, boss() && room.phase === 'game' ? [item(room.opts.sound === 2 ? 'Quitar la música' : 'Poner la música', function () { cmd('opts', { sound: room.opts.sound === 2 ? 1 : 2 }); }), item('Saltar esta fase', function () { cmd('skip'); }), sure ? item('Sí, terminar para todos', function () { cmd('lobby'); }) : h('button', { onclick: function () { sure = true; drawTop(); } }, 'Terminar el juego')] : null, h('button', { onclick: function () { location.href = '/ajustes'; } }, 'Ajustes'), item('Salir de la sala', function () { link.send({ t: 'leave' }); }), lag == null ? null : h('small.net', null, 'Retardo de la conexión: ' + lag + ' ms')) : null);
+  }
+  /** Las reglas a mano durante la partida, sin parar a nadie. */
+  function rules(id) {
+    var g = games.filter(function (x) { return x.id === id; })[0]; if (!g) return; var close = function () { if (e.parentNode) e.parentNode.removeChild(e); };
+    var e = h('div.rules', { onclick: close }, h('div', null, h('h2', null, g.name), h('p', null, g.goal), h('ol', null, g.how.map(function (t) { return h('li', null, t); })), h('p', null, g.pts), h('button.main', { onclick: close }, 'Seguir jugando'))); document.body.appendChild(e);
   }
   function item(t, fn) { return h('button', { onclick: function () { menu = false; sure = false; fn(); if (room) drawTop(); } }, t); }
 
@@ -218,6 +224,7 @@
     if (!idle()) { closeTray(); if (blow && blow.till > Date.now()) { news(blow.by, blow.art, blow.text, blow.sum, blow.role, 2600); blow = null; } document.getElementById('toast').className = ''; Array.prototype.forEach.call(document.querySelectorAll('.splat:not(.side), .struck'), function (e) { e.style.display = 'none'; }); }
     if (view.type === 'final') return final();
     var ask = view.ask, send = function (v) { return link.send({ t: 'in', v: v, a: ask }); };
+    if (view.type === 'brief') { view.g = games.filter(function (g) { return g.id === view.game; })[0]; view.boss = boss() ? function () { cmd('skip'); } : null; }
     current = (PADS[view.type] || PADS.wait)(view, pad, send) || {};
     if (view.type === 'wait') TP.add(pad, [strip()]);
     clock();

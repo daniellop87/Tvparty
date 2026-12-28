@@ -16,7 +16,7 @@ export const reflex = {
       const input = (p, v) => {
         if (v !== 'tap' || early.has(p.id) || hits.has(p.id)) return;
         if (!go) { early.add(p.id); g.tvRt({ k: 'early', id: p.id }); return g.pad(p, { type: 'wait', title: '¡Demasiado pronto!', sub: 'Fuera de esta ronda', bad: true, buzz: true }); }
-        const t = Math.round(performance.now() - go);
+        const t = Math.max(1, Math.round(g.when(p) - go));
         hits.set(p.id, t); g.tvRt({ k: 'hit', id: p.id, ms: t });
         g.pad(p, { type: 'wait', title: `${t} ms`, sub: '¡Buen dedo!', ok: true });
         if (all()) g.cur?.end();
@@ -65,7 +65,7 @@ export const stop = {
         tick: () => { view.elapsed = (performance.now() - t0) / 1000 * speed; },
         input: (p, v) => {
           if (v !== 'tap' || hits.has(p.id)) return;
-          hits.set(p.id, Math.round((performance.now() - t0) * speed) / 1000);
+          hits.set(p.id, Math.round((g.when(p) - t0) * speed) / 1000);
           view.done.push(p.id); g.tvRt({ k: 'done', ids: view.done });
           g.pad(p, { type: 'wait', title: '¡Parado!', sub: '¿Habrás clavado el tiempo?', ok: true });
           all();
@@ -104,7 +104,7 @@ export const memory = {
       });
       const ok = (p) => got.get(p.id)?.v.join() === seq.join();
       const played = alive();
-      for (const p of played) { if (ok(p)) g.award(p, n * 100); else fails.set(p.id, fails.get(p.id) + 1); }
+      g.race(got, (id) => played.some((p) => p.id === id && ok(p)), { base: n * 100, top: n * 50 }); for (const p of played) if (!ok(p)) { fails.set(p.id, fails.get(p.id) + 1); }
       await g.show({ type: 'simon', seq, all: true, good: played.filter(ok).map((p) => p.id), bad: played.filter((p) => !ok(p)).map((p) => p.id), out: g.active.filter((p) => fails.get(p.id) >= 2).map((p) => p.id) }, 3800,
         (p) => (played.includes(p) ? { type: 'wait', title: ok(p) ? '¡Perfecto!' : 'Fallaste', sub: ok(p) ? `+${n * 100}` : fails.get(p.id) < 2 ? 'Te queda una vida' : 'Eliminado', ok: ok(p), bad: !ok(p) } : { type: 'wait', title: 'Eliminado', sub: 'Mira la tele' }));
     }
@@ -144,7 +144,7 @@ export const odd = {
           if (found.some((f) => f.id === p.id) || (frozen.get(p.id) || 0) > performance.now()) return;
           if (v !== at.get(p.id)) { frozen.set(p.id, performance.now() + 900); return g.padRt(p, { k: 'no' }); }
           g.award(p, RANK_POINTS[found.length]);
-          const f = { id: p.id, t: Math.round((performance.now() - t0) / 100) / 10 };
+          const f = { id: p.id, t: Math.round((g.when(p) - t0) / 100) / 10 };
           found.push(f); g.tvRt({ k: 'found', f });
           g.pad(p, { type: 'wait', title: '¡Encontrado!', sub: `Puesto ${found.length}`, ok: true });
           all();

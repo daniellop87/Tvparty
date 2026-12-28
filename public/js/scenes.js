@@ -44,11 +44,19 @@
   function countOver(root, v) { if (v.count) { SFX.play('count'); root.appendChild(h('div.count', null, h('b', null, v.count))); } else if (v.go) { SFX.play('go'); root.appendChild(h('div.count.go', null, h('b', null, 'Ya'))); } }
 
   // ---------- pantallas de texto ----------
+  // La explicación: el objetivo, los pasos y los puntos. Si ya se ha visto esta noche, solo el resumen.
   S.intro = function (v, root) {
-    var g = TV.game(v.game); TV.flood(g.color);
-    fill(root, ART.rays(), h('div.intro', null, ART.icon(g.id), h('div', null, h('h1', null, FX.words(g.name, 0.25)), h('ol', null, g.how.map(function (t, i) { return h('li', { style: { animationDelay: 0.25 + i * 0.14 + 's' } }, h('b', null, i + 1), h('span', null, t)); })))));
-    var tm = setTimeout(function () { var i = root.querySelector('.intro .art'); FX.ring(i, '#fff', 24); FX.burst(i, { n: 34, colors: ['#fff', INK, g.color], v: 62 }); }, 330);
-    return { stop: function () { clearTimeout(tm); } };
+    var g = TV.game(v.game), page = v.page || 0, late, body, foot = h('p.bfoot'), say = function (t) { foot.textContent = t; }; TV.flood(g.color);
+    var steps = function (slow) { var at = 0.25; return h('ol' + (slow ? '.slow' : ''), null, g.how.map(function (t, i) { var d = at; at += slow ? 0.9 + t.length * 0.07 : 0.14; return h('li', { style: { animationDelay: d + 's' } }, h('b', null, i + 1), h('span', null, t)); })); };
+    var card = function (icon, name, t, i) { return h('section', { style: { animationDelay: 0.15 + i * 0.18 + 's' } }, ART.icon(icon), h('div', null, h('b', null, name), h('p', null, t))); };
+    if (v.short) body = h('div', null, h('h1', null, FX.words(g.name, 0.25)), steps());
+    else if (page === 0) body = h('div', null, h('h1', null, FX.words(g.name, 0.25)), h('p.aim', null, v.goal));
+    else if (page === 1) body = h('div', null, h('h2', null, 'Cómo se juega'), steps(true));
+    else body = h('div.cards3', null, card('micro', 'En tu móvil', v.hand, 0), card('crown', 'Los puntos', v.pts, 1), card('star', 'Un consejo', v.tip, 2));
+    fill(root, ART.rays(), h('div.intro.p' + page, null, page === 2 ? null : ART.icon(g.id), body), h('div.bfbar', null, v.short ? null : h('span.bdots', null, [0, 1, 2].map(function (i) { return h('i' + (i === page ? '.now' : i < page ? '.past' : '')); })), foot));
+    say('Pulsad «Entendido» en el móvil para empezar antes');
+    if (!page) late = setTimeout(function () { var i = root.querySelector('.intro .art'); if (!i) return; FX.ring(i, '#fff', 24); FX.burst(i, { n: 34, colors: ['#fff', INK, g.color], v: 62 }); }, 330); else SFX.play('move');
+    return { stop: function () { clearTimeout(late); }, rt: function (m) { if (m.k === 'last') say('¿Todo claro? Empezamos enseguida'); } };
   };
   S.big = function (v, root) { fill(root, h('div.big', null, v.art ? ART.icon(v.art) : v.ids ? h('div.trio', null, v.ids.slice(0, 5).map(function (i) { return who(i, 'happy'); })) : null, h('h1', null, FX.words(v.title)), v.sub ? h('p', null, v.sub) : null)); };
   S.order = function (v, root) { fill(root, h('div.big', null, h('h1', null, v.title), h('p', null, v.sub), h('ol.turns', null, v.ids.map(function (i, k) { return h('li', null, h('em', null, k + 1), who(i), P(i).name); })))); };
@@ -610,7 +618,7 @@
       c.drawImage(off, 0, 0, W, H);
       drops.forEach(function (d) { ART.paint(c, 'pail', d[0] + 0.5, d[1] + 0.5, 1.7 + Math.sin(now * 4) * 0.12); });
       heads.forEach(function (p, i) {
-        var s = soft[i], k = Math.min(1, dt * (tron ? 30 : 14)); if (Math.abs(p[0] - s[0]) + Math.abs(p[1] - s[1]) > 5) { s[0] = p[0]; s[1] = p[1]; } s[2] += ((p[0] - s[0]) * 2 - s[2]) * 0.3; s[3] += ((p[1] - s[1]) * 2 - s[3]) * 0.3; s[0] += (p[0] - s[0]) * k; s[1] += (p[1] - s[1]) * k; if (!p[2]) return;
+        var s = soft[i], k = Math.min(1, dt * (tron ? 34 : 24)); if (Math.abs(p[0] - s[0]) + Math.abs(p[1] - s[1]) > 5) { s[0] = p[0]; s[1] = p[1]; } s[2] += ((p[0] - s[0]) * 2 - s[2]) * 0.3; s[3] += ((p[1] - s[1]) * 2 - s[3]) * 0.3; s[0] += (p[0] - s[0]) * k; s[1] += (p[1] - s[1]) * k; if (!p[2]) return;
         var pl = P(v.ids[i]), X = s[0] + 0.5, Y = s[1] + 0.5, look = [Math.max(-1, Math.min(1, s[2])), Math.max(-1, Math.min(1, s[3]))];
         if (tron) { c.globalAlpha = 0.22; disc(c, X, Y, 2.6, pl.color); c.globalAlpha = 1; } else oval(c, X, Y + 0.85, 0.7, 0.22, 'rgba(21,21,31,.25)');
         ART.paintWho(c, pl, X, Y, tron ? 3.2 : 2.1, { look: look, ring: tron ? INK : v.teams ? TP.TEAM[v.teams[v.ids[i]]] : '#fff' }); if (v.count) text(c, pl.name, X, Y - (tron ? 3 : 1.9), tron ? 2 : 1, tron ? '#fff' : INK, 700, tron ? INK : '#fff');
@@ -855,7 +863,7 @@
   S.holes = function (v, root) {
     var items = {}, falling = [], at = v.at.map(function (a) { return { x: a[0], y: a[1], r: a[2], on: a[3] }; }), tgt = v.at, fx = sparks(), big = 0; v.items.forEach(function (i) { items[i[0]] = i; });
     var b = board(root, 160, 90, function (c, dt, now) {
-      c.fillStyle = '#D8EFD9'; c.fillRect(0, 0, 160, 90); c.fillStyle = '#CBE7CD'; for (var x = 0; x < 16; x++) for (var y = x % 2; y < 9; y += 2) c.fillRect(x * 10, y * 10, 10, 10); var k = Math.min(1, dt * 18), lead = 0;
+      c.fillStyle = '#D8EFD9'; c.fillRect(0, 0, 160, 90); c.fillStyle = '#CBE7CD'; for (var x = 0; x < 16; x++) for (var y = x % 2; y < 9; y += 2) c.fillRect(x * 10, y * 10, 10, 10); var k = Math.min(1, dt * 26), lead = 0;
       at.forEach(function (p, i) { var q = tgt[i]; if (!p.on && q[3]) { p.x = q[0]; p.y = q[1]; } p.on = q[3]; p.x += (q[0] - p.x) * k; p.y += (q[1] - p.y) * k; p.r += ((q[3] ? q[2] : 0) - p.r) * Math.min(1, dt * 9); if (q[3] && q[2] > at[lead].r) lead = i; });
       at.forEach(function (p, i) { if (p.r < 0.3) return; var col = P(v.ids[i]).color; if (p.on === 2) ring(c, p.x, p.y, p.r + 1.6 + Math.sin(now * 10) * 0.5, 0.6, 'rgba(255,255,255,.9)'); disc(c, p.x, p.y, p.r + 0.9, col); disc(c, p.x, p.y, p.r, '#15151F'); disc(c, p.x, p.y + p.r * 0.12, p.r * 0.86, '#23233A'); });
       falling = falling.filter(function (f) { f.t += dt * 2.6; if (f.t > 1) return false; var h2 = at[f.h], e = f.t * f.t; ART.paint(c, f.a, f.x + (h2.x - f.x) * e, f.y + (h2.y - f.y) * e, f.z * (1 - e), f.t * 5); return true; });

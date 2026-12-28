@@ -2,10 +2,11 @@ import { randomInt } from 'node:crypto';
 import { pack } from './pack.js';
 import { share } from './items.js';
 import { interlude } from './interlude.js';
+import { GUIDE } from './content/guide.js';
 
 export class Abort extends Error {}
 /** Mandos en los que no se juega: ahí el hielo no tiene gracia. */
-const CALM = new Set(['wait', 'react', 'secret', 'ready', 'card', 'judge', 'final']);
+const CALM = new Set(['brief', 'wait', 'react', 'secret', 'ready', 'card', 'judge', 'final']);
 
 export const RANK_POINTS = [1000, 800, 650, 500, 400, 300, 250, 200, 150, 100];
 export const rnd = (a, b) => a + Math.random() * (b - a);
@@ -48,11 +49,28 @@ export class Stage {
   }
   async perform() {
     await interlude(this);
-    this.pads({ type: 'wait', title: this.def.name, sub: 'Mira la tele: ahí van las reglas.' });
-    await this.show({ type: 'intro' }, 7500 + this.room.host.extra());
+    await this.brief();
     await this.def.run(this);
     if (this.dead) throw new Abort();
     await this.gala();
+  }
+
+  /**
+   * La explicación: de qué va, cómo se juega y cómo se puntúa. Se pasa cuando todos pulsan «Entendido», o cuando lo dice quien manda.
+   * Si toda la mesa ya la vio esta noche, sale solo el resumen.
+   */
+  async brief() {
+    const id = this.def.id, all = (this.room.taught ||= new Map()), seen = all.get(id) || new Set(), who = this.active, short = who.every((p) => seen.has(p.id)), [goal, hand, pts, tip] = GUIDE[id];
+    for (const p of who) seen.add(p.id); all.set(id, seen);
+    const ready = new Set(), view = { type: 'intro', short, goal, hand, pts, tip, pages: short ? 1 : 3 }, b = this.briefing = { over: false };
+    const full = () => { if (this.online.length && this.online.every((p) => ready.has(p.id))) { b.over = true; this.cur?.end(); } };
+    const input = (p, v) => { if (v !== 'ok' || ready.has(p.id)) return; ready.add(p.id); this.pad(p, { type: 'brief', hand, pts, tip, ok: true }); this.tvRt({ k: 'done', ids: [...ready] }); full(); };
+    this.pads({ type: 'brief', hand, pts, tip });
+    const read = (t) => 2200 + t.length * 78, times = short ? [8000] : [Math.max(6500, read(goal)) + this.room.host.extra(), read(this.def.how.join(' ')) + 2500, read(pts) + 5500];
+    for (const [page, ms] of times.entries()) { this.tv({ ...view, page, need: this.online.map((p) => p.id), done: [...ready] }); await this.wait(ms, { input, presence: full }); if (b.over) break; }
+    // Un respiro para quien siga leyendo en el móvil.
+    if (!short && !b.over) { this.tvRt({ k: 'last' }); await this.wait(8000, { input, presence: full }); }
+    this.briefing = null; this.pads({ type: 'wait', title: '¡Allá vamos!', sub: 'Mira la tele' });
   }
 
   // ---------- vistas ----------
@@ -113,6 +131,8 @@ export class Stage {
   /** Enseña algo en la tele durante un rato. */
   show(view, ms, pad) {
     const gifts = view && this.drip(view); if (gifts?.length) view.gifts = gifts;
+    const quick = this.swift; this.swift = null;
+    if (quick?.length && view) { view.swift = quick.map((x) => ({ id: x.id, s: x.s })); if (pad) { const f = pad; pad = (p) => { const m = typeof f === 'function' ? f(p) : { ...f }, x = quick.find((q) => q.id === p.id); if (x) { m.sub = `+${x.pts} en ${x.s} s`; if (x.first) m.tag = 'La respuesta más rápida'; } return m; }; } }
     if (view) this.tv(view, 0); if (pad) this.pads(pad); if (gifts?.length) this.room.gifts(gifts); return this.wait(ms);
   }
   /** Hay juegos sin marcador entre rondas: ahí las jugarretas caen cada tres resultados. */
@@ -149,8 +169,8 @@ export class Stage {
         const r = check(p, v);
         if (!r) return;
         if (r.error) return this.toast(p, r.error);
-        const left = clamp(1 - (Date.now() - t0) / total, 0, 1);
-        got.set(p.id, { v: r.v, left, t: (Date.now() - t0) * this.room.speed });
+        const took = Math.max(1, Date.now() - t0 - this.lag(p));
+        got.set(p.id, { v: r.v, left: clamp(1 - took / total, 0, 1), t: took * this.room.speed });
         this.pad(p, { type: 'wait', title: sent, sub: r.note || 'Esperando al resto…', ok: true });
         if (tv) { tv.done.push(p.id); this.tvRt({ k: 'done', ids: tv.done }); }
         onAnswer?.(p, r.v);
@@ -161,6 +181,11 @@ export class Stage {
     for (const p of who) { const s = this.stats.get(p.id), a = got.get(p.id); if (a) { s.n++; s.t += a.t; } else if (p.connected) s.missed++; }
     return got;
   }
+
+  /** Lo que tarda la red en el viaje de ida del móvil y, si se reaccionaba a la tele, también el suyo. */
+  lag(p, seen = true) { return (p.conn?.lag || 0) + (seen ? this.room.tv?.lag || 0 : 0); }
+  /** El momento en que alguien tocó de verdad: así no pierde quien tiene peor wifi. */
+  when(p, seen) { return performance.now() - this.lag(p, seen); }
 
   /** Bucle en tiempo real: `tick(dt)` devuelve true para acabar; `input(p, v)` recibe el mando. */
   live({ ms, hz = 20, tick, input, presence }) { return this.wait(ms, { hz, tick, input, presence }); }
@@ -176,7 +201,7 @@ export class Stage {
     try { this.cur.input(p, v, a); } catch (e) { this.cur?.fail(e); }
   }
   presence() { try { this.cur?.presence?.(); } catch (e) { this.cur?.fail(e); } }
-  skip() { this.cur?.end(); }
+  skip() { if (this.briefing) this.briefing.over = true; this.cur?.end(); }
   abort() { this.dead = true; this.cur?.fail(new Abort()); }
 
   // ---------- puntos ----------
@@ -187,6 +212,19 @@ export class Stage {
     this.stale = true;
     this.scores.set(p.id, Math.max(0, this.scores.get(p.id) + pts));
     for (const m of [this.gains, this.lately]) m.set(p.id, (m.get(p.id) || 0) + pts);
+  }
+  /**
+   * Premia acertar y hacerlo pronto. `ok` lleva los que han acertado, `base` es fijo y `top` se reparte por rapidez:
+   * mitad según el tiempo que sobra, mitad según lo que se tarda frente a quien contestó antes, y un extra para los dos primeros.
+   */
+  race(got, ok, { base = 400, top = 600, plus } = {}) {
+    const l = [...got].filter(([id, a]) => ok(id, a)).sort((a, b) => a[1].t - b[1].t), t0 = l[0]?.[1].t || 0;
+    this.swift = l.map(([id, a], i) => {
+      const p = this.players.find((q) => q.id === id), near = l.length > 1 ? (t0 + 1000) / (a.t + 1000) : a.left, first = l.length > 1 ? [0.16, 0.08][i] || 0 : 0.16;
+      const pts = Math.round((base + top * (0.84 * (a.left + near) / 2 + first)) / 10) * 10 + (plus?.(p) || 0), was = this.scores.get(id);
+      this.award(p, pts); return { id, pts: this.scores.get(id) - was, s: (a.t / 1000).toFixed(1).replace('.', ','), first: !i && l.length > 1 };
+    });
+    return new Map(this.swift.map((x) => [x.id, x.pts]));
   }
   /** Reparte por puestos. `groups` va del mejor al peor; cada grupo es un empate. */
   awardRank(groups, scale = 1) {

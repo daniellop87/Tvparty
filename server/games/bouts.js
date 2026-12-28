@@ -21,7 +21,7 @@ export async function bout(g, kind, two, extra = {}, others) {
     g.tv({ ...view, state: 'play', go: kind === 'mash' }, kind === 'mash' ? ms : 0); let time = 0;
     await g.live({ ms, hz: 20, tick: (dt) => { time += dt * 1000; if (kind === 'green' && !go && time >= wait) { go = now(); g.tvRt({ k: 'green' }); } if (kind === 'mash') g.tvRt({ k: 'n', n }); return gone() || early >= 0 || (kind === 'green' ? n.some(Boolean) : kind === 'blind' && n.every(Boolean)); },
       input: (p, v) => {
-        const i = seat(p); if (v !== 'tap' || i < 0) return; const t = now();
+        const i = seat(p); if (v !== 'tap' || i < 0) return; const t = g.when(p);
         if (kind === 'mash') { if (t - last[i] < 45 / g.room.speed) return; last[i] = t; n[i]++; return; }
         if (n[i]) return; if (kind === 'green' && !go) { early = i; return; } n[i] = Math.max(1, (t - (kind === 'green' ? go : t0)) * g.room.speed); g.pad(p, { type: 'wait', title: 'Tocado', sub: 'A ver qué sale…' }); g.tvRt({ k: 'hit', id: p.id });
       } });

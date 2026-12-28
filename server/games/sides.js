@@ -18,7 +18,7 @@ export const mirror = {
       g.round = [i + 1, n]; const t = i % 2, options = opts.map((label, k) => ({ id: 'ABCD'[k], label, mark: k })), kicker = `Opinan ${theCrew(g, t)}. El otro bando adivina`.replace('Opinan el equipo', 'Opina el equipo');
       const got = await g.ask({ ms: 22000, tv: { type: 'quiz', kicker, text, options, score: [...score], team: t }, pad: (p) => ({ type: 'choice', team: T.team.get(p.id), title: T.team.get(p.id) === t ? text : `¿Qué dirán? ${text}`, options }), check: (p, v) => (options.some((o) => o.id === v) ? { v } : null) });
       const say = T.crew[t].map((p) => got.get(p.id)?.v).filter(Boolean), best = say.length ? top(say) : null, picks = {}; for (const [id, a] of got) (picks[a.v] ||= []).push(id);
-      const foes = T.crew[1 - t].filter((p) => !p.gone), hit = foes.filter((p) => best && got.get(p.id)?.v === best); for (const p of hit) g.award(p, 400); if (hit.length * 2 >= foes.length && hit.length) score[1 - t]++;
+      const foes = T.crew[1 - t].filter((p) => !p.gone), hit = foes.filter((p) => best && got.get(p.id)?.v === best); g.race(got, (id) => hit.some((p) => p.id === id), { base: 250, top: 250 }); if (hit.length * 2 >= foes.length && hit.length) score[1 - t]++;
       await g.show({ type: 'quiz', kicker: best ? 'Lo que más han dicho' : 'Nadie ha opinado', text, options, score: [...score], team: 1 - t, reveal: { correct: best ? [best] : [], picks, team: { [t]: best } } }, 5500, (p) => { const mine = T.team.get(p.id); return { type: 'wait', team: mine, title: mine === t ? (hit.length ? 'Os tienen calados' : 'Sois un misterio') : hit.includes(p) ? '¡Calados!' : 'Ni idea', sub: 'Mira la tele', ok: mine === t ? !hit.length : hit.includes(p) }; });
     }
     await closeTeams(g, T, score);

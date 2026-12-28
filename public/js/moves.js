@@ -20,7 +20,7 @@
     var b = K.board(root, 160, 80, function (c, dt, now) {
       c.fillStyle = '#CDEBF7'; c.fillRect(0, 0, 160, 80); c.fillStyle = 'rgba(255,255,255,.5)'; for (var w = 0; w < 5; w++) { c.beginPath(); for (var x = 0; x <= 160; x += 4) c.lineTo(x, 12 + w * 16 + Math.sin(x / 12 + now * 1.6 + w) * (1.5 + Math.abs(wave[0]) * 3)); c.lineTo(160, 14 + w * 16); c.lineTo(0, 14 + w * 16); c.fill(); }
       v.ids.forEach(function (id, i) {
-        var q = C[i], r = Math.min(q.w, q.h) * 0.36, cx = q.x + wave[0] * r * 0.16, cy = q.y - r * 0.12 + wave[1] * r * 0.16, k = Math.min(1, dt * 14); at[i][0] += (to[i][0] - at[i][0]) * k; at[i][1] += (to[i][1] - at[i][1]) * k; var d = Math.sqrt(at[i][0] * at[i][0] + at[i][1] * at[i][1]);
+        var q = C[i], r = Math.min(q.w, q.h) * 0.36, cx = q.x + wave[0] * r * 0.16, cy = q.y - r * 0.12 + wave[1] * r * 0.16, k = Math.min(1, dt * 24); at[i][0] += (to[i][0] - at[i][0]) * k; at[i][1] += (to[i][1] - at[i][1]) * k; var d = Math.sqrt(at[i][0] * at[i][0] + at[i][1] * at[i][1]);
         oval(c, q.x, cy + r * 0.24, r, r * 0.96, 'rgba(21,21,31,.14)'); disc(c, cx, cy, r, out[id] ? '#B9BDC9' : '#fff'); ring(c, cx, cy, r * 0.94, r * 0.07, out[id] ? '#9AA0B0' : d > 0.7 ? NO : P(id).color);
         if (out[id]) { paint(c, 'broken', cx, cy, r * 0.8, 0); ART.paintWho(c, P(id), cx + r * 0.8, cy + r * 0.7, r * 0.7, { mood: 'cry' }); } else { paint(c, 'waiter', cx + at[i][0] * r * 0.86, cy + at[i][1] * r * 0.86, r * 0.78, at[i][0] * 0.25, P(id).color); ART.paintWho(c, P(id), cx + r * 0.8, cy + r * 0.7, r * 0.7, { mood: d > 0.65 ? 'wow' : v.win === id ? 'happy' : '' }); }
         name(c, id, q.x - r * 0.15, q.y + r * 1.13, Math.min(4.2, r * 0.24));
@@ -87,7 +87,7 @@
     var b = K.board(root, 160, 80, function (c, dt, now) {
       if (!v.count && !v.over) { at += dt; at += (real - at) * Math.min(1, dt * 5); } c.fillStyle = '#1C1E30'; c.fillRect(0, 0, 160, 80);
       v.ids.forEach(function (id, i) {
-        var cx = w * (i + 0.5), Y = 56, dead = hits[i] > 4; zap[id] = Math.max(0, (zap[id] || 0) - dt); if (i % 2) { c.fillStyle = 'rgba(255,255,255,.035)'; c.fillRect(i * w, 0, w, 80); } x[i] += (to[i] - x[i]) * Math.min(1, dt * 16);
+        var cx = w * (i + 0.5), Y = 56, dead = hits[i] > 4; zap[id] = Math.max(0, (zap[id] || 0) - dt); if (i % 2) { c.fillStyle = 'rgba(255,255,255,.035)'; c.fillRect(i * w, 0, w, 80); } x[i] += (to[i] - x[i]) * Math.min(1, dt * 28);
         c.strokeStyle = zap[id] ? '#FFF27A' : dead ? '#4A4E68' : '#D9DCE8'; c.lineWidth = 1.3; c.lineJoin = 'round'; c.beginPath(); for (var y = 0; y <= 80; y += 2) c.lineTo(cx + bend(v.w, Math.max(0, at + (Y - y) / 17)) * half, y); c.stroke();
         var g = gap(at, v.kids) * half, rx = cx + x[i] * half; if (!dead) { c.beginPath(); c.ellipse(rx, Y, g + 0.8, Math.max(1.4, g * 0.42), 0, 0, Math.PI * 2); c.lineWidth = 1.6; c.strokeStyle = zap[id] ? '#fff' : P(id).color; c.stroke(); if (zap[id]) for (var k = 0; k < 4; k++) { c.beginPath(); c.moveTo(rx, Y); c.lineTo(rx + (Math.random() - 0.5) * 18, Y + (Math.random() - 0.5) * 16); c.lineWidth = 0.6; c.strokeStyle = '#FFF27A'; c.stroke(); } }
         ART.paintWho(c, P(id), dead ? cx : rx, Y + Math.min(10, w * 0.4) + 1, Math.min(13, w * 0.72), { mood: dead ? 'dizzy' : zap[id] ? 'wow' : v.over && !hits[i] ? 'happy' : '', rot: zap[id] ? Math.sin(now * 60) * 0.3 : 0 }); for (k = 0; k < 5; k++) disc(c, cx + (k - 2) * Math.min(2.4, w * 0.14), 77, Math.min(0.85, w * 0.05), k < hits[i] ? '#FF5D5D' : 'rgba(255,255,255,.25)'); name(c, id, cx, 4.5, Math.min(3.8, w * 0.2), '#fff');

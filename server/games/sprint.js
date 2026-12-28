@@ -16,7 +16,7 @@ function stepper() {
 export const race = {
   id: 'race', name: 'Carrera loca', min: 1, tag: 'Acción', kids: true,
   pitch: 'Alterna los pies a toda velocidad hasta la meta.',
-  how: ['Pulsa IZQUIERDA y DERECHA alternando.', 'Repetir el mismo pie no sirve de nada.', 'El primero en cruzar la meta gana la carrera.'],
+  how: ['Pulsa IZQUIERDA y DERECHA alternando.', 'Repetir el mismo pie no sirve de nada.', 'Gana quien antes cruce la meta.'],
   async run(g) {
     const n = g.len(1, 3, 5), goal = g.kids ? 60 : 90;
     for (let r = 0; r < n; r++) {
@@ -85,7 +85,7 @@ export const tug = {
 export const jump = {
   id: 'jump', name: '¡Salta!', min: 1, tag: 'Acción', kids: true,
   pitch: 'Un solo botón: saltar. Los obstáculos van cada vez más rápido.',
-  how: ['Busca tu personaje en la pista.', 'Toca el móvil para saltar los obstáculos.', 'Tienes dos vidas. Gana el último que siga corriendo.'],
+  how: ['Busca tu personaje en la pista.', 'Toca el móvil para saltar los obstáculos.', 'Tienes dos vidas. Gana quien siga corriendo al final.'],
   async run(g) {
     const n = g.len(1, 2, 3);
     for (let r = 0; r < n; r++) {

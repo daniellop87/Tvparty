@@ -12,7 +12,13 @@
 
   PADS.wait = function (v, root) {
     if (v.buzz) buzz([80, 40, 160]); else if (v.ok) buzz(25);
-    fill(root, h('div.wait' + (v.ok ? '.ok' : ''), null, teamTag(v), v.art ? ART.icon(v.art) : me(v.ok ? 'happy' : v.bad ? 'dizzy' : 'idle', v.ok || v.bad ? null : [0, -1]), h('h1', null, v.title), v.sub ? h('p', null, v.sub) : null));
+    fill(root, h('div.wait' + (v.ok ? '.ok' : ''), null, teamTag(v), v.art ? ART.icon(v.art) : me(v.ok ? 'happy' : v.bad ? 'dizzy' : 'idle', v.ok || v.bad ? null : [0, -1]), h('h1', null, v.title), v.sub ? h('p', null, v.sub) : null, v.tag ? h('b.fastest', null, v.tag) : null));
+  };
+  /** La explicación, para leerla a su ritmo, y el botón para pasarla. */
+  PADS.brief = function (v, root, send) {
+    if (v.ok) buzz(20); var g = v.g || {};
+    fill(root, h('div.brief', null, h('div.bfh', { style: { '--a': '#fff' } }, ART.icon(v.game), h('h1', null, g.name || 'Cómo se juega')), h('section', null, h('b', null, 'En tu móvil'), h('p', null, v.hand)), h('section', null, h('b', null, 'Puntos'), h('p', null, v.pts)), h('section', null, h('b', null, 'Consejo'), h('p', null, v.tip)),
+      h('div.bff', null, h('button.main', { disabled: !!v.ok, onclick: function () { send('ok'); } }, v.ok ? 'Esperando al resto…' : 'Entendido'), v.boss ? h('button.alt', { onclick: v.boss } , 'Empezar ya') : null)));
   };
   /** Reacciones en directo: cuatro botones que se pueden machacar. */
   PADS.react = function (v, root, send) {
@@ -202,7 +208,7 @@
     area.addEventListener('pointermove', move);
     ['pointerup', 'pointercancel'].forEach(function (n) { area.addEventListener(n, function (e) { if (e.pointerId === id) { id = null; x = y = 0; rest(); } }); });
     fill(root, area); rest();
-    var iv = setInterval(function () { var m = { x: Math.round(x * 100) / 100, y: Math.round(y * 100) / 100 }, s = m.x + ',' + m.y; if (s !== sent && send(m)) sent = s; }, 40);
+    var iv = setInterval(function () { var m = { x: Math.round(x * 100) / 100, y: Math.round(y * 100) / 100 }, s = m.x + ',' + m.y; if (s !== sent && send(m)) sent = s; }, 25);
     return { again: function (n) { hint.textContent = n.hint; area.classList.remove('hot'); sent = ''; }, stop: function () { clearInterval(iv); }, rt: function (m) { if (m.k === 'hot') { area.classList.toggle('hot', m.on); hint.textContent = m.on ? 'Tienes la patata: pásala' : 'Corre'; if (m.on) buzz([100, 50, 100]); } if (m.k === 'no') shake(knob.firstChild); } };
   };
   /** El mapa del lazarillo: lo ve quien guía, y la ficha se mueve sola según anda su pareja. */
@@ -242,7 +248,7 @@
         h('button', { onclick: function () { flush(); strokes.pop(); send({ undo: 1 }); all(); } }, 'Deshacer'), h('button', { onclick: function () { flush(); strokes.length = 0; send({ clear: 1 }); all(); } }, 'Borrar'));
     }
     all(); bars(); fill(root, h('div.draw', null, h('h2', null, v.word), cv, inks, tools));
-    var iv = setInterval(flush, 60); return { stop: function () { clearInterval(iv); } };
+    var iv = setInterval(flush, 40); return { stop: function () { clearInterval(iv); } };
   };
 
   // ---------- letras en guerra ----------

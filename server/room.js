@@ -1,3 +1,4 @@
+import { GUIDE } from './content/guide.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import { AUDIO_DIR } from './audio.js';
@@ -20,7 +21,7 @@ const STARS = [5, 3, 2];
 
 const token = () => randomBytes(16).toString('hex');
 const clean = (s, n) => String(s ?? '').replace(/[\p{C}]/gu, '').replace(/\s+/g, ' ').trim().slice(0, n);
-const CATALOG = GAMES.map(({ id, name, min, max, pair, duo, tag, pitch, how, kids }) => ({ id, name, color: ACCENT[tag], min, max, pair, duo, tag, pitch, how, kids: !!kids, fresh: NEW.has(id) || undefined, easy: EASY.has(id) || undefined }));
+const CATALOG = GAMES.map(({ id, name, min, max, pair, duo, tag, pitch, how, kids }) => ({ id, name, color: ACCENT[tag], min, max, pair, duo, tag, pitch, how, goal: GUIDE[id][0], pts: GUIDE[id][2], kids: !!kids, fresh: NEW.has(id) || undefined, easy: EASY.has(id) || undefined }));
 
 export class Hub {
   constructor({ speed, voice = null, settings = null }) { this.settings = settings; this.brake = new Brake(20, 10 * 60000); this.rooms = new Map(); this.speed = speed; this.voice = voice;
@@ -206,7 +207,7 @@ class Room {
   useItem(p, m) {
     const s = this.stage, no = (t) => p.conn?.send({ t: 'toast', m: t });
     if (!this.opts.items) return no('Las jugarretas están apagadas.'); if (!s || !s.scores.has(p.id)) return no('Guárdala para cuando empiece la partida.'); if (s.bonus) return no('Ahora se juega con estrellas. Guárdala para el juego.');
-    if (p.view && p.view.type !== 'wait') return no('Termina antes lo que tienes entre manos.');
+    if (p.view && p.view.type !== 'wait' && p.view.type !== 'brief') return no('Termina antes lo que tienes entre manos.');
     const r = use(s, p, m.k, m.to); if (r.error) return no(r.error);
     this.bag(p); const at = (id) => this.players.find((q) => q.id === id), hurt = r.blocked ? p : at(r.to);
     this.sync(); this.tv?.send({ t: 'item', ...r });

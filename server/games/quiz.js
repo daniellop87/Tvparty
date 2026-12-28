@@ -16,17 +16,12 @@ async function quizRound(g, { kicker, text, big, opts, ms, streaks }) {
     pad: { type: 'choice', title: text, options: po },
     check: (p, v) => po.some((o) => o.id === v) && { v },
   });
-  const right = opts.find((o) => o.ok).id, before = new Map(g.gains);
-  for (const p of g.active) {
-    const a = got.get(p.id);
-    if (a?.v === right) {
-      const s = (streaks.get(p.id) || 0) + 1; streaks.set(p.id, s);
-      g.award(p, 500 + 500 * a.left + Math.min(3, s - 1) * 100);
-    } else streaks.set(p.id, 0);
-  }
+  const right = opts.find((o) => o.ok).id;
+  for (const p of g.active) streaks.set(p.id, got.get(p.id)?.v === right ? (streaks.get(p.id) || 0) + 1 : 0);
+  g.race(got, (id, a) => a.v === right, { plus: (p) => Math.min(3, streaks.get(p.id) - 1) * 100 });
   await g.show({ type: 'quiz', kicker, text, big, options: po, reveal: { correct: [right], picks: picksOf(got) } }, 5000, (p) => {
     const ok = got.get(p.id)?.v === right;
-    return { type: 'wait', title: ok ? '¡Correcto!' : got.has(p.id) ? 'Has fallado' : 'Sin respuesta', sub: ok ? `+${(g.gains.get(p.id) || 0) - (before.get(p.id) || 0)} puntos` : `Era: ${opts.find((o) => o.ok).label}`, ok };
+    return { type: 'wait', title: ok ? '¡Correcto!' : got.has(p.id) ? 'Has fallado' : 'Sin respuesta', sub: ok ? '' : `Era: ${opts.find((o) => o.ok).label}`, ok };
   });
 }
 
@@ -71,7 +66,7 @@ export function makeSum(level, kids) {
 export const math = {
   id: 'math', name: 'Cálculo veloz', min: 1, tag: 'Saber', kids: true,
   pitch: 'Operaciones contrarreloj, cada vez más difíciles.',
-  how: ['Sale una operación en la tele.', 'Toca el resultado en el móvil.', 'El más rápido se lleva más puntos.'],
+  how: ['Sale una operación en la tele.', 'Toca el resultado en el móvil.', 'Cuanto antes aciertes, más puntos.'],
   async run(g) {
     const n = g.len(6, 9, 14);
     const streaks = new Map();
@@ -94,7 +89,7 @@ const fmt = (n) => (n >= 10000 ? n.toLocaleString('es-ES') : String(n));
 async function closest(g, { ask, value, unit, ms, reveal }) {
   const got = await g.ask({ ms, tv: ask, pad: { type: 'number', title: ask.text, unit, art: ask.art }, check: numberCheck });
   const who = g.active.filter((p) => got.has(p.id));
-  const groups = rankBy(who, (p) => Math.abs(got.get(p.id).v - value));
+  const groups = rankBy(who, (p) => Math.abs(got.get(p.id).v - value) + got.get(p.id).t / 1e9); // a igual distancia, quien contestó antes
   g.awardRank(groups);
   for (const p of who) if (got.get(p.id).v === value) g.award(p, 300);
   const answers = groups.flat().map((p) => ({ id: p.id, text: fmt(got.get(p.id).v), good: got.get(p.id).v === value, gain: g.gains.get(p.id) || 0 }));
