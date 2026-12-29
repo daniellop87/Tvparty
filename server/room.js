@@ -167,6 +167,7 @@ class Room {
     if (m.t === 'use' && p) return this.useItem(p, m);
     if (m.t === 'side' && p) return this.takeSide(p, m.v);
     if (m.t === 'dress' && p) { if (this.phase !== 'game') { Object.assign(p, outfit(p.prof, m, p)); this.sync(); } return; }
+    if (m.t === 'cheer' && p) { const now = Date.now(), st = this.stage; if (now - (p.danced || 0) < 1800 || (st && p.view && p.view.type !== 'wait')) return; p.danced = now; this.tv?.send({ t: 'cheer', id: p.id }); return; } // se pavonea en la tele
     if (m.t === 'mate' && p) return this.takeMate(p, m.id);
     if (m.t === 'sense' && p) { p.sense = !!m.v; return; } // su móvil tiene sensores y los deja usar
     if (m.t === 'leave' && p) return this.remove(p);
@@ -390,7 +391,7 @@ class Room {
       marathon: this.marathon && { left: this.marathon.left, total: this.marathon.total },
       playing: this.stage ? this.stage.players.map((p) => p.id) : null,
       players: this.players.map((p) => ({
-        id: p.id, name: p.name, avatar: p.avatar, wear: p.wear || undefined, skin: p.skin || undefined, color: p.color, on: !!p.connected, gone: p.gone, stars: p.stars, side: p.side ?? undefined, mate: p.mate || undefined,
+        id: p.id, name: p.name, avatar: p.avatar, wear: p.wear || undefined, skin: p.skin || undefined, cheer: p.cheer || undefined, color: p.color, on: !!p.connected, gone: p.gone, stars: p.stars, side: p.side ?? undefined, mate: p.mate || undefined,
         hat: p.id === this.king ? 'crown' : undefined,
         score: this.stage?.scores.get(p.id) ?? 0, bag: this.opts.items ? p.bag?.length || 0 : 0, fx: p.fx?.shield || p.fx?.double ? ['shield', 'double'].filter((k) => p.fx[k]) : undefined,
       })),

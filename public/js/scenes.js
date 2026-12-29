@@ -228,8 +228,10 @@
         h('small', null, champ ? 'Gana el maratón' : win[0] && !win[0].score ? 'Nadie ha puntuado' : win.length > 1 ? 'Ganan' : 'Gana'), h('h1' + (win.length > 1 ? '.long' : ''), null, (!champ && win[0] && !win[0].score ? 'Empate a cero' : names.join(', ')) || 'Nadie'), win[0] ? h('p', null, note(win[0]) + (champ ? '' : '  ·  +' + win[0].stars + ' estrellas')) : null),
       rest.length ? h('ol', null, rest.map(function (r, i) { return h('li', { style: { animationDelay: 0.5 + i * 0.07 + 's' } }, h('em', null, r.place), who(r.id, 'smile'), h('span', null, P(r.id).name), h('b', null, champ ? r.stars : r.score)); })) : null));
     root.appendChild(h('p.after', null, v.marathon && v.marathon.left ? 'Maratón: ' + (v.marathon.left === 1 ? 'queda un juego' : 'quedan ' + v.marathon.left + ' juegos') + '. El siguiente empieza enseguida' : 'Repetid o cambiad de juego desde el móvil'));
+    // Quien gana baila sin parar; el resto del podio, una vez y a mirar.
+    var party = setTimeout(function () { Array.prototype.forEach.call(root.querySelectorAll('.step .who, .hero .who'), function (e) { var id = e.getAttribute('data-p'), won = win.some(function (x) { return x.id === id; }); if (won) { if (list[0] && (champ || list[0].score)) ART.dance(e, null, true); } else setTimeout(function () { ART.dance(e); }, 900); }); }, 2100);
     var shots = 0, iv, tm = setTimeout(function bang() { FX.cannons(); shots++; }, 900); iv = setInterval(function () { if (shots++ < 5) FX.cannons(); else clearInterval(iv); }, 3200);
-    return { stop: function () { clearTimeout(tm); clearInterval(iv); } };
+    return { stop: function () { clearTimeout(party); clearTimeout(tm); clearInterval(iv); } };
   };
 
   /** Cómo va la noche entera: se parte de la tabla anterior y cada cual sube o baja a su sitio con lo que acaba de ganar. */
@@ -244,7 +246,7 @@
       after(1300 + i * 130, function () { if (!r.gain) return; num.textContent = r.stars; num.classList.add('bump'); fillr.style.transform = 'scaleX(' + r.stars / max + ')'; FX.burst(num, { n: 10, colors: ['#FFC91F', '#fff'], v: 26 }); SFX.play('done'); });
       after(2700, function () { row.style.transform = 'translateY(' + i * gap + 'rem)'; pos.textContent = r.place; mv.classList.add('see'); if (r.place === 1 && r.stars) row.classList.add('top1'); if (moved) ART.feel(r.id, moved > 0 ? 'laugh' : 'cry', 5000); });
     });
-    after(2700, function () { SFX.play('board'); }); after(3700, function () { var a = list.querySelector('.top1 .who'); if (a) { FX.ring(a, '#fff', 12); FX.burst(a, { n: 40, v: 50 }); } });
+    after(2700, function () { SFX.play('board'); }); after(3700, function () { var a = list.querySelector('.top1 .who'); if (a) { ART.dance(a); FX.ring(a, '#fff', 12); FX.burst(a, { n: 40, v: 50 }); } });
     fill(root, h('div.session', null, h('h1', null, 'La noche, de momento', h('small', null, v.n === 1 ? 'Tras el primer juego' : 'Tras ' + v.n + ' juegos')), list));
     return { stop: function () { late.forEach(clearTimeout); } };
   };

@@ -418,17 +418,17 @@
   setInterval(function () {
     if (document.hidden) return; var now = Date.now(), rnd = Math.random;
     alive(function (e) {
-      var w = e.who, r, q = QUIRKS[w.mood]; if (w.till && now > w.till) { w.till = 0; wear(e, w.mood); }
+      var w = e.who, r, q = QUIRKS[w.mood], m = w.sig && marks(w.p); if (m) { if (m.filter(function (x) { return !x.stay; }).length < w.dirt) { daub(e); if (!m.length && !w.till) { w.till = now + 1400; wear(e, 'phew'); } } } w.dirt = m ? m.filter(function (x) { return !x.stay; }).length : 0; if (w.till && now > w.till) { w.till = 0; wear(e, w.mood); }
       if (now < w.next) return; w.next = now + 900 + rnd() * 2600; if (FIXED[w.on]) return; r = rnd();
       if (r < 0.45 && !w.look && !e.closest('.knob')) w.fc.style.transform = rnd() < 0.3 ? 'none' : 'translate(' + (rnd() * 14 - 7) + 'px,' + (rnd() * 8 - 4) + 'px)';
       // Cada personaje tiene su carácter: la mitad de las veces tira a lo suyo.
-      else if (r < 0.75 && q && !w.till) { w.till = now + 1100 + rnd() * 1100; wear(e, w.b.m && w.mood !== 'sad' && rnd() < 0.5 ? some(w.b.m) : some(q)); }
-      else if (r < 0.92 && w.svg.animate) w.svg.animate(some(MOVES), { duration: 620, easing: 'ease-in-out' });
+      else if (r < 0.75 && q && !w.till) { w.till = now + 1100 + rnd() * 1100; wear(e, w.dirt && rnd() < 0.8 ? some(GRIME[m[Math.floor(rnd() * w.dirt)].k].moods) : w.b.m && w.mood !== 'sad' && rnd() < 0.5 ? some(w.b.m) : some(q)); }
+      else if (r < 0.92 && w.svg.animate && !e.classList.contains('w-ice') && !(w.moves && w.moves[0].playState === 'running')) w.svg.animate(some(MOVES), { duration: 620, easing: 'ease-in-out' });
     });
   }, 220);
   function who(p, mood, cls, look) {
     mood = mood || 'idle'; var still = /still/.test(cls || ''), f = !still && !FIXED[mood] && felt(p.id), b = body(p.avatar), on = f ? f.mood : mood, e = figure(p, b, on, cls, look);
-    e.who = { p: p, b: b, mood: mood, on: on, look: look, still: still, till: f ? f.till : 0, next: Date.now() + Math.random() * 2400, svg: e.firstChild, fc: e.querySelector('.fc'), ey: e.querySelector('.ey'), au: e.querySelector('.w-au'), hl: e.querySelector('.w-hl'), hr: e.querySelector('.w-hr') };
+    e.who = { p: p, b: b, mood: mood, on: on, look: look, still: still, till: f ? f.till : 0, next: Date.now() + Math.random() * 2400, svg: e.firstChild, fc: e.querySelector('.fc'), ey: e.querySelector('.ey'), au: e.querySelector('.w-au'), hl: e.querySelector('.w-hl'), hr: e.querySelector('.w-hr'), sk: e.querySelector('.w-sk'), ov: e.querySelector('.w-ov'), pr: e.querySelector('.w-pr'), sig: '' }; if (p.id) daub(e);
     // Aunque la pantalla se rehaga, la respiración sigue por donde iba.
     if (!still) { e.who.svg.style.animationDelay = -((Date.now() + p.avatar * 370) % 2600) + 'ms'; e.who.ey.style.animationDelay = -((Date.now() + p.avatar * 1130) % 4700) + 'ms'; }
     return e;
@@ -439,13 +439,52 @@
     if (p.hat === 'crown') return front ? '<g class="hat" transform="translate(27 ' + (b.t - 33) + ') scale(.46)">' + markup(D.crown) + '</g>' : '';
     var a = WEAR[p.wear]; if (!a || !!a.back === front) return ''; var q = place(b, a); return '<g class="hat" transform="translate(' + q[0] + ' ' + n(q[1]) + ') scale(' + n(q[2]) + ')">' + markup(a.l, tones(p.color)) + '</g>';
   }
+  // ---------- lo que les ha caído encima: se les queda puesto y se va pasando ----------
+  var GRIME = {}, grime = {}, NICE = { kiss: 1, rose: 1, thief: 1, brolly: 1 };
+  /** Un golpe nuevo. Si repite, se acumula; el mismo golpe se dibuja siempre igual gracias a su semilla. */
+  function mark(id, k) {
+    var g = GRIME[k], now = Date.now(); if (!g || !id) return; var l = grime[id] = (grime[id] || []).filter(function (m) { return m.till > now; }), m = l.filter(function (x) { return x.k === k; })[0];
+    if (m) { m.n = Math.min(5, m.n + 1); m.till = now + g.ms; m.at = now; } else l.push({ k: k, n: 1, at: now, till: now + g.ms, seed: 1 + Math.floor(Math.random() * 1e6) });
+    if (l.length > 3) l.shift(); soil(id);
+  }
+  function marks(p) { var now = Date.now(); return (p.id && grime[p.id] || []).filter(function (m) { return m.till > now; }).concat((p.fx || []).filter(function (k) { return GRIME[k]; }).map(function (k) { return { k: k, n: 1, seed: 7, stay: 1 }; })); }
+  function dice(seed) { return function () { seed = (seed * 16807) % 2147483647; return (seed % 10007) / 10007; }; }
+  /** Las dos capas de cada golpe. En la cabeza se apilan: tarta, encima sardina, y encima el huevo. */
+  function layersOf(p, b, l) {
+    var a = p.hat === 'crown' ? 20 : WEAR[p.wear] && WEAR[p.wear].on === 'top' ? 11 : 0, t = b.t - a;
+    return l.map(function (m) { var g = GRIME[m.k], r = dice(m.seed), o = { m: m, skin: g.skin(b, r, m.n, t), over: g.over(b, r, m.n, t) }; t -= g.lift || 0; return o; });
+  }
+  function pieces(l, tone) {
+    return l.map(function (q) {
+      if (!q.l) return markup([q], tone); var a = q.at, s = markup(q.l, tone); if (a && a[4]) s = '<g transform="translate(-50 -50)">' + s + '</g>';
+      if (q.cls) s = '<g class="' + q.cls + '"' + (q.delay ? ' style="animation-delay:-' + q.delay + 's"' : '') + '>' + s + '</g>'; return a ? '<g transform="translate(' + n(a[0]) + ' ' + n(a[1]) + ') rotate(' + n(a[3]) + ') scale(' + a[2] + ')">' + s + '</g>' : s;
+    }).join('');
+  }
+  function daub(e) {
+    var w = e.who, l = marks(w.p), sig = l.map(function (m) { return m.k + m.n + (m.at || ''); }).join(); if (sig === w.sig) return; w.sig = sig;
+    var c = tones(w.p.color), id = 'mk' + (++uid), now = Date.now(), cold = l.some(function (m) { return GRIME[m.k].freeze; }), wrapit = function (m, s) { return m.stay ? '<g>' + s + '</g>' : '<g class="w-mark" style="animation-duration:' + (m.till - m.at) + 'ms;animation-delay:' + (m.at - now) + 'ms">' + s + '</g>'; }, d = layersOf(w.p, w.b, l);
+    w.sk.innerHTML = d.length ? '<clipPath id="' + id + '"><path d="' + w.b.d + '" transform="' + LID + '"/></clipPath><g clip-path="url(#' + id + ')">' + d.map(function (o) { return wrapit(o.m, pieces(o.skin, c)); }).join('') + '</g>' : '';
+    w.ov.innerHTML = d.map(function (o) { return wrapit(o.m, pieces(o.over, c)); }).join(''); e.classList[cold ? 'add' : 'remove']('w-ice');
+  }
+  function soil(id) { Array.prototype.forEach.call(document.querySelectorAll('.who'), function (e) { if (e.who && (!id || e.who.p.id === id)) daub(e); }); }
+
+  // ---------- celebraciones ----------
+  var DANCES = [];
+  /** Hace su baile. `loop` lo repite hasta que el personaje desaparece de la pantalla. */
+  function dance(e, i, loop) {
+    var w = e && e.who, s = w && (DANCES[i == null ? w.p.cheer || 0 : i] || DANCES[0]); if (!w || !s || !w.svg.animate || window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    if (w.moves) w.moves.forEach(function (a) { a.cancel(); }); var o = { duration: s.ms, easing: s.ease || 'ease-in-out', iterations: 1 }, b = w.b, hs = typeof s.hands === 'function' ? s.hands(b) : s.hands, x = b.w || 42, y = b.h || 74, at = function (px, py) { return { transform: 'translate(' + n(px) + 'px,' + n(py) + 'px)' }; }, ease = function (f) { f.easing = s.ease || 'ease-in-out'; return f; };
+    w.till = Date.now() + s.ms + (loop ? 700 : 300); wear(e, s.mood); if (s.prop) w.pr.innerHTML = pieces([s.prop(b)], tones(w.p.color));
+    w.moves = [w.svg.animate(s.body.map(function (t) { var f = { transform: t }; if (s.c) f.transformOrigin = '50% 50%'; return ease(f); }), { duration: s.ms }), w.hl.animate(hs.map(function (h) { return ease(at(50 - x + h[0], y + h[1])); }), { duration: s.ms }), w.hr.animate(hs.map(function (h) { return ease(at(50 + x + h[2], y + h[3])); }), { duration: s.ms })];
+    clearTimeout(w.again); w.again = setTimeout(function () { w.pr.innerHTML = ''; if (loop && document.body.contains(e)) dance(e, i, loop); }, s.ms + (loop ? 380 : 0)); return o.duration;
+  }
   function figure(p, b, mood, cls, look) {
     var c = tones(p.color), skin = SKIN[p.skin], inner = (b.in || []).concat(skin ? skin.l : []), id = 'av' + (++uid), rim = skin && skin.rim;
     return wrap('who m-' + (mood || 'idle') + ' p-' + (POSE[mood] || 'rest') + ' ' + (cls || ''),
       '<path class="bs w-ft" d="' + C(50 - (b.f || 15), b.b || 94, 9, 5.500) + C(50 + (b.f || 15), b.b || 94, 9, 5.500) + '" fill="' + c.d + '"/>' + garb(p, b, false) + (b.back ? '<g class="w-bk">' + markup(b.back, c) + '</g>' : '') +
       '<path class="bs" d="' + b.d + '" fill="' + (rim || c.d) + '"/><path d="' + b.d + '" transform="' + LID + '" fill="' + c.l + '"/><path class="bd" d="' + b.d + '" transform="' + RIM + '" fill="' + c.b + '"/>' +
-      (inner.length ? '<clipPath id="' + id + '"><path d="' + b.d + '" transform="' + LID + '"/></clipPath><g clip-path="url(#' + id + ')">' + markup(inner, c) + '</g>' : '') + (b.front ? markup(b.front, c) : '') +
-      '<g class="fc"><g class="ey">' + face(b, mood, look) + '</g></g>' + garb(p, b, true) + hands(p, b, mood) + '<g class="w-au">' + aura(b, mood) + '</g>');
+      (inner.length ? '<clipPath id="' + id + '"><path d="' + b.d + '" transform="' + LID + '"/></clipPath><g clip-path="url(#' + id + ')">' + markup(inner, c) + '</g>' : '') + (b.front ? markup(b.front, c) : '') + '<g class="w-sk"></g>' +
+      '<g class="fc"><g class="ey">' + face(b, mood, look) + '</g></g>' + garb(p, b, true) + '<g class="w-ov"></g><g class="w-pr"></g>' + hands(p, b, mood) + '<g class="w-au">' + aura(b, mood) + '</g>');
   }
 
   /** Rayos de fiesta para las pantallas a todo color. */
@@ -472,6 +511,7 @@
     e = document.createElement('canvas'); e.width = Math.ceil(SW * k); e.height = Math.ceil(SH * k); var x = e.getContext('2d'); x.scale(k, k); x.translate(-X0, -Y0); draw(x); return (STAMPS[id] = e);
   }
   function put(c, x, y, k, fn) { c.save(); c.translate(x, y); c.scale(k, k); fn(); c.restore(); }
+  function stick(c, l, tone) { l.forEach(function (q) { if (!q.l) return lay(c, [q], tone); c.save(); var a = q.at; if (a) { c.translate(a[0], a[1]); c.rotate(a[3] * Math.PI / 180); c.scale(a[2], a[2]); if (a[4]) c.translate(-50, -50); } lay(c, q.l, tone); c.restore(); }); }
   function hull(c, p, b, tone, skin, a, q) {
     var d = path(b.d); if (a && a.back) put(c, q[0], q[1], q[2], function () { lay(c, a.l, tone); }); if (b.back) lay(c, b.back, tone);
     c.fillStyle = skin && skin.rim || tone.d; c.fill(d);
@@ -481,14 +521,16 @@
   }
   function paintWho(c, p, x, y, size, o) {
     o = o || {}; var b = body(p.avatar), t = Date.now() + p.avatar * 1370, f = felt(p.id), mood = FIXED[o.mood] ? o.mood : f ? f.mood : o.mood || '', turn = Math.floor(t / 1700), tone = TONES[p.color] || (TONES[p.color] = tones(p.color)), skin = SKIN[p.skin], m = c.getTransform ? c.getTransform() : null, real = Math.min(700, size * (m ? Math.hypot(m.a, m.b) : 2)), crown = p.hat === 'crown', a = !crown && WEAR[p.wear], q = a && place(b, a);
-    if (!mood && turn * 7 % 5 === 1) mood = (b.m || QUIRKS.idle)[turn % 3]; if ((!mood || mood === 'wow') && t % 3900 < 130) mood = 'blink';
+    var dirt = marks(p), soak = dirt.map(function (z) { return z.k + z.n + z.seed + (z.stay ? '' : Math.min(4, Math.ceil((z.till - Date.now()) / 500))); }).join('+'); if (!mood && dirt[0] && !dirt[0].stay) mood = GRIME[dirt[0].k].moods[turn % GRIME[dirt[0].k].moods.length]; if (!mood && turn * 7 % 5 === 1) mood = (b.m || QUIRKS.idle)[turn % 3]; if ((!mood || mood === 'wow') && t % 3900 < 130) mood = 'blink';
     at(c, x, y, size, o.rot, (o.squash || 1) * (1 + Math.sin(t / 330) * 0.022), function () {
       if (o.ring) { c.strokeStyle = o.ring; c.lineWidth = 16; c.lineJoin = 'round'; c.stroke(path(b.d)); }
       // La mirada se redondea: así una misma cara se estampa muchas veces.
       var lx = o.look ? Math.round(o.look[0] * 2) / 2 : 0, ly = o.look ? Math.round(o.look[1] * 2) / 2 : 0;
-      c.drawImage(stampOf([p.avatar, p.color, p.skin || 0, crown ? 'c' : p.wear || 0, mood, lx, ly].join(), real, function (w) {
-        hull(w, p, b, tone, skin, a, q); lay(w, faceLayers(b, mood, [lx, ly]));
+      c.drawImage(stampOf([p.avatar, p.color, p.skin || 0, crown ? 'c' : p.wear || 0, mood, lx, ly, soak].join(), real, function (w) {
+        var d = path(b.d), on = layersOf(p, b, dirt), thin = function (z) { w.globalAlpha = z.stay ? 1 : Math.min(1, Math.ceil((z.till - Date.now()) / 500) / 4); };
+        hull(w, p, b, tone, skin, a, q); if (on.length) { w.save(); w.translate(3.5, 0); w.scale(0.93, 0.93); w.clip(d); w.scale(1 / 0.93, 1 / 0.93); w.translate(-3.5, 0); on.forEach(function (z) { thin(z.m); stick(w, z.skin, tone); }); w.restore(); w.globalAlpha = 1; } lay(w, faceLayers(b, mood, [lx, ly]));
         if (crown) put(w, 27, b.t - 33, 0.46, function () { lay(w, D.crown); }); else if (a && !a.back) put(w, q[0], q[1], q[2], function () { lay(w, a.l, tone); });
+        on.forEach(function (z) { thin(z.m); stick(w, z.over, tone); }); w.globalAlpha = 1;
       }), X0, Y0, SW, SH);
     });
   }
@@ -511,5 +553,5 @@
   }
   /** Qué cara se le queda a quien le cae cada cosa. Con varias opciones, cada vez reacciona de una manera. */
   var REACT = { tomato: ['angry', 'rage', 'ouch', 'pout'], pie: ['yum', 'cheeky', 'yuck'], slipper: ['stun', 'ouch', 'dizzy'], hen: ['wow', 'scared', 'gasp'], sardine: ['sick', 'yuck'], bucket: ['cold', 'gasp'], kiss: ['shy', 'love'], rose: ['love', 'starry', 'shy'] };
-  window.ART = { react: function (id, k, many) { feel(id, many && k !== 'kiss' && k !== 'rose' ? some(['cry', 'sob', 'rage']) : some(REACT[k] || ['yuck']), 3400); }, feel: feel, blot: blot, INK: INK, get SHAPES() { return BODIES.length; }, BODIES: BODIES, WEAR: WEAR, SKIN: SKIN, kit: { n: n, C: C, R: R, poly: poly, ngon: ngon, wavy: wavy, line: line, fill: fill }, icon: icon, who: who, paint: paint, paintWho: paintWho, deep: deep, rays: rays, shape: shape, names: Object.keys(D), path: path, body: body };
+  window.ART = { react: function (id, k, many) { mark(id, k); feel(id, many && k !== 'kiss' && k !== 'rose' ? some(['cry', 'sob', 'rage']) : some(REACT[k] || ['yuck']), 3400); }, feel: feel, blot: blot, INK: INK, get SHAPES() { return BODIES.length; }, mark: mark, dance: dance, GRIME: GRIME, DANCES: DANCES, BODIES: BODIES, WEAR: WEAR, SKIN: SKIN, kit: { n: n, C: C, R: R, poly: poly, ngon: ngon, wavy: wavy, line: line, fill: fill, ooze: ooze, D: D }, icon: icon, who: who, paint: paint, paintWho: paintWho, deep: deep, rays: rays, shape: shape, names: Object.keys(D), path: path, body: body };
 })();

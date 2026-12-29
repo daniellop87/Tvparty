@@ -59,7 +59,7 @@
     fill(pad, h('form.form.enter', { onsubmit: function (e) {
       e.preventDefault(); me.name = n.value.trim(); code = c.value.trim().toUpperCase(); TP.store.set('me', me);
       if (code.length !== 4) return TP.toast('El código tiene 4 letras y sale en la tele'); if (!me.name) { n.focus(); return TP.toast('Escribe tu nombre'); }
-      if (!link.send({ t: 'join', code: code, name: me.name, avatar: me.avatar, wear: me.wear, skin: me.skin, key: me.key })) TP.toast('Sin conexión. Prueba otra vez');
+      if (!link.send({ t: 'join', code: code, name: me.name, avatar: me.avatar, wear: me.wear, skin: me.skin, cheer: me.cheer, key: me.key })) TP.toast('Sin conexión. Prueba otra vez');
     } }, h('h1.marca', null, h('img', { src: '/logo.svg', alt: 'Sofarra' })), getApp(), h('label', { htmlFor: 'c' }, 'Código de la tele'), c, h('label', { htmlFor: 'n' }, 'Nombre'), n, h('p.lab', null, 'Tu personaje'), f, h('button.main', { type: 'submit' }, 'Entrar'), extras()));
   }
 
@@ -114,18 +114,18 @@
   }
 
   // ---------- vestuario ----------
-  var RACK = [['who', 'avatar', 'a', 'Personajes'], ['wear', 'wear', 'w', 'Complementos'], ['skin', 'skin', 's', 'Acabados']], FACES = ['happy', 'laugh', 'cool', 'love', 'starry', 'wink', 'party', 'evil', 'gasp', 'cheeky', 'angry', 'shy', 'whistle', 'sob', 'think', 'proud', 'lol', 'scared'], trying = null;
+  var RACK = [['who', 'avatar', 'a', 'Personajes'], ['wear', 'wear', 'w', 'Complementos'], ['skin', 'skin', 's', 'Acabados'], ['cheer', 'cheer', 'c', 'Bailes']], FACES = ['happy', 'laugh', 'cool', 'love', 'starry', 'wink', 'party', 'evil', 'gasp', 'cheeky', 'angry', 'shy', 'whistle', 'sob', 'think', 'proud', 'lol', 'scared'], trying = null;
   var thou = function (n) { return String(n).replace(/\B(?=(\d{3})+$)/g, '.'); };
-  function has(id, i) { return i < (id === 'a' ? FREE : 1) || closet && closet.open.indexOf(id + i) >= 0; }
+  function has(id, i) { return i < (id === 'a' ? FREE : id === 'c' ? 3 : 1) || closet && closet.open.indexOf(id + i) >= 0; }
   function onCloset(m) {
     closet = m; TP.store.set('closet', { points: m.points, open: m.open }); if (trying) tryOn(); else if (room && room.phase !== 'game' && !view) lobby();
     if (m.got) unlocked(m.got);
   }
   /** Lo siguiente que va a caer con puntos. */
   function nextUp() { var l = []; if (!catalog || !closet) return null; RACK.forEach(function (k) { catalog[k[0]].forEach(function (x, i) { if (x.need && x.need > closet.points) l.push({ k: k, i: i, x: x }); }); }); l.sort(function (a, b) { return a.x.need - b.x.need; }); return l[0] || null; }
-  function dressed(k, i, still) { var p = Object.assign({}, window.ME()); p.hat = null; if (k[0] === 'who') { p.wear = p.skin = 0; } p[k[1]] = i; return ART.who(p, 'smile', still); }
+  function dressed(k, i, still) { var p = Object.assign({}, window.ME()); p.hat = null; if (k[0] === 'who') { p.wear = p.skin = 0; } p.id = null; p[k[1]] = i; return ART.who(p, 'smile', still); }
   function goal(short) {
-    var q = nextUp(); if (!q) return null; var all = []; catalog.who.concat(catalog.wear, catalog.skin).forEach(function (x) { if (x.need && x.need <= closet.points) all.push(x.need); }); var from = Math.max.apply(null, [0].concat(all));
+    var q = nextUp(); if (!q) return null; var all = []; catalog.who.concat(catalog.wear, catalog.skin, catalog.cheer).forEach(function (x) { if (x.need && x.need <= closet.points) all.push(x.need); }); var from = Math.max.apply(null, [0].concat(all));
     return h('div.goal', null, h('span.shade', null, dressed(q.k, q.i, 'still')), h('span', null, h('b', null, short ? 'Próximo premio' : 'Próximo: ' + q.x.name), h('i.gbar', null, h('i', { style: { transform: 'scaleX(' + Math.max(0.03, (closet.points - from) / (q.x.need - from)) + ')' } })), h('small', null, 'Te faltan ' + thou(q.x.need - closet.points) + ' puntos')));
   }
   function closetCard() { if (!closet || !catalog) return null; return h('button.dressb', { onclick: function () { wardrobe(); } }, ART.who(window.ME(), 'cool'), h('span', null, h('b', null, 'Tu vestuario'), h('small', null, nextUp() ? 'Próximo premio a ' + thou(nextUp().x.need - closet.points) + ' puntos' : 'Lo tienes todo. Presume.'))); }
@@ -134,17 +134,21 @@
     var box = tray && tray.querySelector('.closet'); if (!box) { trying = null; return; }
     var p = window.ME(), k = RACK[trying.tab], at = box.scrollTop, cur = p[k[1]] || 0, x = catalog[k[0]][trying.look != null ? trying.look : cur], seen = trying.look != null ? trying.look : cur, mineIt = has(k[2], seen), show = Object.assign({}, p, { hat: null }); show[k[1]] = seen;
     var why = mineIt ? '' : x.need ? 'Te faltan ' + thou(x.need - closet.points) + ' puntos' : x.feat + ' (' + Math.min(closet[x.stat] || 0, x.goal) + ' de ' + x.goal + ')';
-    fill(box, h('div.stage', { style: { '--me': p.color } }, h('button.model', { 'aria-label': 'Cambiar de cara', onclick: function () { trying.face++; buzz(8); tryOn(); } }, ART.who(Object.assign(show, { id: null }), FACES[trying.face % FACES.length])), h('div', null, h('h2', null, x.name), h('p', null, why || 'Tócalo y verás qué caras pone'), h('small', null, thou(closet.points) + ' puntos en ' + closet.games + (closet.games === 1 ? ' partida' : ' partidas'))), h('button.cog', { 'aria-label': 'Cerrar', onclick: function () { trying = null; closeTray(); } }, ART.icon('left'))),
+    fill(box, h('div.stage', { style: { '--me': p.color } }, h('button.model', { 'aria-label': 'Cambiar de cara', onclick: function () { trying.face++; buzz(8); tryOn(); } }, ART.who(Object.assign(show, { id: null }), FACES[trying.face % FACES.length])), h('div', null, h('h2', null, x.name), h('p', null, why || (k[0] === 'cheer' ? 'Lo harás en la tele cuando ganes' : 'Tócalo y verás qué caras pone')), h('small', null, thou(closet.points) + ' puntos en ' + closet.games + (closet.games === 1 ? ' partida' : ' partidas'))), h('button.cog', { 'aria-label': 'Cerrar', onclick: function () { trying = null; closeTray(); } }, ART.icon('left'))),
       goal(), h('div.tabs', null, RACK.map(function (r, i) { var n = catalog[r[0]].filter(function (q, j) { return has(r[2], j); }).length; return h('button' + (i === trying.tab ? '.on' : ''), { 'aria-pressed': i === trying.tab, onclick: function () { trying.tab = i; trying.look = null; box.scrollTop = 0; tryOn(); } }, r[3], h('small', null, n + '/' + catalog[r[0]].length)); })),
-      h('div.rack', null, catalog[k[0]].map(function (q, i) { var mineQ = has(k[2], i), e = h('button' + (i === cur ? '.on' : '') + (mineQ ? '' : '.no') + (i === seen ? '.look' : ''), { 'aria-label': q.name + (mineQ ? '' : ', sin conseguir'), 'aria-pressed': i === cur, onclick: function () { buzz(12); if (mineQ) { trying.look = null; trying.face = 0; me[k[1]] = i; TP.store.set('me', me); var d = { t: 'dress', avatar: p.avatar, wear: p.wear || 0, skin: p.skin || 0 }; d[k[1]] = i; link.send(d); if (i === cur) tryOn(); } else { trying.look = i; tryOn(); } } }, dressed(k, i, 'still'), h('b', null, q.name), mineQ ? null : h('small', null, q.need ? thou(q.need) : 'Reto')); return e; })));
-    box.scrollTop = at;
+      h('div.rack', null, catalog[k[0]].map(function (q, i) { var mineQ = has(k[2], i), e = h('button' + (i === cur ? '.on' : '') + (mineQ ? '' : '.no') + (i === seen ? '.look' : ''), { 'aria-label': q.name + (mineQ ? '' : ', sin conseguir'), 'aria-pressed': i === cur, onclick: function () { buzz(12); if (mineQ) { trying.look = null; trying.face = 0; me[k[1]] = i; TP.store.set('me', me); var d = { t: 'dress', avatar: p.avatar, wear: p.wear || 0, skin: p.skin || 0, cheer: p.cheer || 0 }; d[k[1]] = i; link.send(d); if (i === cur) tryOn(); } else { trying.look = i; tryOn(); } } }, dressed(k, i, 'still'), h('b', null, q.name), mineQ ? null : h('small', null, q.need ? thou(q.need) : 'Reto')); return e; })));
+    box.scrollTop = at; if (k[0] === 'cheer') { ART.dance(box.querySelector('.model .who'), seen, true); Array.prototype.forEach.call(box.querySelectorAll('.rack .who'), function (e, i) { ART.dance(e, i, true); }); }
   }
   /** Premio nuevo: se enseña puesto y se estrena con un toque. */
   function unlocked(l) {
     buzz([60, 50, 60, 50, 200]); var one = l[l.length - 1], k = RACK.filter(function (r) { return r[2] === one.id[0]; })[0], i = +one.id.slice(1), off = function () { if (e.parentNode) e.parentNode.removeChild(e); };
     var p = Object.assign({}, window.ME(), { hat: null, id: null }); p[k[1]] = i;
-    var e = h('div.unlock', null, h('small', null, l.length > 1 ? l.length + ' premios nuevos' : 'Premio nuevo'), h('div.halo', null, ART.rays(), ART.who(p, 'starry')), h('h2', null, l.map(function (x) { return x.name; }).join(', ')), h('button.main', { onclick: function () { me[k[1]] = i; TP.store.set('me', me); var d = { t: 'dress', avatar: window.ME().avatar, wear: window.ME().wear || 0, skin: window.ME().skin || 0 }; d[k[1]] = i; link.send(d); buzz(30); off(); } }, 'Estrenarlo'), h('button.alt', { onclick: off }, 'Luego'));
-    Array.prototype.forEach.call(document.querySelectorAll('.unlock'), function (o) { o.parentNode.removeChild(o); }); document.body.appendChild(e);
+    var e = h('div.unlock', null, h('small', null, l.length > 1 ? l.length + ' premios nuevos' : 'Premio nuevo'), h('div.halo', null, ART.rays(), ART.who(p, 'starry')), h('h2', null, l.map(function (x) { return x.name; }).join(', ')), h('button.main', { onclick: function () { me[k[1]] = i; TP.store.set('me', me); var d = { t: 'dress', avatar: window.ME().avatar, wear: window.ME().wear || 0, skin: window.ME().skin || 0, cheer: window.ME().cheer || 0 }; d[k[1]] = i; link.send(d); buzz(30); off(); } }, 'Estrenarlo'), h('button.alt', { onclick: off }, 'Luego'));
+    Array.prototype.forEach.call(document.querySelectorAll('.unlock'), function (o) { o.parentNode.removeChild(o); }); document.body.appendChild(e); ART.dance(e.querySelector('.who'), p.cheer, true);
+  }
+  /** Tu personaje es un botón: baila aquí y en la tele. */
+  function star(mood) {
+    var w = ART.who(window.ME(), mood), b = h('button.star', { 'aria-label': 'Celebrar en la tele', onclick: function () { if (Date.now() - (star.at || 0) < 1900) return; star.at = Date.now(); buzz([20, 40, 20, 40, 60]); link.send({ t: 'cheer' }); ART.dance(b.firstChild); } }, w, h('small', null, 'Tócame para bailar en la tele')); return b;
   }
 
   // ---------- lanzar cosas ----------
@@ -178,7 +182,7 @@
   }
   /** Te han echado hielo o tinta: el hielo se rompe a golpes; la tinta se frota o se espera. */
   function hexed(m) {
-    thaw(); var hits = 0, need = 9, e = h('div.hex.' + m.k, null), off = function () { if (e.parentNode) document.body.removeChild(e); }; buzz([250, 80, 250, 80, 400]); ART.feel(session.id, m.k === 'ice' ? 'cold' : 'yuck', 5000); if (m.k === 'ink') news(m.by, 'ink', 'Tinta de ' + m.from + '. ¡Frota para limpiarla!', null, 'lost', 3400);
+    thaw(); var hits = 0, need = 9, e = h('div.hex.' + m.k, null), off = function () { if (e.parentNode) document.body.removeChild(e); }; buzz([250, 80, 250, 80, 400]); ART.feel(session.id, m.k === 'ice' ? 'cold' : 'yuck', 5000); ART.mark(session.id, m.k); if (m.k === 'ink') news(m.by, 'ink', 'Tinta de ' + m.from + '. ¡Frota para limpiarla!', null, 'lost', 3400);
     if (m.k === 'ice') {
       var cracks = TP.svg('svg', { viewBox: '0 0 100 100', preserveAspectRatio: 'none' }), gauge = h('i.gauge', null, h('i')); e.appendChild(cracks); e.appendChild(ART.icon('ice')); e.appendChild(h('b', null, m.from + ' te ha congelado')); e.appendChild(h('p', null, '¡Rómpelo a golpes!')); e.appendChild(gauge);
       e.addEventListener('pointerdown', function (ev) {
@@ -222,15 +226,13 @@
   }
   /** Te han dado: revienta en tu personaje, que está para eso, y le deja una mancha. Jugando, a un lado: ni tapa ni roba toques. */
   function splat(m) {
-    var face = idle() && pad.querySelector('.wait > .who'), box = face && face.getBoundingClientRect(), side = !box || box.bottom < 60 || box.top > innerHeight, left = Math.random() < 0.5, z = side ? 130 : 176, now = Date.now(), fly = ART.icon(m.k, 'incoming');
+    var face = idle() && pad.querySelector('.wait > .who, .star .who'), box = face && face.getBoundingClientRect(), side = !box || box.bottom < 60 || box.top > innerHeight, left = Math.random() < 0.5, z = side ? 130 : 176, now = Date.now(), fly = ART.icon(m.k, 'incoming');
     var x = side ? (left ? -48 : innerWidth - 82) : box.left + box.width * (left ? 0.16 : 0.84) - z / 2, y = side ? innerHeight * (0.22 + Math.random() * 0.4) : box.top + box.height * (0.2 + Math.random() * 0.2) - z / 2;
     hurts = now - hurtAt < 5000 ? hurts + 1 : 1; hurtAt = now; fly.style.width = fly.style.height = z * 0.7 + 'px'; fly.style.left = x + z * 0.15 + 'px'; fly.style.top = y + z * 0.15 + 'px'; show(fly, 330);
     news(m.by, m.k, SAY[m.k] + m.from + (hurts > 2 ? '. ¡Y van ' + hurts + '!' : ''), null, NICE[m.k] ? 'nice' : 'plain');
     setTimeout(function () {
-      var e = ART.blot(m.k, 'splat' + (side ? ' side' : '')); e.style.width = e.style.height = z + 'px'; e.style.left = x + 'px'; e.style.top = y + 'px'; show(e, side ? 1700 : 2200);
+      var e = ART.blot(m.k, 'splat' + (side ? ' side' : '')); e.style.width = e.style.height = z + 'px'; e.style.left = x + 'px'; e.style.top = y + 'px'; show(e, side ? 1700 : 800);
       buzz(THUD[m.k] || [80]); if (!NICE[m.k] && !side) shake2(); if (NICE[m.k]) rain(m.k === 'kiss' ? 'heart' : 'petal', side ? 5 : 12); ART.react(session.id, m.k, hurts > 3);
-      if (side || !face.parentNode) return; var s = ART.blot(m.k, 'stuck'), old = face.querySelectorAll('.stuck'); if (old.length > 3) face.removeChild(old[0]);
-      s.style.left = (left ? 0 : 62) + Math.random() * 8 + '%'; s.style.top = Math.random() * 62 + '%'; face.appendChild(s);
     }, 300);
   }
   /** Lluvia de cosas por la pantalla del móvil: monedas, copos, tomates, corazones… */
@@ -244,7 +246,7 @@
   /** Una jugarreta te toca, para bien o para mal: escena a pantalla completa si esperas y franja arriba si estás jugando. */
   function struck(m) {
     var busy = !idle(), role = m.role, k = m.k, mood = role === 'lost' ? { ice: 'cold', ink: 'yuck', storm: 'angry' }[k] || 'cry' : role === 'won' ? 'laugh' : role === 'saved' ? 'smug' : 'evil', old = document.querySelector('.struck'); if (old) old.parentNode.removeChild(old);
-    closeTray(); buzz(BEAT[role]); ART.feel(session.id, mood, 4500); if (role === 'lost') shake2(); var r = FX2[k] && FX2[k][role]; if (r) rain(r, busy ? 8 : 26);
+    closeTray(); buzz(BEAT[role]); ART.feel(session.id, mood, 4500); if (role === 'lost') { shake2(); ART.mark(session.id, { steal: 'robbed', robin: 'robbed', storm: 'tomato' }[k] || k); } else if (role === 'won' && k === 'steal') ART.mark(session.id, 'thief'); else if (k === 'storm' && role === 'mine') ART.mark(session.id, 'brolly'); var r = FX2[k] && FX2[k][role]; if (r) rain(r, busy ? 8 : 26);
     var art = role === 'saved' || m.blocked ? 'shield' : k, sum = m.n ? (m.n > 0 ? '+' : '−') + Math.abs(m.n) : null, by = room && room.players.filter(function (x) { return x.id === m.by; })[0]; if (busy) return news(m.by, art, m.text, sum, role, 3200);
     var e = h('div.struck.' + role, { onclick: function () { if (e.parentNode) document.body.removeChild(e); } }, h('div.card', null, h('div.duo', null, by ? h('span.side', null, ART.who(by, role === 'lost' ? 'evil' : role === 'saved' ? 'angry' : 'cry'), h('small', null, by.name)) : null, ART.icon(art), h('span.side', null, ART.who(window.ME(), mood), h('small', null, 'Tú'))), sum ? h('strong', null, sum) : null, h('b', null, m.text)));
     show(e, 3400); blow = { by: m.by, art: art, text: m.text, sum: sum, role: role, till: Date.now() + 2600 }; // si empieza la jugada, sigue contándose arriba
@@ -285,7 +287,7 @@
   function final() {
     var v = view, next = v.next && room.marathon;
     var cw = v.crew, crewLine = cw && h('p.crewl' + (cw.win ? '.win' : ''), null, cw.tie ? 'Empate entre bandos' : cw.win ? 'Y gana tu ' + (room.opts.mode === 'pairs' ? 'pareja' : 'bando') : 'Esta vez no gana tu ' + (room.opts.mode === 'pairs' ? 'pareja' : 'bando'));
-    fill(pad, h('div.wait', null, ART.who(window.ME(), v.place === 1 ? 'happy' : 'smile'), h('h1', null, v.place ? (v.place === 1 ? (v.score ? 'Has ganado' : 'Empate a cero') : v.place + '.º puesto') : 'Partida terminada'), v.place ? h('p', null, v.score + ' puntos, +' + v.stars + (v.stars === 1 ? ' estrella' : ' estrellas')) : null, crewLine, v.night ? h('p.night', null, 'En la noche vas ' + v.night.place + '.º con ' + v.night.stars + (v.night.stars === 1 ? ' estrella' : ' estrellas')) : null,
+    fill(pad, h('div.wait', null, star(v.place === 1 ? 'happy' : 'smile'), h('h1', null, v.place ? (v.place === 1 ? (v.score ? 'Has ganado' : 'Empate a cero') : v.place + '.º puesto') : 'Partida terminada'), v.place ? h('p', null, v.score + ' puntos, +' + v.stars + (v.stars === 1 ? ' estrella' : ' estrellas')) : null, crewLine, v.night ? h('p.night', null, 'En la noche vas ' + v.night.place + '.º con ' + v.night.stars + (v.night.stars === 1 ? ' estrella' : ' estrellas')) : null,
       boss() ? h('div.after', null, h('button.main', { onclick: function () { cmd(next ? 'skip' : 'again'); } }, next ? 'Siguiente juego' : 'Otra, otra'), next ? null : more(), h('button.alt', { onclick: function () { cmd('lobby'); } }, next ? 'Dejar el maratón' : 'Ver todos los juegos')) : h('p', null, next ? 'El siguiente juego empieza enseguida.' : 'Esperando el siguiente juego')), closetCard(), strip());
   }
 
@@ -293,7 +295,7 @@
   function lobby() {
     clear(); dress('lobby');
     var n = room.players.filter(function (p) { return p.on; }).length, v = find(room.vip);
-    if (!boss()) { var was = opened === 'mate' ? pad.scrollTop : 0; opened = 'mate'; if (setup) shut(); fill(pad, h('div.wait', null, ART.who(window.ME(), 'happy'), h('h1', null, 'Estás dentro'), h('p', null, (v ? v.name : 'Alguien') + ' elige el juego. Este móvil será tu mando.')), closetCard(), moveAsk(), crewPick(), strip()); pad.scrollTop = was; return; }
+    if (!boss()) { var was = opened === 'mate' ? pad.scrollTop : 0; opened = 'mate'; if (setup) shut(); fill(pad, h('div.wait', null, star('happy'), h('h1', null, 'Estás dentro'), h('p', null, (v ? v.name : 'Alguien') + ' elige el juego. Este móvil será tu mando.')), closetCard(), moveAsk(), crewPick(), strip()); pad.scrollTop = was; return; }
     var typing = finder && document.activeElement === finder; if (typing && !cat) { if (setup) settings(); return shelf(); } // con el teclado abierto no se rehace nada
     var key = 'boss:' + (cat || ''), keep = opened === key ? pad.scrollTop : cat ? 0 : homeAt; opened = key;
     fill(pad, cat ? aisle(n) : front(n)); if (!cat) shelf(); pad.scrollTop = keep; if (setup) settings();
