@@ -1,19 +1,19 @@
 <!doctype html>
-<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>TV Party</title>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sofarra</title>
 <style>
 @font-face { font-family: Gabarito; src: url(gabarito-500.woff2) format('woff2'); font-weight: 500; font-display: block; }
 @font-face { font-family: Gabarito; src: url(gabarito-600.woff2) format('woff2'); font-weight: 600; font-display: block; }
 @font-face { font-family: Gabarito; src: url(gabarito-700.woff2) format('woff2'); font-weight: 700; font-display: block; }
 * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
 html, body { height: 100%; } body { background: #ECEEF2; color: #15151F; font: 500 19px/1.35 Gabarito, sans-serif; display: flex; align-items: center; justify-content: center; }
-main { width: 100%; max-width: 460px; padding: 24px; text-align: center; } svg { width: 104px; height: 104px; display: block; margin: 0 auto 18px; }
+main { width: 100%; max-width: 460px; padding: 24px; text-align: center; } svg { width: 168px; height: 105px; display: block; margin: 0 auto 18px; }
 h1 { font-size: 42px; line-height: 1.05; letter-spacing: -.02em; } #msg { margin: 8px 0 22px; min-height: 2.7em; }
 button, input { font: 700 20px Gabarito, sans-serif; width: 100%; border: 0; border-radius: 18px; padding: 16px 20px; margin-bottom: 10px; color: #15151F; background: #fff; text-align: center; } .main { background: #15151F; color: #fff; }
 button:focus, input:focus { outline: 5px solid #FFC91F; outline-offset: 2px; } .busy svg .b { animation: b 1s infinite alternate ease-in-out; } @keyframes b { to { transform: translateY(-7px); } }
 .tv main { max-width: 620px; font-size: 24px; } .tv button, .tv input { font-size: 25px; }
 </style></head><body><main>
-<svg viewBox="0 0 100 100"><rect width="100" height="100" rx="24" fill="#FFC91F"/><g class="b"><path d="M20 53a30 30 0 0 1 60 0v22a7 7 0 0 1-7 7H27a7 7 0 0 1-7-7z" fill="#15151F"/><ellipse cx="40" cy="50" rx="3.6" ry="5.6" fill="#fff"/><ellipse cx="60" cy="50" rx="3.6" ry="5.6" fill="#fff"/></g></svg>
-<h1>TV Party</h1><p id="msg"></p><div id="list"></div>
+<svg viewBox="0 0 240 150"><g class="b"><path fill="#FF5D5D" d="M64 4h112a34 34 0 0 1 34 34v10a29 29 0 0 0-23 28v10H53V76a29 29 0 0 0-23-28V38A34 34 0 0 1 64 4z"/><path fill="#FFC91F" d="M65 92h52v38H65a12 12 0 0 1-12-12v-14a12 12 0 0 1 12-12zM123 92h52a12 12 0 0 1 12 12v14a12 12 0 0 1-12 12h-52z"/><path fill="#E03E45" d="M24 53a23 23 0 0 1 23 23v42a16 16 0 0 1-16 16H17A16 16 0 0 1 1 118V76a23 23 0 0 1 23-23zM216 53a23 23 0 0 1 23 23v42a16 16 0 0 1-16 16h-14a16 16 0 0 1-16-16V76a23 23 0 0 1 23-23z"/><path fill="#15151F" d="M16 139h18v4a6 6 0 0 1-6 6h-6a6 6 0 0 1-6-6zM206 139h18v4a6 6 0 0 1-6 6h-6a6 6 0 0 1-6-6z"/><g fill="#15151F"><path d="M71 36a6 6 0 0 1 6-6h2a6 6 0 0 1 6 6v7h7a6 6 0 0 1 6 6v2a6 6 0 0 1-6 6h-7v7a6 6 0 0 1-6 6h-2a6 6 0 0 1-6-6v-7h-7a6 6 0 0 1-6-6v-2a6 6 0 0 1 6-6h7z" transform="translate(8 -1)"/><circle cx="154" cy="49" r="14"/></g><path d="M105 68q15 14 30 0" fill="none" stroke="#15151F" stroke-width="8" stroke-linecap="round"/></g></svg>
+<h1>Sofarra</h1><p id="msg"></p><div id="list"></div>
 <button id="scan" class="main" hidden>Escanear el QR de la tele</button>
 <form id="f"><input id="a" inputmode="url" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Dirección del juego" aria-label="Dirección del servidor"><button>Conectar</button></form>
 <button id="again">Buscar otra vez</button>

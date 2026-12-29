@@ -52,7 +52,7 @@
       e.preventDefault(); me.name = n.value.trim(); code = c.value.trim().toUpperCase(); TP.store.set('me', me);
       if (code.length !== 4) return TP.toast('El código tiene 4 letras y sale en la tele'); if (!me.name) { n.focus(); return TP.toast('Escribe tu nombre'); }
       if (!link.send({ t: 'join', code: code, name: me.name, avatar: me.avatar })) TP.toast('Sin conexión. Prueba otra vez');
-    } }, h('h1', null, 'TV Party'), getApp(), h('label', { htmlFor: 'c' }, 'Código de la tele'), c, h('label', { htmlFor: 'n' }, 'Nombre'), n, h('p.lab', null, 'Tu personaje'), f, h('button.main', { type: 'submit' }, 'Entrar'), extras()));
+    } }, h('h1.marca', null, h('img', { src: '/logo.svg', alt: 'Sofarra' })), getApp(), h('label', { htmlFor: 'c' }, 'Código de la tele'), c, h('label', { htmlFor: 'n' }, 'Nombre'), n, h('p.lab', null, 'Tu personaje'), f, h('button.main', { type: 'submit' }, 'Entrar'), extras()));
   }
 
   // El iPad se presenta como un Mac: se le nota en que tiene pantalla táctil.
@@ -62,7 +62,7 @@
     var draw = function (d) { var e = TP.svg('svg', { viewBox: '0 0 24 24' }); e.appendChild(TP.svg('path', { d: d })); return h('i', null, e); }, step = function (d, t, x) { return h('li', null, draw(d), h('span', null, h('b', null, t), x)); };
     var share = 'M12 15V3M8 6.500L12 2.500l4 4M8 10H6v11h12V10h-2', add = 'M4 4h16v16H4zM12 8v8M8 12h8', ok = 'M4 12.500l5.500 5.500L20 7', out = 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M15.500 8.500l-2 5-5 2 2-5z';
     var other = /CriOS|FxiOS|EdgiOS|OPiOS|OPT\//.test(UA), inside = !other && !/Safari\//.test(UA) || /FBAN|FBAV|Instagram|Line\/|TikTok|musical_ly|Snapchat/.test(UA);
-    sheet('ios', [h('h2', null, 'Instalar TV Party'), h('ol', null,
+    sheet('ios', [h('h2', null, 'Instalar Sofarra'), h('ol', null,
       inside ? step(out, 'Ábrelo en Safari', 'Desde dentro de otra app no se puede instalar. Copia el enlace y pégalo allí.') : null,
       step(share, 'Toca Compartir', other || !/iPhone|iPod/.test(UA) ? 'Está arriba, junto a la dirección.' : 'Está abajo, en el centro. Si no lo ves, toca antes los tres puntos.'),
       step(add, '«Añadir a pantalla de inicio»', 'Baja por la lista hasta encontrarlo. Si no sale, toca «Ver más».'),
@@ -74,7 +74,7 @@
   function getApp() {
     if (APPLE && !HOMED) return h('div.getapp', null, h('img', { src: '/apple-touch-icon.png', alt: '' }), h('p', null, h('b', null, 'Ponlo como app'), 'Con icono y sin barras'), h('button.dl', { type: 'button', onclick: install }, 'Instalar'));
     if (window.TVApp || !/Android/.test(navigator.userAgent)) return null;
-    return h('div.getapp', null, h('img', { src: '/icon.svg', alt: '' }), h('p', null, h('b', null, 'App Android'), h('a', { href: '/descargar#apps' }, 'Cómo instalar')), h('a.dl', { href: '/app/mando', download: 'tvparty-mando.apk' }, 'Descargar'));
+    return h('div.getapp', null, h('img', { src: '/icon.svg', alt: '' }), h('p', null, h('b', null, 'App Android'), h('a', { href: '/descargar#apps' }, 'Cómo instalar')), h('a.dl', { href: '/app/mando', download: 'sofarra-mando.apk' }, 'Descargar'));
   }
   /** En la app, el lector de QR; el cambio de servidor. */
   function extras() {

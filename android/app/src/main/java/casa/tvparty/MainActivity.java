@@ -113,7 +113,7 @@ public class MainActivity extends Activity {
     @Override protected void onActivityResult(int request, int result, Intent data) {
         super.onActivityResult(request, result, data);
         String text = Scanner.read(request, result, data);
-        if (text != null && !go(text) && local) call("no", "Ese QR no es de TV Party");
+        if (text != null && !go(text) && local) call("no", "Ese QR no es de Sofarra");
     }
 
     @Override public void onBackPressed() {

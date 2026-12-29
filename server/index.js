@@ -177,7 +177,7 @@ function main() {
   server.listen(port, process.env.HOST || undefined, () => {
     process.send?.({ lista: true });
     const url = settings.url || `http://${lanAddress()}:${port}`;
-    console.log(`\n  TV Party en marcha\n\n  Abre esto en la tele:  ${url}\n  Los móviles entran escaneando el QR que aparece en pantalla.\n`);
+    console.log(`\n  Sofarra en marcha\n\n  Abre esto en la tele:  ${url}\n  Los móviles entran escaneando el QR que aparece en pantalla.\n`);
     if (!settings.claimed) try { console.log(process.env.MOSTRAR_CODIGO === 'no' ? `  Ajustes: entra en ${url}/ajustes. El código lo da «npm run clave».\n` : `  Ajustes: entra en ${url}/ajustes con el código ${settings.code()} y elige una contraseña.\n`); } catch (e) { console.error(`  Ajustes: no se puede guardar en ${settings.file}: ${e.message}`); }
   });
   const stop = () => { for (const c of wss.clients) c.terminate(); server.close(() => process.exit(0)); };

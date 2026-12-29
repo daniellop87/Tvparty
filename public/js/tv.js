@@ -264,7 +264,7 @@
     fill(top);
     var facts = [g.min === 1 ? 'Para cualquiera' : 'Desde ' + g.min + ' jugadores', 'Partida ' + ['corta', 'normal', 'larga'][room.opts.len]].concat(room.opts.kids ? ['Modo peques'] : [], room.opts.mode === 'free' ? [] : [mode(n)]);
     fill(scene,
-      h('section.join', null, h('h1', null, 'TV Party'), h('div.qr', null, qr(info.qr)), h('p', null, 'Escanea para jugar, o entra en'), h('p.url', null, info.base),
+      h('section.join', null, h('h1.marca', null, h('img', { src: '/logo.svg', alt: 'Sofarra' })), h('div.qr', null, qr(info.qr)), h('p', null, 'Escanea para jugar, o entra en'), h('p.url', null, info.base),
         h('div.code', { 'aria-label': 'Código ' + info.code }, info.code.split('').map(function (c) { return h('b', null, c); }))),
       h('section.shelf', null,
         h('div.hero' + (moved ? '.moved' : ''), { style: { backgroundColor: g.color, '--p': g.color, '--a': '#fff' } }, h('div.what', null, h('small', null, g.tag), h('h2', null, g.name), h('p', null, g.pitch), h('div.facts', null, facts.map(function (f) { return h('span', null, f); }))), ART.icon(g.id)),

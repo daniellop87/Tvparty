@@ -40,7 +40,7 @@ final class Finder {
             if (c.getResponseCode() != 200) return false;
             byte[] b = new byte[300]; int n = 0;
             try (InputStream in = c.getInputStream()) { for (int k; n < b.length && (k = in.read(b, n, b.length - n)) > 0;) n += k; }
-            return new String(b, 0, n, "UTF-8").contains("TV Party");
+            String s = new String(b, 0, n, "UTF-8"); return s.contains("Sofarra") || s.contains("TV Party"); // el nombre de antes
         } catch (Exception e) { return false; } finally { if (c != null) c.disconnect(); }
     }
 

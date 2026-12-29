@@ -41,7 +41,7 @@ jobs:
       - name: Dejar los APK en Releases, siempre en la misma página
         env: { GH_TOKEN: '${{ github.token }}' }
         run: |
-          gh release view apps >/dev/null 2>&1 || gh release create apps --target "$GITHUB_SHA" --title 'Apps de Android' --notes 'La última versión de las apps. tvparty-tele.apk: Android TV y Google TV. tvparty-mando.apk: móviles Android.'
+          gh release view apps >/dev/null 2>&1 || gh release create apps --target "$GITHUB_SHA" --title 'Apps de Sofarra para Android' --notes 'La última versión de las apps. tvparty-tele.apk: Android TV y Google TV. tvparty-mando.apk: móviles Android.'
           gh release upload apps apk/*.apk --clobber
   # Instala las apps en un Android de verdad, descargadas del propio servidor, y mira que entran solas en el juego.
   emulador:

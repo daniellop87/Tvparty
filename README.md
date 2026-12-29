@@ -1,4 +1,4 @@
-# TV Party
+# Sofarra
 
 111 minijuegos para jugar en familia en la tele, de 1 a 10 jugadores. Cada móvil es un mando: se entra escaneando un QR, sin instalar nada ni crear cuentas.
 

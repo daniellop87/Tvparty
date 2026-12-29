@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Instala una versión de TV Party en un servidor con systemd, y vuelve a la anterior si no arranca.
+# Instala una versión de Sofarra en un servidor con systemd, y vuelve a la anterior si no arranca.
 # Uso: sudo bash instalar.sh [commit]
 # A partir de ahí la aplicación se actualiza sola. No toca los datos (AUDIO_DIR).
 set -euo pipefail
