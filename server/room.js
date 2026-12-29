@@ -12,10 +12,11 @@ import { ACCENT, COLORS, THROWS } from './palette.js';
 import { MODES, fits, groups, lineup, verdict } from './modes.js';
 import { Stage, Abort, shuffle } from './stage.js';
 import { pack } from './pack.js';
+import { PLANS } from './shop.js';
 import { CLOSET, FREE, Profiles, isKey, opened, outfit } from './closet.js';
 
 export const MAX_PLAYERS = 10;
-const MAX_ROOMS = 100;
+const MAX_ROOMS = Number(process.env.MAX_SALAS) || 300;
 const EMPTY_MS = 10 * 60 * 1000;
 const LETTERS = 'BCDFGHJKLMNPRSTVXZ';
 const STARS = [5, 3, 2];
@@ -25,7 +26,7 @@ const clean = (s, n) => String(s ?? '').replace(/[\p{C}]/gu, '').replace(/\s+/g,
 const CATALOG = GAMES.map(({ id, name, min, max, pair, duo, tag, pitch, how, kids }) => ({ id, name, color: ACCENT[tag], min, max, pair, duo, tag, pitch, how, goal: GUIDE[id][0], pts: GUIDE[id][2], kids: !!kids, fresh: NEW.has(id) || undefined, easy: EASY.has(id) || undefined }));
 
 export class Hub {
-  constructor({ speed, voice = null, settings = null }) { this.settings = settings; this.brake = new Brake(20, 10 * 60000); this.flood = new Brake(300, 10 * 60000); this.guess = new Map(); /* códigos personales fallados: en total y por dirección */ this.rooms = new Map(); this.speed = speed; this.voice = voice;
+  constructor({ speed, voice = null, settings = null, shop = null }) { this.settings = settings; this.shop = shop; if (shop) shop.told = (p) => this.bought(p); this.brake = new Brake(20, 10 * 60000); this.flood = new Brake(300, 10 * 60000); this.guess = new Map(); /* códigos personales fallados: en total y por dirección */ this.rooms = new Map(); this.speed = speed; this.voice = voice;
     // Lo que ya ha dicho el presentador, para no repetirse aunque se reinicie el servidor.
     this.told = new Map(); this.diary = voice && path.join(AUDIO_DIR, '.dichas.json');
     this.profiles = new Profiles(voice && path.join(AUDIO_DIR, '.vestuario.json'));
@@ -57,9 +58,28 @@ export class Hub {
     say({ done: { ...look, key: f.key, points: prof.points, open: opened(prof) } });
   }
 
+  // ---------- pases ----------
+  /** Un pase escrito a mano, o el que ya tenía el móvil. Con `go` se estrena y abre todos los juegos de la sala. */
+  redeem(conn, m) {
+    const s = this.shop, room = conn.room, p = conn.player, say = (x) => conn.send({ t: 'pass', ...x }); if (!s?.on) return;
+    if (m.drop) { delete p.prof.pass; delete p.pass; if (p.key) this.profiles.code(p.key, p.prof); return say({ mine: null }); }
+    const mine = this.guess.get(conn.ip) || new Brake(10, 10 * 60000); if (mine.on || this.flood.on) return say({ error: 'Demasiados intentos. Espera diez minutos.' });
+    const x = s.find(m.code), bad = s.trouble(x); if (!x) { mine.hit(); this.flood.hit(); this.guess.set(conn.ip, mine); } if (bad) return say({ error: bad });
+    p.pass = x.code; if (p.key && p.prof.pass !== x.code) { p.prof.pass = x.code; this.profiles.code(p.key, p.prof); }
+    if (m.go || x.from) { const e = room.unlock(x); if (e) return say({ error: e, mine: s.brief(x) }); }
+    say({ mine: s.brief(x) });
+  }
+  /** Se acaba de pagar: si se compró desde una partida, el pase ya está en su móvil. */
+  bought(x) {
+    if (!x.key) return; const prof = this.prof(x.key); prof.pass = x.code; this.profiles.code(x.key, prof);
+    for (const { p } of this.using(x.key)) { p.pass = x.code; p.conn?.send({ t: 'pass', mine: this.shop.brief(x), fresh: true }); }
+  }
+
   message(conn, m) {
     if (m.t === 'ping') return conn.send({ t: 'pong' });
     if (m.t === 'claim' && !conn.tv) return this.claim(conn, m);
+    if (m.t === 'pass' && conn.player) return this.redeem(conn, m);
+    if (m.t === 'ticket' && conn.player && this.shop?.on) return conn.send({ t: 'ticket', id: this.shop.ticket(conn.player.key) });
     if (!conn.room) {
       if (m.t === 'tv') return this.openTv(conn, m);
       if (m.t === 'join') return this.join(conn, m);
@@ -74,10 +94,11 @@ export class Hub {
       const pin = this.settings?.pin; // solo para abrir salas: los móviles entran con el código
       if (pin && m.pin !== pin) { const wait = this.brake.on; if (m.pin && !wait) this.brake.hit(); return conn.send({ t: 'pin', bad: wait ? 'Demasiados intentos. Espera diez minutos.' : m.pin ? 'Ese PIN no es' : '' }); }
       if (pin && this.brake.on) return conn.send({ t: 'pin', bad: 'Demasiados intentos. Espera diez minutos.' });
+      if (this.shop?.on && [...this.rooms.values()].filter((r) => r.ip === conn.ip).length >= 15) return conn.send({ t: 'err', m: 'Hay demasiadas salas abiertas desde esta conexión.' });
       if (this.rooms.size >= MAX_ROOMS) return conn.send({ t: 'err', m: 'El servidor está lleno. Prueba más tarde.' });
       let code;
       do code = Array.from({ length: 4 }, () => LETTERS[randomInt(LETTERS.length)]).join(''); while (this.rooms.has(code));
-      room = new Room(this, code);
+      room = new Room(this, code); room.ip = conn.ip; this.shop?.hit('room');
       this.rooms.set(code, room);
     }
     room.attachTv(conn);
@@ -150,9 +171,18 @@ class Room {
     if (this.phase === 'lobby' && !p.met) { p.met = true; this.host.join(p); }
     conn.send({ t: 'joined', id: p.id, token: p.token, code: this.code, games: CATALOG, closet: CLOSET, next: !!m.next && p.key === m.next });
     this.sync(); this.wardrobe(p);
+    const shop = this.hub.shop; if (shop?.on) { const x = [m.pass, p.prof.pass].map((c) => c && shop.find(c)).find((c) => c && !shop.trouble(c)); if (x) { p.pass = x.code; if (p.key && p.prof.pass !== x.code) { p.prof.pass = x.code; this.hub.profiles.code(p.key, p.prof); } if (x.from && !shop.live(this.pass)) this.unlock(x); conn.send({ t: 'pass', mine: shop.brief(x) }); } }
     this.bag(p); if (p.view) conn.send({ t: 'view', v: pack(p.view) });
     this.stage?.presence();
   }
+
+  /** Abre todos los juegos en esta sala, para todo el mundo. Cada pase vale para unas pocas teles a la vez. */
+  unlock(x) {
+    const s = this.hub.shop, n = [...this.hub.rooms.values()].filter((r) => r !== this && r.pass === x && (r.tv || r.players.some((p) => p.connected))).length;
+    if (n >= PLANS[x.kind].rooms) return PLANS[x.kind].rooms === 1 ? 'Ese pase se está usando en otra tele.' : `Ese pase ya se está usando en ${n} teles.`;
+    s.start(x); this.pass = x; this.sync(); return '';
+  }
+  gate(id) { return this.hub.shop?.gate(id, this.pass) || ''; }
 
   uniqueName(name, me) {
     let n = name;
@@ -315,7 +345,8 @@ class Room {
   // ---------- partida ----------
   start(id, conn) {
     const def = byId[id];
-    const n = this.here.filter((p) => p.connected).length;
+    const n = this.here.filter((p) => p.connected).length, shut = this.gate(id);
+    if (shut) { this.marathon = null; this.sync(); conn?.send({ t: 'toast', m: shut === 'clip' ? `${def.name} usa videoclips y no está en Sofarra Local.` : `${def.name} se abre con un pase. Lo saca quien manda, desde su móvil.` }); if (shut === 'lock') this.vip?.conn?.send({ t: 'lock', game: id }); return; }
     if (n < def.min) { this.marathon = null; return conn?.send({ t: 'toast', m: `Para jugar a ${def.name} hacen falta al menos ${def.min}.` }); }
     const mode = this.opts.mode, stop = (t) => { this.marathon = null; this.sync(); return conn?.send({ t: 'toast', m: t }); }, line = lineup(mode, this.here.filter((p) => p.connected));
     if (line.error) return stop(line.error);
@@ -326,6 +357,7 @@ class Room {
     this.phase = 'game';
     this.selected = id;
     this.played = [...this.played.filter((g) => g !== id), id].slice(-30);
+    this.hub.shop?.hit('game');
     const stage = this.stage = new Stage(this, def, { ...this.opts });
     for (const p of this.here) if (!p.connected) p.view = { type: 'wait', title: 'Partida en marcha', sub: 'Entrarás en el próximo juego.' };
     this.sync();
@@ -398,7 +430,7 @@ class Room {
     if (!this.marathon) return;
     this.toLobby();
     const n = this.here.filter((p) => p.connected).length;
-    const ok = GAMES.filter((g) => fits(g, this.opts.mode, n) && (!this.opts.kids || g.kids));
+    const ok = GAMES.filter((g) => fits(g, this.opts.mode, n) && !this.gate(g.id) && (!this.opts.kids || g.kids));
     if (!ok.length || !n) { this.marathon = null; this.sync(); return conn?.send({ t: 'toast', m: 'Hace falta al menos un jugador.' }); }
     const last = this.played.slice(-12), fresh = ok.filter((g) => !last.includes(g.id));
     const own = { duo: (g) => g.duo || g.pair, pairs: (g) => g.pair || g.tag === 'Equipos', sexes: (g) => g.tag === 'Equipos' }[this.opts.mode], best = own ? fresh.filter(own) : [];
@@ -419,7 +451,9 @@ class Room {
 
   sync() {
     const vip = this.vip?.id, mode = this.opts.mode, g = mode === 'sexes' || mode === 'pairs' ? groups(mode, this.here) : null, wins = (k) => this.tally.get(k)?.wins || 0;
+    const shop = this.hub.shop, live = shop?.on && shop.live(this.pass);
     const msg = {
+      shop: shop?.on ? { shut: GAMES.filter((g) => this.gate(g.id)).map((g) => g.id), pass: live ? PLANS[this.pass.kind].name : undefined, until: live ? this.pass.until : undefined, daily: live ? undefined : shop.daily } : undefined,
       t: 'room', phase: this.phase, selected: this.selected, browse: this.browse || undefined, played: this.played, opts: this.opts, vip,
       crews: g && { list: g.list.map((x) => ({ name: x.name, ids: x.ps.map((p) => p.id), wins: wins(x.k) })), loose: g.loose.map((p) => p.id) }, names: this.names || undefined, duo: mode === 'duo' ? Object.fromEntries(this.here.map((p) => [p.id, wins(p.id)])) : undefined,
       marathon: this.marathon && { left: this.marathon.left, total: this.marathon.total },

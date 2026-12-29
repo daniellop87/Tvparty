@@ -15,6 +15,8 @@ import { admin } from './admin.js';
 import { serve as song } from './songs.js';
 import { stamp } from './stamp.js';
 import { Hub } from './room.js';
+import { Shop } from './shop.js';
+import { Blog, site, till } from './site.js';
 import { SONGS_DIR } from './songs.js';
 import { CHANGE, run } from './launcher.js';
 import { Updater, calm } from './updater.js';
@@ -61,14 +63,17 @@ function baseUrl(req, port, fixed) {
   return `${proto}://${host}`;
 }
 
-function route(req) {
+/** De dónde viene. Detrás de nginx, la que apunta él. */
+const address = (req) => (/^(::1|::ffff:127\.|127\.)/.test(req.socket.remoteAddress || '') ? String(req.headers['x-forwarded-for'] || '').split(',').pop().trim() || 'local' : req.socket.remoteAddress);
+
+function route(req, selling) {
   const p = decodeURIComponent(new URL(req.url, 'http://x').pathname);
   if (p === '/') {
     const ua = req.headers['user-agent'] || '';
     const phone = /Mobi/i.test(ua) && !/TV|Tizen|Web0S|webOS/i.test(ua);
-    if (phone) return '/mando.html';
+    if (phone && !selling) return '/mando.html';
     // LG y Samsung van directas al juego: ahí no hay app que instalar. El resto elige.
-    return /Tizen|Web0S|webOS/i.test(ua) ? '/tv.html' : '/inicio.html';
+    return /Tizen|Web0S|webOS/i.test(ua) ? '/tv.html' : '/';
   }
   if (p === '/ajustes') return '/ajustes.html';
   if (p === '/descargar' || p === '/apps') return '/inicio.html';
@@ -97,12 +102,18 @@ function audio(req, res, name, dir = AUDIO_DIR) {
   });
 }
 
-export function createServer({ speed = 1, voice = null, settings = null, news = null } = {}) {
-  const hub = new Hub({ speed, voice, settings }), adjust = settings && admin({ settings, speaker: voice, news });
+export function createServer({ speed = 1, voice = null, settings = null, news = null, shop = new Shop(settings), blog = new Blog(null) } = {}) {
+  const hub = new Hub({ speed, voice, settings, shop }), adjust = settings && admin({ settings, speaker: voice, news, shop, blog }), web = site({ shop, blog, settings }), pay = till({ shop });
   const server = http.createServer((req, res) => {
     const api = adjust && /^\/api\/ajustes(?:\/(\w+))?(?:\?|$)/.exec(req.url); if (api) return adjust(req, res, api[1] || '', new URL(req.url, 'http://x').searchParams);
+    const buy = /^\/api\/tienda\/(\w+)(?:\?|$)/.exec(req.url); if (buy) return pay(req, res, buy[1], new URL(req.url, 'http://x').searchParams, address(req));
     let file;
     try { file = path.normalize(path.join(PUBLIC, route(req))); } catch { res.writeHead(400).end(); return; }
+    const at = route(req, shop.on), sheet = ['GET', 'HEAD'].includes(req.method) && web(at === '/' ? at : at.replace(/\/$/, ''), baseUrl(req, server.address()?.port, settings?.url));
+    if (sheet) {
+      if (!sheet.type && req.method === 'GET' && !/bot|crawl|spider|preview/i.test(req.headers['user-agent'] || 'bot')) shop.hit('visit');
+      res.writeHead(200, { 'content-type': sheet.type || MIME['.html'], 'cache-control': 'no-cache', 'x-content-type-options': 'nosniff', 'referrer-policy': 'strict-origin-when-cross-origin', 'content-security-policy': "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'", ...(at === '/' && { vary: 'user-agent' }) }); return res.end(req.method === 'HEAD' ? undefined : sheet.html);
+    }
     if (route(req) === '/salud') { res.writeHead(200, { 'content-type': 'text/plain' }).end('ok'); return; }
     // Cuánta gente hay dentro, para no reiniciar a mitad de partida.
     if (route(req) === '/salud/version') { res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' }).end(PARTS); return; }
@@ -134,7 +145,7 @@ export function createServer({ speed = 1, voice = null, settings = null, news = 
     ws.probe = () => { if (ws.readyState === 1) { asked = performance.now(); ws.ping(); } };
     ws.on('error', () => {});
     const conn = {
-      ip: /^(::1|::ffff:127\.|127\.)/.test(req.socket.remoteAddress || '') ? String(req.headers['x-forwarded-for'] || '').split(',').pop().trim() || 'local' : req.socket.remoteAddress, // detrás de nginx, la que apunta él
+      ip: address(req),
       room: null, player: null, tv: false, budget: 200, lag: 0,
       send: (m) => {
         if (ws.readyState !== 1) return;
@@ -169,13 +180,14 @@ export function createServer({ speed = 1, voice = null, settings = null, news = 
     }
     hub.sweep();
   }, 10000);
-  server.on('close', () => { clearInterval(beat); clearInterval(probe); clearInterval(budget); });
+  const count = setInterval(() => shop.sweep().catch((e) => console.error('Tienda:', e.message)), 5 * 60000); count.unref();
+  server.on('close', () => { clearInterval(count); clearInterval(beat); clearInterval(probe); clearInterval(budget); });
   return { server, wss, hub };
 }
 
 function main() {
   const port = Number(process.env.PORT) || 3000, settings = new Settings();
-  const { server, wss, hub } = createServer({ settings, voice: new Speaker(settings), news: () => updater });
+  const { server, wss, hub } = createServer({ settings, shop: new Shop(settings, { file: path.join(AUDIO_DIR, '.tienda.json') }), blog: new Blog(path.join(AUDIO_DIR, '.blog.json')), voice: new Speaker(settings), news: () => updater });
   const dir = process.env.TVPARTY_VERSIONES; let updater = null;
   server.listen(port, process.env.HOST || undefined, () => {
     process.send?.({ lista: true });

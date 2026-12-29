@@ -75,7 +75,7 @@ export class Profiles {
   /** Suma lo ganado en `from` a `to`, y `from` desaparece. */
   merge(from, to) {
     const a = this.map.get(from), b = this.map.get(to); if (!a || !b || a === b) return;
-    for (const k of SUMS) b[k] = (b[k] || 0) + (a[k] || 0); b.streak = Math.max(b.streak || 0, a.streak || 0); b.seen = Date.now();
+    for (const k of SUMS) b[k] = (b[k] || 0) + (a[k] || 0); b.streak = Math.max(b.streak || 0, a.streak || 0); b.seen = Date.now(); b.pass ||= a.pass;
     if (a.code) this.codes.delete(plain(a.code)); this.map.delete(from); this.save();
   }
   /** Clave y código nuevos: los móviles que tenían los de antes se quedan sin él. */

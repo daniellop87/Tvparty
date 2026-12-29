@@ -261,7 +261,7 @@
     var g = game(room.selected), n = room.players.filter(function (p) { return p.on; }).length, moved = lastSel !== g.id; lastSel = g.id;
     app.className = 'lobby'; app.style.setProperty('--a', g.color); app.style.setProperty('--p', '#fff');
     fill(top);
-    var facts = [g.min === 1 ? 'Para cualquiera' : 'Desde ' + g.min + ' jugadores', 'Partida ' + ['corta', 'normal', 'larga'][room.opts.len]].concat(room.opts.kids ? ['Modo peques'] : [], room.opts.mode === 'free' ? [] : [mode(n)]);
+    var facts = [g.min === 1 ? 'Para cualquiera' : 'Desde ' + g.min + ' jugadores', 'Partida ' + ['corta', 'normal', 'larga'][room.opts.len]].concat(room.opts.kids ? ['Modo peques'] : [], room.opts.mode === 'free' ? [] : [mode(n)], room.shop && room.shop.shut.indexOf(g.id) >= 0 ? ['Con pase'] : room.shop && room.shop.daily === g.id ? ['Gratis hoy'] : []);
     fill(scene,
       h('section.join', null, h('h1.marca', null, h('img', { src: '/logo.svg', alt: 'Sofarra' })), h('div.qr', null, TP.qr(info.qr)), h('p', null, 'Escanea para jugar, o entra en'), h('p.url', null, info.base),
         h('div.code', { 'aria-label': 'Código ' + info.code }, info.code.split('').map(function (c) { return h('b', null, c); }))),
@@ -270,7 +270,7 @@
         h('div.tabs', null, info.games.reduce(function (l, x) { if (l.indexOf(x.tag) < 0) l.push(x.tag); return l; }, []).map(function (t) { var on = room.browse ? room.browse === t : g.tag === t; return h('span' + (on ? '.on' : ''), { style: { '--c': info.games.filter(function (x) { return x.tag === t; })[0].color } }, h('i'), t); })),
         h('div.grid' + (room.browse ? '.only' : ''), null, info.games.map(function (x) {
           var inn = !room.browse || (room.browse === 'new' ? x.fresh : room.browse === 'easy' ? x.easy : x.tag === room.browse);
-          return h('button.card' + (x.id === g.id ? '.sel' : '') + (n && !fits(x, n) ? '.few' : '') + (inn ? '' : '.out'), {
+          return h('button.card' + (x.id === g.id ? '.sel' : '') + (n && !fits(x, n) ? '.few' : '') + (inn ? '' : '.out') + (room.shop && room.shop.shut.indexOf(x.id) >= 0 ? '.shut' : ''), {
             style: { '--a': x.id === g.id ? '#fff' : x.color, backgroundColor: x.id === g.id ? x.color : '' }, tabIndex: -1, 'aria-label': x.name, onclick: function () { if (x.id === room.selected) cmd('start'); else cmd('select', { game: x.id }); },
           }, ART.icon(x.id));
         })),

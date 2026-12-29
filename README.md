@@ -281,6 +281,26 @@ El móvil se inclina, se agita y se balancea. Hace falta entrar por HTTPS: en `h
 
 Cada juego tiene su propia canción (118, en 18 estilos: del oeste en los duelos, de espías donde hay que mentir, samba en el fútbol…) y cada momento la suya: tres para la sala, y una para las rondas de estrellas, la clasificación, la gala y el final. Baja al dar la respuesta y corre cuando se acaba el tiempo. Todo son partituras en `public/js/tunes.js` que toca la propia tele, sin archivos ni derechos de autor.
 
+## La web y la tienda
+
+La portada, los planes, una página por juego, el blog y los textos legales salen de `server/site.js`. En los móviles, la dirección a secas abre el mando mientras la venta está cerrada, y la portada cuando está abierta.
+
+**De entrada la venta está cerrada y todos los juegos son gratis.** Se abre en Ajustes → Negocio, con los datos de quien vende, la dirección pública con https y la clave secreta de Stripe. El aviso de pagos se configura solo.
+
+| Plan | Precio de serie | Qué abre |
+| --- | --- | --- |
+| Gratis | 0 € | 30 juegos, con todos los de videoclips, y uno más cada día |
+| Pase Fiesta | 4,99 € | Todos, 48 horas, en una tele |
+| Sofarra Casa | 29,99 € | Todos, un año, en dos teles a la vez |
+| Sofarra Local | 39 € (30 días) o 290 € (un año) | Todos menos los de videoclips, en tres pantallas |
+
+- Son pagos únicos, sin renovación: así también vale Bizum, si se activa en Stripe.
+- Paga una persona y se abre para toda la sala. El tiempo cuenta desde que se estrena el pase, y este viaja con el perfil.
+- **Los juegos con videoclips no se cobran nunca** ni se anuncian como ventaja de pago: YouTube no deja cobrar por lo que da gratis. En `server/shop.js`, `CLIPS` los mantiene fuera.
+- `/desistir` devuelve el dinero en los catorce días siguientes, sin que nadie tenga que intervenir. El Pase Fiesta ya estrenado, en proporción.
+- Las ventas se guardan en `.tienda.json`, en `AUDIO_DIR`, con copia diaria en `.copias` (treinta días). Los artículos propios, en `.blog.json`.
+- El tope de salas a la vez se cambia con `MAX_SALAS` (300).
+
 ## El presentador
 
 Un micrófono con pajarita comenta la partida y se mete con vosotros por vuestro nombre: quién entra, quién acierta en solitario, quién tarda, quién falla el penalti, quién gana. Se quita desde el móvil con el interruptor «Presentador», y en modo peques es más amable.

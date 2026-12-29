@@ -1,6 +1,7 @@
 // La parte del servidor de /ajustes. Todo pide sesión salvo entrar.
 import fs from 'node:fs';
 import path from 'node:path';
+import { OWNER, Oops, PLANS } from './shop.js';
 import { SONGS_DIR, TYPES, addClip, addList, clips, dropClip } from './songs.js';
 
 const CHUNK = 768 * 1024, BIG = 40 * 1024 * 1024; // por trozos: muchos proxys no dejan pasar más de 1 MB
@@ -18,10 +19,11 @@ function safe(name) {
 }
 const songs = () => { try { return fs.readdirSync(SONGS_DIR).filter((n) => n[0] !== '.' && TYPES[path.extname(n).toLowerCase()]).sort((a, b) => a.localeCompare(b, 'es')); } catch { return []; } };
 
-export function admin({ settings, speaker, news }) {
+export function admin({ settings, speaker, news, shop, blog }) {
   const all = () => ({
     voice: settings.voice, status: speaker.status, hasKey: !!settings.key, keyFromEnv: !settings.data.elevenKey && !!settings.key, elevenVoice: settings.elevenVoice, limit: settings.limit, whole: settings.whole,
     pin: settings.pin, url: settings.data.url || '', songs: songs(), clips: clips(), news: news?.()?.status || { state: 'off' },
+    shop: shop?.report, posts: blog?.all,
   });
   const voices = async (call = speaker.call()) => { try { const r = await (await call('/v2/voices?page_size=100')).json(); return (r.voices || []).map((v) => ({ id: v.voice_id, name: v.name, lang: v.labels?.language || '' })); } catch (e) { throw new Bad(e.message, 502); } };
 
@@ -54,6 +56,18 @@ export function admin({ settings, speaker, news }) {
       if (!await settings.check(String(m.old || ''))) { settings.brake.hit(); throw new Bad('La contraseña actual no es esa.', 403); }
       strong(m.pass); await settings.setPass(m.pass); return { enter: true };
     },
+    // ---------- negocio ----------
+    async 'POST tienda'(m) {
+      const next = { ...shop.conf };
+      if ('owner' in m) { next.owner = Object.fromEntries(OWNER.map((k) => [k, String(m.owner?.[k] || '').trim().slice(0, 200)])); if (next.owner.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(next.owner.email)) throw new Bad('Ese correo no está bien escrito.'); }
+      if ('prices' in m) next.prices = Object.fromEntries(Object.keys(PLANS).map((k) => { const n = Math.round(Number(String(m.prices?.[k]).replace(',', '.')) * 100); if (!(n >= 100 && n <= 200000)) throw new Bad('Los precios van de 1 a 2.000 euros.'); return [k, n]; }));
+      if ('on' in m) { if (m.on && shop.missing.length) throw new Bad(`Antes falta ${shop.missing.join(', ')}.`); next.on = !!m.on; }
+      settings.save({ shop: next }); if (m.key) await shop.connect(String(m.key).trim()); return all();
+    },
+    'POST regalo': (m) => { shop.gift(m.kind, m.note); return all(); },
+    'POST devolver': async (m) => { const p = shop.find(m.code); if (!p?.owed) throw new Bad('Esa devolución ya está hecha.'); await shop.refund(p); return all(); },
+    'POST articulo': (m) => { blog.put(m); return all(); },
+    'DELETE articulo': (m, q) => { blog.drop(q.get('slug')); return all(); },
     'POST video': async (m) => { const r = await addClip(m); if (r.error) throw new Bad(r.error); return all(); },
     'POST videos': (m) => { const r = addList(m.text); if (r.error) throw new Bad(r.error); return all(); },
     'DELETE video': (m, q) => { dropClip(q.get('id')); return all(); },
@@ -94,6 +108,6 @@ export function admin({ settings, speaker, news }) {
       const f = act[`${req.method} ${where}`]; if (!f) throw new Bad('No existe.', 404);
       if (where === 'clave' && settings.brake.on) throw new Bad('Demasiados intentos. Espera cinco minutos.', 429);
       const out = await f(m, q); if (out.enter) return reply(200, {}, put(settings.open(), 2592000)); reply(200, out);
-    } catch (e) { if (!(e instanceof Bad)) console.error('Ajustes:', e.message); reply(e.status || 500, { error: e instanceof Bad ? e.message : 'Algo ha fallado en el servidor.' }); }
+    } catch (e) { const known = e instanceof Bad || e instanceof Oops; if (!known) console.error('Ajustes:', e.message); reply(known ? e.status : 500, { error: known ? e.message : 'Algo ha fallado en el servidor.' }); }
   };
 }

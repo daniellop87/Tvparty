@@ -1,0 +1,109 @@
+// La tienda: qué se abre, qué se cobra y qué se devuelve. Stripe es de mentira y no sale nada a internet.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import http from 'node:http';
+import os from 'node:os';
+import path from 'node:path';
+import { createHmac } from 'node:crypto';
+import { createServer } from '../server/index.js';
+import { Settings } from '../server/settings.js';
+import { CLIPS, FREE, PLANS, Shop } from '../server/shop.js';
+import { Blog, mark } from '../server/site.js';
+import { GAMES } from '../server/games/index.js';
+import { Client } from './bot.js';
+
+const key = (c) => c.repeat(32), OWNER = { name: 'Prueba S. L.', nif: 'B00000000', address: 'Calle Falsa 1', email: 'hola@ejemplo.es' };
+function stripe() {
+  const S = { sessions: {}, calls: [], fail: false };
+  S.server = http.createServer((req, res) => {
+    let b = ''; req.on('data', (d) => (b += d)).on('end', () => {
+      const f = Object.fromEntries(new URLSearchParams(b)), u = req.url, out = (c, m) => res.writeHead(c, { 'content-type': 'application/json' }).end(JSON.stringify(m)); S.calls.push({ m: req.method, u, f, h: req.headers });
+      if (req.headers.authorization !== 'Bearer sk_test_abcdefghijkl') return out(401, { error: { type: 'auth' } });
+      if (u === '/v1/webhook_endpoints') return out(200, { id: 'we_1', secret: 'whsec_x' });
+      if (u === '/v1/refunds') return S.fail ? out(500, { error: { code: 'x' } }) : out(200, { id: 're_1' });
+      if (req.method === 'POST') { const id = `cs_test_${Object.keys(S.sessions).length + 1}`; S.sessions[id] = { id, url: `https://pago.ejemplo/${id}`, payment_status: 'unpaid', status: 'open', currency: 'eur', amount_total: +f['line_items[0][price_data][unit_amount]'], metadata: { pase: f['metadata[pase]'] }, payment_intent: `pi_${id}`, customer_details: { email: 'Quien@Compra.es' } }; return out(200, S.sessions[id]); }
+      const s = S.sessions[u.split('/').pop()]; return s ? out(200, s) : out(200, { data: [] });
+    });
+  });
+  return S;
+}
+async function mount(x = {}) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tienda-')), S = stripe(); await new Promise((r) => S.server.listen(0, '127.0.0.1', r));
+  const settings = new Settings(path.join(dir, 'a.json')); settings.save({ url: 'https://juego.ejemplo', shop: { on: true, key: 'sk_test_abcdefghijkl', hook: 'whsec_x', owner: OWNER, ...x } });
+  const clock = { t: Date.now() }, file = path.join(dir, '.tienda.json'), shop = new Shop(settings, { file, api: `http://127.0.0.1:${S.server.address().port}`, now: () => clock.t }), s = createServer({ speed: 5, settings, shop, blog: new Blog(path.join(dir, 'b.json')) }); await new Promise((r) => s.server.listen(0, r)); const port = s.server.address().port, url = `http://127.0.0.1:${port}`;
+  return { ...s, S, dir, file, shop, settings, clock, port, url, post: async (w, m, h = { 'x-tvparty': '1' }) => { const r = await fetch(`${url}/api/tienda/${w}`, { method: 'POST', headers: h, body: typeof m === 'string' ? m : JSON.stringify(m) }); return { status: r.status, ...(await r.json()) }; }, get: async (p, ua = 'Mozilla/5.0 (X11; Linux)') => { const r = await fetch(url + p, { headers: { 'user-agent': ua } }); return { status: r.status, text: await r.text(), h: r.headers }; },
+    close: async () => { for (const c of s.wss.clients) c.terminate(); for (const r of s.hub.rooms.values()) r.stage?.abort(); await new Promise((r) => s.server.close(r)); S.server.closeAllConnections(); S.server.close(); clearTimeout(shop.lazy); fs.rmSync(dir, { recursive: true, force: true }); } };
+}
+const sign = (raw, t, secret = 'whsec_x') => `t=${t},v1=${createHmac('sha256', secret).update(`${t}.${raw}`).digest('hex')}`;
+
+test('apagada, o a medio configurar, no se cierra ningún juego ni se puede cobrar', async () => {
+  const off = new Shop(null); assert.equal(off.on, false); assert.ok(GAMES.every((g) => off.gate(g.id) === '')); await assert.rejects(off.checkout({ plan: 'casa', agree: true }), /gratis/);
+  const m = await mount({ owner: { ...OWNER, nif: '' } }); try { assert.equal(m.shop.on, false); assert.match(m.shop.missing.join(), /NIF/); assert.equal((await m.post('pagar', { plan: 'casa', agree: true })).status, 409); } finally { await m.close(); }
+});
+
+test('gratis: un buen puñado, siempre los de videoclips, y uno distinto cada día', () => {
+  const clock = { t: Date.UTC(2027, 0, 1, 12) }, s = new Shop({ data: { shop: { on: true, key: 'sk_test_x', owner: OWNER } }, url: 'https://x.es' }, { now: () => clock.t }); assert.equal(s.on, true);
+  for (const id of FREE) assert.ok(GAMES.some((g) => g.id === id), id); assert.ok(CLIPS.size >= 13 && [...CLIPS].every((id) => FREE.has(id) && s.gate(id) === '')); assert.ok(FREE.size >= 25 && FREE.size < 40);
+  const paid = GAMES.length - FREE.size, seen = new Set(); for (let i = 0; i < paid; i++) { seen.add(s.daily); assert.equal(s.gate(s.daily), ''); clock.t += 864e5; } assert.equal(seen.size, paid);
+  const p = s.gift('casa'); assert.equal(s.gate('golf', p) || s.daily === 'golf', s.daily === 'golf' ? true : 'lock'); s.start(p); assert.ok(GAMES.every((g) => s.gate(g.id, p) === '')); clock.t += 366 * 864e5; assert.ok(GAMES.some((g) => s.gate(g.id, p) === 'lock'));
+  const l = s.gift('local'); s.start(l); assert.equal(s.gate('bingo', l), 'clip'); assert.equal(s.gate('golf', l), '');
+});
+
+test('comprar: lo que se manda a Stripe, y solo vale si Stripe dice que está pagado', async () => {
+  const m = await mount(); try {
+    assert.match((await m.post('pagar', { plan: 'casa' })).error, /casilla/); assert.equal((await m.post('pagar', { plan: 'constructor', agree: true })).status, 400); assert.equal((await m.post('pagar', { plan: 'casa', agree: true }, {})).status, 403);
+    const { url } = await m.post('pagar', { plan: 'casa', agree: true, cents: 1 }), id = url.split('/').pop(), f = m.S.calls.at(-1).f, code = f['metadata[pase]'];
+    assert.equal(f.mode, 'payment'); assert.equal(f['line_items[0][price_data][unit_amount]'], '2999'); assert.equal(f['line_items[0][price_data][tax_behavior]'], 'inclusive'); assert.equal(f['payment_method_types[0]'], undefined); assert.match(f['payment_intent_data[description]'], /PASE-/); assert.match(f.success_url, /^https:\/\/juego\.ejemplo\/gracias\?s=\{CHECKOUT_SESSION_ID\}$/);
+    const ask = async () => (await fetch(`${m.url}/api/tienda/pase?s=${id}`)).json(); assert.deepEqual(await ask(), { wait: true }); assert.equal(m.shop.find(code), null);
+    // el aviso, falso y verdadero
+    const raw = JSON.stringify({ type: 'checkout.session.completed', data: { object: { id, payment_status: 'paid' } } }), t = Math.floor(m.clock.t / 1000);
+    assert.equal((await m.post('aviso', raw, { 'stripe-signature': sign(raw, t, 'otra') })).status, 400); assert.equal((await m.post('aviso', raw, { 'stripe-signature': sign(raw, t - 900) })).status, 400); assert.equal((await m.post('aviso', raw, {})).status, 400);
+    await m.post('aviso', raw, { 'stripe-signature': sign(raw, t) }); assert.equal(m.shop.find(code), null, 'el aviso dice pagado, pero Stripe no');
+    Object.assign(m.S.sessions[id], { payment_status: 'paid', status: 'complete', amount_total: 1 }); assert.deepEqual(await ask(), { wait: true }); m.S.sessions[id].amount_total = 2999;
+    assert.equal((await m.post('aviso', raw, { 'stripe-signature': sign(raw, t) })).ok, true); assert.equal((await ask()).code, code); assert.equal(m.shop.report.month.n, 1); assert.equal(m.shop.report.month.cents, 2999); assert.doesNotMatch(JSON.stringify(m.shop.report), /sk_test/);
+    const again = new Shop(m.settings, { file: m.file }); assert.equal(again.find(code.toLowerCase().replace(/-/g, ' ')).email, 'quien@compra.es'); assert.equal(fs.statSync(m.file).mode & 0o77, 0); assert.ok(fs.readdirSync(path.join(m.dir, '.copias')).length);
+    // devuelto desde Stripe
+    const back = JSON.stringify({ type: 'charge.refunded', data: { object: { refunded: true, payment_intent: `pi_${id}` } } }); await m.post('aviso', back, { 'stripe-signature': sign(back, t) }); assert.match(m.shop.trouble(m.shop.find(code)), /devolvió/);
+    // sin aviso: se pregunta solo
+    const two = await m.post('pagar', { plan: 'fiesta', agree: true }); Object.assign(m.S.sessions[two.url.split('/').pop()], { payment_status: 'paid' }); await m.shop.sweep(); assert.equal(m.shop.report.sales.filter((x) => x.state === 'Sin estrenar').length, 1);
+  } finally { await m.close(); }
+});
+
+test('desistir: plazos, parte proporcional, y si Stripe falla no se pierde', async () => {
+  const m = await mount(); try {
+    const buy = async (plan) => { const { url } = await m.post('pagar', { plan, agree: true }), id = url.split('/').pop(); m.S.sessions[id].payment_status = 'paid'; return m.shop.settle(id); }, ask = (p, x) => m.shop.withdraw({ code: p.code, email: ' QUIEN@compra.es', ...x });
+    const casa = await buy('casa'); m.shop.start(casa); await assert.rejects(m.shop.withdraw({ code: casa.code, email: 'otro@x.es' }), /No encontramos/); assert.equal((await ask(casa)).cents, 2999); assert.equal(m.shop.live(casa), true); const d = await ask(casa, { go: true }); assert.equal(d.sent, true); assert.match(d.at, /\d{4}/); assert.equal(m.shop.live(casa), false); assert.equal(m.S.calls.at(-1).f.amount, '2999'); await assert.rejects(ask(casa, { go: true }), /ya se ha devuelto/);
+    const f = await buy('fiesta'); assert.equal((await ask(f)).cents, 499); m.shop.start(f); m.clock.t += 24 * 36e5; assert.equal((await ask(f)).cents, 250); m.clock.t += 25 * 36e5; await assert.rejects(ask(f), /enteras/);
+    const late = await buy('casa'); m.clock.t += 15 * 864e5; await assert.rejects(ask(late), /catorce/);
+    const g = await buy('casa'); m.S.fail = true; assert.equal((await ask(g, { go: true })).sent, false); assert.equal(m.shop.report.sales.find((x) => x.code === g.code).owed, true); m.S.fail = false; await m.shop.refund(g); assert.equal(m.shop.report.sales.find((x) => x.code === g.code).owed, false);
+    let last; for (let i = 0; i < 8; i++) last = await m.post('desistir', { code: 'PASE-0', email: 'a@b.es' }); assert.equal(last.status, 429);
+  } finally { await m.close(); }
+});
+
+test('en la partida: candado, pase para todo el salón, una tele por pase y compra desde el móvil', { timeout: 20000 }, async () => {
+  const m = await mount(); try {
+    const open = async () => { const tv = await new Client(m.port).open({ t: 'tv' }), { code } = await tv.until((x) => x.t === 'hello'); return { tv, code, R: m.hub.rooms.get(code) }; }, enter = async (code, name, x) => { const c = await new Client(m.port).open(); const j = c.until((y) => y.t === 'joined'); c.send({ t: 'join', code, name, avatar: 1, ...x }); await j; return c; }, ask = async (c, x, t = x.t) => { const w = c.until((y) => y.t === t); c.send(x); return w; };
+    const a = await open(), eva = await enter(a.code, 'Eva', { key: key('a') }), shut = GAMES.find((g) => g.min === 1 && !FREE.has(g.id) && g.id !== m.shop.daily && !g.duo).id;
+    assert.equal((await ask(eva, { t: 'cmd', c: 'select', game: shut }, 'room')).shop.shut.length, GAMES.length - FREE.size - 1); const w = eva.until((x) => x.t === 'lock'); eva.send({ t: 'cmd', c: 'start' }); assert.equal((await w).game, shut); assert.equal(a.R.phase, 'lobby');
+    for (let i = 0; i < 30; i++) { a.R.marathon = { left: 5, total: 5, base: new Map() }; a.R.nextMarathon(eva); assert.equal(m.shop.gate(a.R.selected), ''); a.R.stage?.abort(); a.R.toLobby(); } a.R.marathon = null;
+    // se compra desde el móvil y llega solo
+    const { id } = await ask(eva, { t: 'ticket' }), { url } = await m.post('pagar', { plan: 'fiesta', agree: true, ticket: id }), got = eva.until((x) => x.t === 'pass' && x.fresh); m.S.sessions[url.split('/').pop()].payment_status = 'paid'; await m.shop.sweep(); const { mine } = await got; assert.equal(mine.until, 0, 'no empieza a contar solo');
+    const r = eva.until((x) => x.t === 'room' && x.shop?.pass); eva.send({ t: 'pass', code: mine.code, go: true }); assert.equal((await r).shop.shut.length, 0); eva.send({ t: 'cmd', c: 'start' }); await eva.until((x) => x.t === 'view'); assert.equal(a.R.phase, 'game');
+    assert.doesNotMatch(JSON.stringify(a.tv.msgs), new RegExp(mine.code));
+    // el mismo pase en otra tele, no; al cerrar la primera, sí, y viaja con el perfil
+    const b = await open(), leo = await enter(b.code, 'Leo'); assert.match((await ask(leo, { t: 'pass', code: mine.code, go: true })).error, /otra tele/); assert.match((await ask(leo, { t: 'pass', code: 'PASE-2222-2222-2222' })).error, /no existe/);
+    for (const c of [a.tv, eva]) c.close(); await new Promise((q) => setTimeout(q, 150)); const c = await open(), eva2 = await enter(c.code, 'Eva', { key: key('a') }); assert.ok(c.R.pass); m.clock.t += 49 * 36e5; c.R.sync(); assert.equal(c.R.gate(shut), 'lock');
+    for (const x of [b.tv, leo, c.tv, eva2]) x.close();
+  } finally { await m.close(); }
+});
+
+test('la web: páginas enteras, datos del titular, buscadores y blog', async () => {
+  const m = await mount(); try {
+    const map = (await m.get('/sitemap.xml')).text, urls = [...map.matchAll(/<loc>https:\/\/juego\.ejemplo([^<]*)<\/loc>/g)].map((x) => x[1]); assert.ok(urls.length > GAMES.length + 8);
+    for (const u of [...urls, '/desistir', '/gracias', '/legal/aviso', '/legal/condiciones', '/legal/privacidad', '/legal/cookies']) { const r = await m.get(u); assert.equal(r.status, 200, u); assert.doesNotMatch(r.text, /undefined|NaN|\[object|null/, u); if (u !== '/descargar') { assert.equal((r.text.match(/<h1/g) || []).length, 1, u); assert.match(r.text, /Desistir del contrato aquí/, u); } for (const [, h] of r.text.matchAll(/href="(\/[^"#]*)/g)) if (!/^\/(css|js|fonts|api|app)\//.test(h)) assert.ok(urls.includes(h) || (await m.get(h)).status === 200, `${u} enlaza a ${h}`); }
+    assert.match((await m.get('/legal/aviso')).text, /B00000000/); assert.match((await m.get('/planes')).text, /4,99 €[\s\S]*data-buy|data-buy/); assert.match((await m.get('/', 'Mozilla/5.0 (iPhone) Mobile Safari')).text, /Tu salón/); assert.match((await m.get('/juegos/constructor')).text, /No encontrado/);
+    const b = new Blog(path.join(m.dir, 'c.json')), s = b.put({ title: '¿Qué tal, <b>Ñu</b>?', text: '## Hola\n\nTexto <script>x</script> [malo](javascript:alert(1)) y [bueno](/juegos)' }); assert.equal(s, 'que-tal-b-nu-b'); const h = mark(b.all[0].text); assert.doesNotMatch(h, /<script|href="java/); assert.match(h, /<a href="\/juegos">bueno/); const n = b.all.length; b.drop('bingo-musical-en-casa'); assert.equal(b.all.length, n - 1); assert.equal(new Blog(path.join(m.dir, 'c.json')).all.length, n - 1);
+    m.settings.save({ shop: { ...m.settings.data.shop, on: false } }); assert.doesNotMatch((await m.get('/planes')).text, /data-buy/); assert.match((await m.get('/', 'Mozilla/5.0 (iPhone) Mobile Safari')).text, /Mando/);
+  } finally { await m.close(); }
+});
