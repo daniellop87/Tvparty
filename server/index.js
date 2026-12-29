@@ -134,6 +134,7 @@ export function createServer({ speed = 1, voice = null, settings = null, news = 
     ws.probe = () => { if (ws.readyState === 1) { asked = performance.now(); ws.ping(); } };
     ws.on('error', () => {});
     const conn = {
+      ip: /^(::1|::ffff:127\.|127\.)/.test(req.socket.remoteAddress || '') ? String(req.headers['x-forwarded-for'] || '').split(',').pop().trim() || 'local' : req.socket.remoteAddress, // detrás de nginx, la que apunta él
       room: null, player: null, tv: false, budget: 200, lag: 0,
       send: (m) => {
         if (ws.readyState !== 1) return;
@@ -145,6 +146,8 @@ export function createServer({ speed = 1, voice = null, settings = null, news = 
         const base = baseUrl(req, server.address()?.port, settings?.url), url = `${base}/j/${code}`;
         return { url, base: base.replace(/^https?:\/\//, ''), qr: qrCells(url) };
       },
+      // El código va detrás de la almohadilla: esa parte no llega a los registros de ningún servidor.
+      moveInfo: (room, code) => ({ qr: qrCells(`${baseUrl(req, server.address()?.port, settings?.url)}/j/${room}#perfil=${code}`) }),
     };
     ws.conn = conn; conn.send({ t: 'version', v: VERSION });
     ws.on('message', (raw) => {

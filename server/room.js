@@ -12,7 +12,7 @@ import { ACCENT, COLORS, THROWS } from './palette.js';
 import { MODES, fits, groups, lineup, verdict } from './modes.js';
 import { Stage, Abort, shuffle } from './stage.js';
 import { pack } from './pack.js';
-import { CLOSET, FREE, Profiles, opened, outfit } from './closet.js';
+import { CLOSET, FREE, Profiles, isKey, opened, outfit } from './closet.js';
 
 export const MAX_PLAYERS = 10;
 const MAX_ROOMS = 100;
@@ -25,7 +25,7 @@ const clean = (s, n) => String(s ?? '').replace(/[\p{C}]/gu, '').replace(/\s+/g,
 const CATALOG = GAMES.map(({ id, name, min, max, pair, duo, tag, pitch, how, kids }) => ({ id, name, color: ACCENT[tag], min, max, pair, duo, tag, pitch, how, goal: GUIDE[id][0], pts: GUIDE[id][2], kids: !!kids, fresh: NEW.has(id) || undefined, easy: EASY.has(id) || undefined }));
 
 export class Hub {
-  constructor({ speed, voice = null, settings = null }) { this.settings = settings; this.brake = new Brake(20, 10 * 60000); this.rooms = new Map(); this.speed = speed; this.voice = voice;
+  constructor({ speed, voice = null, settings = null }) { this.settings = settings; this.brake = new Brake(20, 10 * 60000); this.flood = new Brake(300, 10 * 60000); this.guess = new Map(); /* códigos personales fallados: en total y por dirección */ this.rooms = new Map(); this.speed = speed; this.voice = voice;
     // Lo que ya ha dicho el presentador, para no repetirse aunque se reinicie el servidor.
     this.told = new Map(); this.diary = voice && path.join(AUDIO_DIR, '.dichas.json');
     this.profiles = new Profiles(voice && path.join(AUDIO_DIR, '.vestuario.json'));
@@ -40,8 +40,26 @@ export class Hub {
 
   record(k, r) { this.records.set(k, r); if (this.shelf) fs.promises.mkdir(AUDIO_DIR, { recursive: true }).then(() => fs.promises.writeFile(this.shelf, JSON.stringify(Object.fromEntries(this.records)))).catch(() => {}); }
 
+  // ---------- perfiles ----------
+  /** Quienes están jugando ahora con esa clave, en cualquier sala. */
+  using(key) { return key ? [...this.rooms.values()].flatMap((r) => r.players.filter((p) => p.key === key).map((p) => ({ r, p }))) : []; }
+  prof(key) { return this.using(key)[0]?.p.prof || this.profiles.get(key); }
+  /** «Ya tengo perfil»: primero dice de quién es; con `go`, este móvil se queda con él y se suma lo que llevara. */
+  claim(conn, m) {
+    const say = (x) => conn.send({ t: 'claim', ...x }), late = 'Demasiados intentos. Espera diez minutos.';
+    const mine = this.guess.get(conn.ip) || new Brake(10, 10 * 60000); if (mine.on || this.flood.on) return say({ error: late });
+    const f = this.profiles.find(m.code);
+    if (!f) { mine.hit(); this.flood.hit(); if (this.guess.size > 2000) for (const [k, b] of this.guess) if (!b.on) this.guess.delete(k); this.guess.set(conn.ip, mine); return say({ error: 'Ese código no es de nadie. Míralo otra vez.' }); }
+    const from = isKey(m.key) ? m.key : null, { prof } = f; if (from === f.key) return say({ error: 'Ese perfil ya es el de este móvil.' });
+    const look = { name: prof.name || '', avatar: prof.avatar || 0, wear: prof.wear || 0, skin: prof.skin || 0, cheer: prof.cheer || 0, points: prof.points };
+    if (!m.go) return say({ ask: { ...look, mine: this.profiles.map.get(from)?.points || 0 } });
+    this.profiles.merge(from, f.key); for (const { r, p } of this.using(from)) { p.key = f.key; p.prof = prof; r.wardrobe(p); }
+    say({ done: { ...look, key: f.key, points: prof.points, open: opened(prof) } });
+  }
+
   message(conn, m) {
     if (m.t === 'ping') return conn.send({ t: 'pong' });
+    if (m.t === 'claim' && !conn.tv) return this.claim(conn, m);
     if (!conn.room) {
       if (m.t === 'tv') return this.openTv(conn, m);
       if (m.t === 'join') return this.join(conn, m);
@@ -109,6 +127,9 @@ class Room {
 
   join(conn, m) {
     let p = m.token && this.players.find((x) => x.token === m.token);
+    // La misma persona con otro móvil recupera su sitio, con sus puntos de esta partida.
+    const key = isKey(m.next) && this.hub.profiles.map.has(m.next) ? m.next : isKey(m.key) ? m.key : null;
+    if (!p && !m.resume && key && (p = this.players.find((x) => x.key === key))) p.sense = false;
     if (!p && m.resume) return conn.send({ t: 'err', code: 'token', m: 'Tu sesión ha caducado. Vuelve a entrar.' });
     const name = clean(m.name, 12);
     if (!p) {
@@ -117,17 +138,17 @@ class Room {
       const used = this.players.map((x) => x.color);
       p = {
         id: 'p' + ++this.seq, token: token(), color: COLORS.find((c) => !used.includes(c)) || COLORS[this.seq % COLORS.length],
-        stars: 0, view: null, gone: false, key: typeof m.key === 'string' && /^[a-f0-9]{32}$/.test(m.key) ? m.key : null, prof: this.hub.profiles.get(m.key),
+        stars: 0, view: null, gone: false, key, prof: this.hub.prof(key),
       };
       this.players.push(p);
       if (this.phase === 'game') p.view = { type: 'wait', title: '¡Ya estás dentro!', sub: 'Entrarás en el próximo juego.' };
       if (this.phase === 'final') p.view = { type: 'final' };
     } else if (p.conn) { p.conn.room = null; p.conn.send({ t: 'replaced' }); }
-    if (name && !m.resume) { p.name = this.uniqueName(name, p); Object.assign(p, outfit(p.prof, m, { avatar: p.avatar ?? randomInt(FREE) })); }
+    if (name && !m.resume) { p.name = this.uniqueName(name, p); Object.assign(p, outfit(p.prof, m, { avatar: p.avatar ?? randomInt(FREE) })); this.hub.profiles.wear(p.key, p.prof, { ...p, name }); }
     p.gone = false; p.conn = conn; p.connected = true;
     conn.room = this; conn.player = p;
     if (this.phase === 'lobby' && !p.met) { p.met = true; this.host.join(p); }
-    conn.send({ t: 'joined', id: p.id, token: p.token, code: this.code, games: CATALOG, closet: CLOSET });
+    conn.send({ t: 'joined', id: p.id, token: p.token, code: this.code, games: CATALOG, closet: CLOSET, next: !!m.next && p.key === m.next });
     this.sync(); this.wardrobe(p);
     this.bag(p); if (p.view) conn.send({ t: 'view', v: pack(p.view) });
     this.stage?.presence();
@@ -167,7 +188,8 @@ class Room {
     if (m.t === 'throw' && p) return this.throwAt(p, m);
     if (m.t === 'use' && p) return this.useItem(p, m);
     if (m.t === 'side' && p) return this.takeSide(p, m.v);
-    if (m.t === 'dress' && p) { if (this.phase !== 'game') { Object.assign(p, outfit(p.prof, m, p)); this.sync(); } return; }
+    if (m.t === 'dress' && p) { if (this.phase !== 'game') { Object.assign(p, outfit(p.prof, m, p)); this.hub.profiles.wear(p.key, p.prof, { ...p, name: p.prof.name }); this.sync(); } return; }
+    if (m.t === 'me' && p) return this.identity(p, m);
     if (m.t === 'cheer' && p) { const now = Date.now(), st = this.stage; if (now - (p.danced || 0) < 1800 || (st && p.view && p.view.type !== 'wait')) return; p.danced = now; this.tv?.send({ t: 'cheer', id: p.id }); return; } // se pavonea en la tele
     if (m.t === 'mate' && p) return this.takeMate(p, m.id);
     if (m.t === 'sense' && p) { p.sense = !!m.v; return; } // su móvil tiene sensores y los deja usar
@@ -179,6 +201,17 @@ class Room {
   // ---------- vestuario ----------
   /** Lo que lleva ganado, solo a su móvil. */
   wardrobe(p, got) { const { points, games, wins, last, thrown, streak } = p.prof; p.conn?.send({ t: 'closet', points, games, wins, last, thrown, streak, open: opened(p.prof), got }); }
+  /** Su código personal y el QR para pasarse a otro móvil. Solo va a su móvil: en la tele no sale nunca. */
+  identity(p, m) {
+    if (!p.key) return p.conn?.send({ t: 'me', error: 'Este navegador no deja guardar el perfil.' });
+    const { profiles } = this.hub; let key;
+    if (m.renew) {
+      if (!isKey(m.renew) || profiles.map.has(m.renew) || Date.now() - (p.renewed || 0) < 3000) return; p.renewed = Date.now();
+      const old = p.key; for (const { p: q } of this.hub.using(old)) if (q !== p) { q.key = null; q.prof = { ...q.prof, code: undefined }; } // siguen esta noche, pero ya no se guarda en el perfil
+      profiles.rekey(old, m.renew, p.prof); p.key = key = m.renew;
+    }
+    const code = profiles.code(p.key, p.prof); p.conn?.send({ t: 'me', code, key, ...p.conn.moveInfo(this.code, code) });
+  }
   /** Al acabar, los puntos se suman a los de siempre: en su móvil sale el premio y en la tele se enseña a todo el mundo. */
   credit(stage, ranking) {
     const news = [], low = ranking.at(-1), many = ranking.length > 1;

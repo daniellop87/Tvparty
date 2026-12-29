@@ -2,6 +2,7 @@
 // El orden es el de public/js/avatars.js y public/js/antics.js. Los perfiles se guardan en el servidor con una clave que solo conoce cada móvil.
 import fs from 'node:fs';
 import path from 'node:path';
+import { randomInt } from 'node:crypto';
 
 export const FREE = 18; // los que tiene todo el mundo desde el principio
 const WHO = ['Bolo', 'Dado', 'Pico', 'Flor', 'Duende', 'Tuerca', 'Estrella', 'Gota', 'Rombo', 'Trébol', 'Corazón', 'Cápsula', 'Gato', 'Perro', 'Oso', 'Conejo', 'Rana', 'Pollito',
@@ -33,13 +34,54 @@ export const opened = (prof) => ALL.filter((x) => (x.need || x.stat) && has(prof
 const blank = () => ({ points: 0, games: 0, wins: 0, last: 0, thrown: 0, streak: 0, run: 0, seen: Date.now() });
 const MAX = 5000;
 
+const KEEP = 7; // copias diarias que se guardan
+// El código personal: un animal y seis signos sin vocales ni parecidos (0 y O, 1 e I), para dictarlo o apuntarlo sin líos.
+const PETS = 'GATO OSO LOBO PATO RANA BUHO TORO PUMA ZORRO TIGRE PANDA KOALA CEBRA LINCE BURRO CISNE GRILLO PULPO FOCA MORSA NUTRIA ERIZO TOPO CUERVO LORO TUCAN CAMELLO JIRAFA MONO LLAMA ORCA CASTOR'.split(' '), SIGNS = '2346789BCDFGHJKMNPQRTVWXZ';
+/** «gato 7k4mp2» y «GATO-7K4M-P2» son el mismo código. */
+export const plain = (code) => String(code ?? '').slice(0, 40).normalize('NFD').replace(/[^a-z0-9]/gi, '').toUpperCase();
+export const isKey = (k) => typeof k === 'string' && /^[a-f0-9]{32}$/.test(k);
+const LOOK = ['name', 'avatar', 'wear', 'skin', 'cheer'], SUMS = ['points', 'games', 'wins', 'last', 'thrown'];
+const read = (file) => { const o = JSON.parse(fs.readFileSync(file, 'utf8')); if (!o || typeof o !== 'object' || Array.isArray(o)) throw new Error('no es un vestuario'); return new Map(Object.entries(o)); };
+
 export class Profiles {
   constructor(file) {
-    this.file = file; this.map = new Map();
-    if (file) try { this.map = new Map(Object.entries(JSON.parse(fs.readFileSync(file, 'utf8')))); } catch (e) { if (e.code !== 'ENOENT') { console.error('No se puede leer el vestuario; se aparta y se empieza otro:', e.message); try { fs.renameSync(file, file + '.roto'); } catch { /* se queda como está */ } } }
+    this.file = file; this.map = new Map(); this.codes = new Map(); if (!file) return;
+    this.store = path.join(path.dirname(file), '.copias'); let lost = false;
+    try { this.map = read(file); } catch (e) { lost = true; if (e.code !== 'ENOENT') { console.error('No se puede leer el vestuario; se aparta:', e.message); try { fs.renameSync(file, file + '.roto'); } catch { /* se queda como está */ } } }
+    // Si falta o está roto, vale la última copia que se deje leer.
+    if (lost) for (const c of this.copies().reverse()) try { this.map = read(path.join(this.store, c)); console.log(`Vestuario recuperado de la copia ${c}`); this.save(); break; } catch { /* la anterior */ }
+    for (const [k, p] of this.map) if (p.code) this.codes.set(plain(p.code), k);
   }
+  copies() { try { return fs.readdirSync(this.store).filter((f) => /^vestuario-\d{4}-\d\d-\d\d\.json$/.test(f)).sort(); } catch { return []; } }
+  /** Una copia por día, y se tiran las más viejas. */
+  async backup() {
+    const name = `vestuario-${new Date().toISOString().slice(0, 10)}.json`, old = this.copies(); if (!this.map.size || old.includes(name)) return;
+    const to = path.join(this.store, name); await fs.promises.mkdir(this.store, { recursive: true, mode: 0o700 }); await fs.promises.copyFile(this.file, to + '.tmp'); await fs.promises.rename(to + '.tmp', to);
+    for (const f of [...old, name].slice(0, -KEEP)) await fs.promises.unlink(path.join(this.store, f)).catch(() => {});
+  }
+  /** El código de un perfil. La primera vez se inventa, y el perfil queda guardado aunque aún no tenga puntos. */
+  code(key, prof, renew) {
+    if (!prof.code || renew) {
+      if (prof.code) this.codes.delete(plain(prof.code)); let c;
+      do { const x = Array.from({ length: 6 }, () => SIGNS[randomInt(SIGNS.length)]).join(''); c = `${PETS[randomInt(PETS.length)]}-${x.slice(0, 4)}-${x.slice(4)}`; } while (this.codes.has(plain(c)));
+      prof.code = c;
+    }
+    this.codes.set(plain(prof.code), key); this.map.set(key, prof); prof.seen = Date.now(); this.save(); return prof.code;
+  }
+  /** De quién es un código: { key, prof }, o nada. */
+  find(code) { const key = this.codes.get(plain(code)), prof = key && this.map.get(key); return prof ? { key, prof } : null; }
+  /** Cómo se llama y qué lleva puesto, para que al cambiar de móvil vuelva igual. */
+  wear(key, prof, look) { for (const k of LOOK) prof[k] = look[k]; if (key && this.map.has(key)) { prof.seen = Date.now(); this.save(); } }
+  /** Suma lo ganado en `from` a `to`, y `from` desaparece. */
+  merge(from, to) {
+    const a = this.map.get(from), b = this.map.get(to); if (!a || !b || a === b) return;
+    for (const k of SUMS) b[k] = (b[k] || 0) + (a[k] || 0); b.streak = Math.max(b.streak || 0, a.streak || 0); b.seen = Date.now();
+    if (a.code) this.codes.delete(plain(a.code)); this.map.delete(from); this.save();
+  }
+  /** Clave y código nuevos: los móviles que tenían los de antes se quedan sin él. */
+  rekey(old, next, prof) { this.map.delete(old); return this.code(next, prof, true); }
   /** Sin clave (navegadores antiguos) se juega igual, pero lo ganado dura lo que dura la sala. */
-  get(key) { return typeof key === 'string' && /^[a-f0-9]{32}$/.test(key) ? this.map.get(key) || Object.defineProperty(blank(), 'key', { value: key }) : blank(); }
+  get(key) { return isKey(key) ? this.map.get(key) || Object.defineProperty(blank(), 'key', { value: key }) : blank(); }
   /** Apunta una partida y devuelve lo que se acaba de ganar. */
   credit(prof, key, { score, win, last, thrown }) {
     const before = new Set(opened(prof));
@@ -51,9 +93,9 @@ export class Profiles {
   }
   save() {
     if (!this.file || this.busy) { this.again = !!this.busy; return; }
-    if (this.map.size > MAX) for (const [k] of [...this.map].sort((a, b) => a[1].seen - b[1].seen).slice(0, this.map.size - MAX)) this.map.delete(k);
+    if (this.map.size > MAX) for (const [k, p] of [...this.map].sort((a, b) => !!a[1].points - !!b[1].points || a[1].seen - b[1].seen).slice(0, this.map.size - MAX)) { this.map.delete(k); if (p.code) this.codes.delete(plain(p.code)); }
     // Primero en otro archivo y luego se cambia el nombre: un corte de luz no deja el vestuario a medias.
-    const tmp = this.file + '.tmp'; this.busy = fs.promises.mkdir(path.dirname(this.file), { recursive: true }).then(() => fs.promises.writeFile(tmp, JSON.stringify(Object.fromEntries(this.map)))).then(() => fs.promises.rename(tmp, this.file))
+    const tmp = this.file + '.tmp'; this.busy = fs.promises.mkdir(path.dirname(this.file), { recursive: true }).then(() => fs.promises.writeFile(tmp, JSON.stringify(Object.fromEntries(this.map)), { mode: 0o600 })).then(() => fs.promises.rename(tmp, this.file)).then(() => this.backup())
       .catch((e) => console.error('No se ha podido guardar el vestuario:', e.message)).then(() => { this.busy = null; if (this.again) { this.again = false; this.save(); } });
   }
 }

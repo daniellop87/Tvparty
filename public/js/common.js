@@ -130,5 +130,20 @@
     function draw() { var q = plain(sought.trim()), l = q ? list.filter(function (c) { return plain(c.title + ' ' + (c.year || '')).indexOf(q) >= 0; }) : list; fill(ul, l.slice(0, 60).map(row)); note.textContent = !l.length ? 'Ninguna coincide.' : l.length > 60 ? 'Se ven 60 de ' + l.length + '. Busca para dar con las demás.' : ''; }
     if (list.length < 20) sought = ''; box.value = sought; draw(); return h('div.sift', null, list.length < 20 ? null : box, ul, note);
   }
-  window.TP = { sift: sift, h: h, fill: fill, add: add, store: store, Link: Link, toast: toast, countdown: countdown, MARKS: MARKS, TEAM: ['#FFC02E', '#15151F'], TEAMS: ['Sol', 'Luna'], soup: soup, ring: ring, dial: dial, POWERS: POWERS, svg: s, food: food, crosses: crosses };
+  // ---------- QR propio: módulos redondeados y esquinas de una pieza ----------
+  function qr(q, label) {
+    var n = q.size, d = '', on = function (x, y) { return x >= 0 && y >= 0 && x < n && y < n && q.cells[y * n + x] === '1'; }, eye = function (x, y) { return (x < 7 && y < 7) || (x >= n - 7 && y < 7) || (x < 7 && y >= n - 7); };
+    for (var y = 0; y < n; y++) for (var x = 0; x < n; x++) if (on(x, y) && !eye(x, y)) {
+      var w = 1; while (on(x + w, y) && !eye(x + w, y)) w++;
+      d += 'M' + (x + 0.45) + ' ' + (y + 0.04) + 'h' + (w - 0.9) + 'a.46 .46 0 0 1 0 .92h' + (0.9 - w) + 'a.46 .46 0 0 1 0-.92z'; x += w - 1;
+    }
+    var svg = s('svg', { viewBox: '-3 -3 ' + (n + 6) + ' ' + (n + 6), role: 'img', 'aria-label': label || 'Código QR para entrar' });
+    svg.appendChild(s('path', { d: d, fill: '#15151F' }));
+    [[0, 0], [n - 7, 0], [0, n - 7]].forEach(function (c) {
+      svg.appendChild(s('rect', { x: c[0] + 0.5, y: c[1] + 0.5, width: 6, height: 6, rx: 1.7, fill: 'none', stroke: '#15151F', 'stroke-width': 1 }));
+      svg.appendChild(s('rect', { x: c[0] + 2, y: c[1] + 2, width: 3, height: 3, rx: 0.9, fill: '#15151F' }));
+    });
+    return svg;
+  }
+  window.TP = { qr: qr, sift: sift, h: h, fill: fill, add: add, store: store, Link: Link, toast: toast, countdown: countdown, MARKS: MARKS, TEAM: ['#FFC02E', '#15151F'], TEAMS: ['Sol', 'Luna'], soup: soup, ring: ring, dial: dial, POWERS: POWERS, svg: s, food: food, crosses: crosses };
 })();

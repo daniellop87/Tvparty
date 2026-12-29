@@ -247,22 +247,6 @@
     fill(bars, out);
   }
 
-  // ---------- QR propio: módulos redondeados y esquinas de una pieza ----------
-  function qr(q) {
-    var n = q.size, d = '', on = function (x, y) { return x >= 0 && y >= 0 && x < n && y < n && q.cells[y * n + x] === '1'; }, eye = function (x, y) { return (x < 7 && y < 7) || (x >= n - 7 && y < 7) || (x < 7 && y >= n - 7); };
-    for (var y = 0; y < n; y++) for (var x = 0; x < n; x++) if (on(x, y) && !eye(x, y)) {
-      var w = 1; while (on(x + w, y) && !eye(x + w, y)) w++;
-      d += 'M' + (x + 0.45) + ' ' + (y + 0.04) + 'h' + (w - 0.9) + 'a.46 .46 0 0 1 0 .92h' + (0.9 - w) + 'a.46 .46 0 0 1 0-.92z'; x += w - 1;
-    }
-    var svg = TP.svg('svg', { viewBox: '-3 -3 ' + (n + 6) + ' ' + (n + 6), role: 'img', 'aria-label': 'Código QR para entrar' });
-    svg.appendChild(TP.svg('path', { d: d, fill: ART.INK }));
-    [[0, 0], [n - 7, 0], [0, n - 7]].forEach(function (c) {
-      svg.appendChild(TP.svg('rect', { x: c[0] + 0.5, y: c[1] + 0.5, width: 6, height: 6, rx: 1.7, fill: 'none', stroke: ART.INK, 'stroke-width': 1 }));
-      svg.appendChild(TP.svg('rect', { x: c[0] + 2, y: c[1] + 2, width: 3, height: 3, rx: 0.9, fill: ART.INK }));
-    });
-    return svg;
-  }
-
   // ---------- vestíbulo ----------
   /** La modalidad y cómo va la noche, en una línea. */
   function mode(n) {
@@ -279,7 +263,7 @@
     fill(top);
     var facts = [g.min === 1 ? 'Para cualquiera' : 'Desde ' + g.min + ' jugadores', 'Partida ' + ['corta', 'normal', 'larga'][room.opts.len]].concat(room.opts.kids ? ['Modo peques'] : [], room.opts.mode === 'free' ? [] : [mode(n)]);
     fill(scene,
-      h('section.join', null, h('h1.marca', null, h('img', { src: '/logo.svg', alt: 'Sofarra' })), h('div.qr', null, qr(info.qr)), h('p', null, 'Escanea para jugar, o entra en'), h('p.url', null, info.base),
+      h('section.join', null, h('h1.marca', null, h('img', { src: '/logo.svg', alt: 'Sofarra' })), h('div.qr', null, TP.qr(info.qr)), h('p', null, 'Escanea para jugar, o entra en'), h('p.url', null, info.base),
         h('div.code', { 'aria-label': 'Código ' + info.code }, info.code.split('').map(function (c) { return h('b', null, c); }))),
       h('section.shelf', null,
         h('div.hero' + (moved ? '.moved' : ''), { style: { backgroundColor: g.color, '--p': g.color, '--a': '#fff' } }, h('div.what', null, h('small', null, g.tag), h('h2', null, g.name), h('p', null, g.pitch), h('div.facts', null, facts.map(function (f) { return h('span', null, f); }))), ART.icon(g.id)),

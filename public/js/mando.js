@@ -6,15 +6,17 @@
   if (!(me.avatar >= 0 && me.avatar < ART.SHAPES)) me.avatar = Math.floor(Math.random() * ART.SHAPES);
   // La clave de cada móvil: con ella el servidor sabe qué ha ganado cada cual. No la ve nadie más.
   if (!/^[a-f0-9]{32}$/.test(me.key || '') && window.crypto && crypto.getRandomValues) { me.key = Array.prototype.map.call(crypto.getRandomValues(new Uint8Array(16)), function (x) { return ('0' + x.toString(16)).slice(-2); }).join(''); TP.store.set('me', me); }
+  if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(function () {}); // que el navegador no la borre para hacer sitio
+  var gift = /^#perfil=([\w-]{4,30})$/.exec(location.hash); gift = gift && gift[1]; if (gift) history.replaceState(null, '', location.pathname); // viene del QR de otro móvil
   var closet = TP.store.get('closet'), catalog = TP.store.get('catalog'), FREE = 18; // lo último que se supo, para poder elegir antes de entrar
   if (session && code && session.code !== code) session = null; // QR de otra sala
   var room = null, games = null, view = null, current = null, stopTimer = null, bar = null, joined = false, menu = false, sure = false, lag = null, opened = '';
 
   var link = TP.Link({
-    up: function (l) { net.className = ''; if (session) l.send({ t: 'join', code: session.code, token: session.token, resume: true }); else if (!pad.querySelector('.enter')) home(); },
+    up: function (l) { net.className = ''; if (session) l.send({ t: 'join', code: session.code, token: session.token, resume: true, next: me.next }); else if (!pad.querySelector('.enter')) home(); if (gift) { claim(gift); gift = null; } },
     down: function () { net.className = session ? 'on' : 'on bar'; net.textContent = session ? 'Reconectando…' : 'Sin conexión con el juego. Reintentando…'; },
     message: function (m) {
-      if (m.t === 'joined') { MOTION.when(function () { link.send({ t: 'sense', v: 1 }); }); joined = true; games = m.games; if (m.closet) { catalog = m.closet; TP.store.set('catalog', catalog); } session = { code: m.code, token: m.token, id: m.id }; TP.store.set('session', session); view = null; keepAwake(); }
+      if (m.t === 'joined') { MOTION.when(function () { link.send({ t: 'sense', v: 1 }); }); joined = true; games = m.games; if (me.next) { if (m.next) me.key = me.next; delete me.next; TP.store.set('me', me); } if (m.closet) { catalog = m.closet; TP.store.set('catalog', catalog); } session = { code: m.code, token: m.token, id: m.id }; TP.store.set('session', session); view = null; keepAwake(); }
       else if (m.t === 'room') { room = m; TP.TEAMS = m.names || ['Sol', 'Luna']; onRoom(); }
       else if (m.t === 'lag') lag = m.ms;
       else if (m.t === 'view') { view = m.v; showPad(); }
@@ -22,13 +24,15 @@
       else if (m.t === 'splat') splat(m);
       else if (m.t === 'bag') onBag(m);
       else if (m.t === 'closet') onCloset(m);
+      else if (m.t === 'claim') claimed(m);
+      else if (m.t === 'me') identity(m);
       else if (m.t === 'hit') struck(m);
       else if (m.t === 'hex') hexed(m);
       else if (m.t === 'toast') { TP.toast(m.m); }
       else if (m.t === 'clips') drawClips(m);
       else if (m.t === 'err') { if (m.code === 'room' || m.code === 'token') { session = null; TP.store.set('session', null); } joined = false; home(); TP.toast(m.m); }
       else if (m.t === 'left') { leave(); }
-      else if (m.t === 'replaced') { link.stop(); clear(); fill(top); fill(pad, h('div.wait', null, h('h1', null, 'Has entrado desde otra pestaña'), h('p', null, 'Recarga esta para volver aquí.'))); }
+      else if (m.t === 'replaced') { link.stop(); clear(); fill(top); fill(pad, h('div.wait', null, h('h1', null, 'Has entrado desde otro sitio'), h('p', null, 'Tu partida sigue en el otro móvil o en otra pestaña. Recarga para volver aquí.'))); }
     },
   });
   var cmd = function (c, x) { link.send(Object.assign({ t: 'cmd', c: c }, x)); };
@@ -59,8 +63,8 @@
     fill(pad, h('form.form.enter', { onsubmit: function (e) {
       e.preventDefault(); me.name = n.value.trim(); code = c.value.trim().toUpperCase(); TP.store.set('me', me);
       if (code.length !== 4) return TP.toast('El código tiene 4 letras y sale en la tele'); if (!me.name) { n.focus(); return TP.toast('Escribe tu nombre'); }
-      if (!link.send({ t: 'join', code: code, name: me.name, avatar: me.avatar, wear: me.wear, skin: me.skin, cheer: me.cheer, key: me.key })) TP.toast('Sin conexión. Prueba otra vez');
-    } }, h('h1.marca', null, h('img', { src: '/logo.svg', alt: 'Sofarra' })), getApp(), h('label', { htmlFor: 'c' }, 'Código de la tele'), c, h('label', { htmlFor: 'n' }, 'Nombre'), n, h('p.lab', null, 'Tu personaje'), f, h('button.main', { type: 'submit' }, 'Entrar'), extras()));
+      if (!link.send({ t: 'join', code: code, name: me.name, avatar: me.avatar, wear: me.wear, skin: me.skin, cheer: me.cheer, key: me.key, next: me.next })) TP.toast('Sin conexión. Prueba otra vez');
+    } }, h('h1.marca', null, h('img', { src: '/logo.svg', alt: 'Sofarra' })), getApp(), h('label', { htmlFor: 'c' }, 'Código de la tele'), c, h('label', { htmlFor: 'n' }, 'Nombre'), n, h('p.lab', null, 'Tu personaje'), f, h('button.main', { type: 'submit' }, 'Entrar'), h('button.alt.have', { type: 'button', onclick: function () { me.name = n.value.trim(); code = c.value.trim().toUpperCase(); claim(); } }, 'Ya tengo perfil'), extras()));
   }
 
   // El iPad se presenta como un Mac: se le nota en que tiene pantalla táctil.
@@ -110,7 +114,7 @@
     drawTop();
     if (trying) { if (room.phase === 'game') { trying = null; closeTray(); } else tryOn(); }
     if (room.phase === 'lobby') { view = null; lobby(); } else if (view && view.type === 'final') showPad();
-    else { opened = ''; if (setup) shut(); }
+    else { opened = ''; if (setup || tray && tray.querySelector('.ident')) shut(); }
   }
 
   // ---------- vestuario ----------
@@ -135,9 +139,42 @@
     var p = window.ME(), k = RACK[trying.tab], at = box.scrollTop, cur = p[k[1]] || 0, x = catalog[k[0]][trying.look != null ? trying.look : cur], seen = trying.look != null ? trying.look : cur, mineIt = has(k[2], seen), show = Object.assign({}, p, { hat: null }); show[k[1]] = seen;
     var why = mineIt ? '' : x.need ? 'Te faltan ' + thou(x.need - closet.points) + ' puntos' : x.feat + ' (' + Math.min(closet[x.stat] || 0, x.goal) + ' de ' + x.goal + ')';
     fill(box, h('div.stage', { style: { '--me': p.color } }, h('button.model', { 'aria-label': 'Cambiar de cara', onclick: function () { trying.face++; buzz(8); tryOn(); } }, ART.who(Object.assign(show, { id: null }), FACES[trying.face % FACES.length])), h('div', null, h('h2', null, x.name), h('p', null, why || (k[0] === 'cheer' ? 'Lo harás en la tele cuando ganes' : 'Tócalo y verás qué caras pone')), h('small', null, thou(closet.points) + ' puntos en ' + closet.games + (closet.games === 1 ? ' partida' : ' partidas'))), h('button.cog', { 'aria-label': 'Cerrar', onclick: function () { trying = null; closeTray(); } }, ART.icon('left'))),
-      goal(), h('div.tabs', null, RACK.map(function (r, i) { var n = catalog[r[0]].filter(function (q, j) { return has(r[2], j); }).length; return h('button' + (i === trying.tab ? '.on' : ''), { 'aria-pressed': i === trying.tab, onclick: function () { trying.tab = i; trying.look = null; box.scrollTop = 0; tryOn(); } }, r[3], h('small', null, n + '/' + catalog[r[0]].length)); })),
+      goal(), h('button.keepb', { onclick: profile }, ART.icon('shield'), 'Guardar mi perfil o pasarlo a otro móvil'), h('div.tabs', null, RACK.map(function (r, i) { var n = catalog[r[0]].filter(function (q, j) { return has(r[2], j); }).length; return h('button' + (i === trying.tab ? '.on' : ''), { 'aria-pressed': i === trying.tab, onclick: function () { trying.tab = i; trying.look = null; box.scrollTop = 0; tryOn(); } }, r[3], h('small', null, n + '/' + catalog[r[0]].length)); })),
       h('div.rack', null, catalog[k[0]].map(function (q, i) { var mineQ = has(k[2], i), e = h('button' + (i === cur ? '.on' : '') + (mineQ ? '' : '.no') + (i === seen ? '.look' : ''), { 'aria-label': q.name + (mineQ ? '' : ', sin conseguir'), 'aria-pressed': i === cur, onclick: function () { buzz(12); if (mineQ) { trying.look = null; trying.face = 0; me[k[1]] = i; TP.store.set('me', me); var d = { t: 'dress', avatar: p.avatar, wear: p.wear || 0, skin: p.skin || 0, cheer: p.cheer || 0 }; d[k[1]] = i; link.send(d); if (i === cur) tryOn(); } else { trying.look = i; tryOn(); } } }, dressed(k, i, 'still'), h('b', null, q.name), mineQ ? null : h('small', null, q.need ? thou(q.need) : 'Reto')); return e; })));
     box.scrollTop = at; if (k[0] === 'cheer') { ART.dance(box.querySelector('.model .who'), seen, true); Array.prototype.forEach.call(box.querySelectorAll('.rack .who'), function (e, i) { ART.dance(e, i, true); }); }
+  }
+  // ---------- el perfil: guardarlo y llevárselo a otro móvil ----------
+  var idBox = null;
+  /** Hasta que lo abre una vez, se le recuerda; pero solo cuando ya hay algo que perder. */
+  function keepCard() { if (me.safe || !closet || !closet.games) return null; return h('button.dressb.keep', { onclick: profile }, ART.icon('shield'), h('span', null, h('b', null, 'No pierdas tus premios'), h('small', null, 'Mira tu código y apúntalo'))); }
+  function profile() { trying = null; sheet('ident', [h('h2', null, 'Tu perfil'), h('p', null, 'Un momento…')]); idBox = tray.firstChild; link.send({ t: 'me' }); }
+  function identity(m) {
+    if (m.key) { me.key = m.key; delete me.next; TP.store.set('me', me); }
+    if (!idBox || !tray || !tray.contains(idBox)) return; if (m.error) return fill(idBox, h('h2', null, 'Tu perfil'), h('p', null, m.error), h('button.main', { onclick: shut }, 'Vale'));
+    var warned = !me.safe; me.safe = true; TP.store.set('me', me); if (warned && room.phase === 'lobby' && !view) lobby(); // fuera el aviso
+    var ok = false, copy = h('button.main', { onclick: function () { var t = 'Mi perfil de Sofarra: ' + m.code; if (navigator.share) navigator.share({ text: t }).catch(function () {}); else if (navigator.clipboard) navigator.clipboard.writeText(m.code).then(function () { TP.toast('Código copiado'); }, function () { TP.toast('Apúntalo a mano'); }); else TP.toast('Apúntalo a mano'); } }, navigator.share ? 'Enviármelo' : 'Copiar el código');
+    var swap = h('button.alt', { onclick: function () {
+      if (!ok) { ok = true; swap.textContent = 'Sí, cambiarlo. Los otros móviles lo perderán'; setTimeout(function () { ok = false; swap.textContent = 'Cambiar el código'; }, 5000); return; }
+      me.next = Array.prototype.map.call(crypto.getRandomValues(new Uint8Array(16)), function (x) { return ('0' + x.toString(16)).slice(-2); }).join(''); TP.store.set('me', me); link.send({ t: 'me', renew: me.next }); TP.toast('Código nuevo: el de antes ya no vale');
+    } }, 'Cambiar el código');
+    fill(idBox, h('h2', null, 'Tu perfil'), h('p', null, 'Con este código recuperas tus puntos y tus premios en cualquier móvil. Escanea el QR con el otro, o escríbelo allí en «Ya tengo perfil».'), h('div.qrme', null, TP.qr(m.qr, 'Código QR de tu perfil')), h('p.mycode', null, m.code), h('p.fine', null, 'Es como una llave: quien lo tenga se queda con tu perfil. No lo compartas.'), copy, swap, h('button.alt', { onclick: shut }, 'Cerrar')); idBox.scrollTop = 0;
+  }
+  /** «Ya tengo perfil»: se escribe el código (o llega del QR), se ve de quién es y se confirma. */
+  var asking = null;
+  function claim(c) {
+    var i = h('input.pcode', { value: c || '', placeholder: 'GATO-7K4M-P2', maxLength: 24, autocomplete: 'off', autocapitalize: 'characters', spellcheck: false, 'aria-label': 'Tu código personal' }), err = h('p.near'), go = h('button.main', { type: 'submit' }, 'Buscar');
+    sheet('ident', [h('form', { onsubmit: function (e) { e.preventDefault(); if (!i.value.trim()) return i.focus(); asking.code = i.value; go.disabled = true; err.textContent = ''; if (!link.send({ t: 'claim', code: i.value, key: me.key })) { go.disabled = false; err.textContent = 'Sin conexión. Prueba otra vez.'; } } }, h('h2', null, 'Ya tengo perfil'), h('p', null, 'Escribe tu código. Está en el otro móvil: toca tu personaje y luego «Guardar mi perfil».'), i, err, go), h('button.alt', { onclick: shut }, 'Cerrar')]);
+    asking = { box: tray.firstChild, code: c, err: err, go: go }; if (c) { go.disabled = true; link.send({ t: 'claim', code: c, key: me.key }); } else i.focus();
+  }
+  function claimed(m) {
+    if (m.done) {
+      var d = m.done; me = { name: d.name || me.name, avatar: d.avatar, wear: d.wear, skin: d.skin, cheer: d.cheer, key: d.key, safe: true }; TP.store.set('me', me); closet = { points: d.points, open: d.open }; TP.store.set('closet', closet); shut(); buzz([60, 50, 160]);
+      TP.toast('Perfil recuperado' + (me.name ? '. Hola otra vez, ' + me.name : '')); if (joined) { link.send({ t: 'dress', avatar: me.avatar, wear: me.wear, skin: me.skin, cheer: me.cheer }); } else if (!session) home(); return;
+    }
+    if (!asking || !tray || !tray.contains(asking.box)) return;
+    if (m.error) { asking.go.disabled = false; asking.err.textContent = m.error; return; }
+    var a = m.ask, b = h('button.main', { onclick: function () { b.disabled = true; link.send({ t: 'claim', code: asking.code, key: me.key, go: true }); } }, 'Sí, soy yo');
+    fill(asking.box, h('div.found', null, ART.who({ avatar: a.avatar, wear: a.wear, skin: a.skin, color: '#FFC91F' }, 'happy'), h('div', null, h('h2', null, a.name || 'Tu perfil'), h('p', null, thou(a.points) + ' puntos'))), h('p', null, a.mine ? 'Este móvil también tiene ' + thou(a.mine) + ' puntos. Se sumarán a este perfil, y no se pueden volver a separar.' : 'Este móvil pasará a usar este perfil.'), b, h('button.alt', { onclick: shut }, 'No, dejarlo como está'));
   }
   /** Premio nuevo: se enseña puesto y se estrena con un toque. */
   function unlocked(l) {
@@ -295,7 +332,7 @@
   function lobby() {
     clear(); dress('lobby');
     var n = room.players.filter(function (p) { return p.on; }).length, v = find(room.vip);
-    if (!boss()) { var was = opened === 'mate' ? pad.scrollTop : 0; opened = 'mate'; if (setup) shut(); fill(pad, h('div.wait', null, star('happy'), h('h1', null, 'Estás dentro'), h('p', null, (v ? v.name : 'Alguien') + ' elige el juego. Este móvil será tu mando.')), closetCard(), moveAsk(), crewPick(), strip()); pad.scrollTop = was; return; }
+    if (!boss()) { var was = opened === 'mate' ? pad.scrollTop : 0; opened = 'mate'; if (setup) shut(); fill(pad, h('div.wait', null, star('happy'), h('h1', null, 'Estás dentro'), h('p', null, (v ? v.name : 'Alguien') + ' elige el juego. Este móvil será tu mando.')), closetCard(), keepCard(), moveAsk(), crewPick(), strip()); pad.scrollTop = was; return; }
     var typing = finder && document.activeElement === finder; if (typing && !cat) { if (setup) settings(); return shelf(); } // con el teclado abierto no se rehace nada
     var key = 'boss:' + (cat || ''), keep = opened === key ? pad.scrollTop : cat ? 0 : homeAt; opened = key;
     fill(pad, cat ? aisle(n) : front(n)); if (!cat) shelf(); pad.scrollTop = keep; if (setup) settings();
@@ -334,7 +371,7 @@
     var easy = ['corta', 'normal', 'larga'][room.opts.len];
     found = h('div'); tiles = h('div', null, h('div.quick', null, h('button', { onclick: surprise }, ART.icon('dice'), h('span', null, h('b', null, 'Sorpréndeme'), 'Uno al azar')), h('button', { onclick: function () { cmd('marathon'); } }, ART.icon('crown'), h('span', null, h('b', null, 'Maratón'), 'Cinco seguidos'))),
       h('div.cats', null, (room.opts.mode === 'pairs' || room.opts.mode === 'duo' ? CATS.filter(function (c) { return c[0] === 'Parejas'; }).concat(CATS.filter(function (c) { return c[0] !== 'Parejas'; })) : room.opts.mode === 'sexes' ? CATS.filter(function (c) { return c[0] === 'Equipos'; }).concat(CATS.filter(function (c) { return c[0] !== 'Equipos'; })) : CATS).map(function (c) { var l = within(c[0]); return l.length ? h('button', { style: { '--c': c[4] || l[0].color }, onclick: function () { visit(c[0]); } }, ART.icon(c[3]), h('b', null, c[1]), h('small', null, c[2]), h('em', null, l.length)) : null; })));
-    return h('div.boss', null, h('div.head', null, h('h1', null, '¿A qué jugamos?'), h('button.cog', { 'aria-label': 'Ajustes de la partida', onclick: settings }, ART.icon('gear'))), h('p.now', null, 'Partida ' + easy + (room.opts.kids ? ', modo peques' : '') + ' y ' + (n === 1 ? 'una persona' : n + ' personas')), h('button.modeb', { onclick: pickMode }, ART.icon(mode()[3]), h('span', null, h('small', null, 'Modalidad'), h('b', null, mode()[1])), h('i.go')), closetCard(), moveAsk(), crewPick(), finder, found, tiles, strip());
+    return h('div.boss', null, h('div.head', null, h('h1', null, '¿A qué jugamos?'), h('button.cog', { 'aria-label': 'Ajustes de la partida', onclick: settings }, ART.icon('gear'))), h('p.now', null, 'Partida ' + easy + (room.opts.kids ? ', modo peques' : '') + ' y ' + (n === 1 ? 'una persona' : n + ' personas')), h('button.modeb', { onclick: pickMode }, ART.icon(mode()[3]), h('span', null, h('small', null, 'Modalidad'), h('b', null, mode()[1])), h('i.go')), closetCard(), keepCard(), moveAsk(), crewPick(), finder, found, tiles, strip());
   }
   /** Resultados de la búsqueda, mientras se escribe. */
   function shelf() {
