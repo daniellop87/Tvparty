@@ -1,6 +1,6 @@
 # Sofarra
 
-118 minijuegos para jugar en familia en la tele, de 1 a 10 jugadores. Cada móvil es un mando: se entra escaneando un QR, sin instalar nada ni crear cuentas.
+130 minijuegos (120 todo el año y 10 de temporada) para jugar en familia en la tele, de 1 a 10 jugadores. Cada móvil es un mando: se entra escaneando un QR, sin instalar nada ni crear cuentas.
 
 ## Ponerlo en marcha
 
@@ -226,6 +226,25 @@ El móvil se inclina, se agita y se balancea. Hace falta entrar por HTTPS: en `h
 | **Color traidor** | Pone rojo, pero está en azul: hay que tocar la tinta | Elegir | 1 |
 | **Del 1 al 25** | Todos los números, desordenados, a tocarlos en orden | Tocar | 1 |
 
+### De temporada
+
+Los diez primeros **solo se abren en sus fechas**; fuera de ellas no salen en la tele ni en el móvil. Los de pareja, todo el año.
+
+| Juego | De qué va | Mando | Mín. | Época |
+|---|---|---|---|---|
+| **El amigo invisible** | Haces un regalo en secreto y luego hay que pillar quién ha sido | Elegir | 3 | Navidad y Reyes |
+| **Las doce uvas** | Una uva por campanada, ni antes ni después | Tocar | 1 | Nochevieja |
+| **El roscón** | Elige trozo: hay premio, y también un haba | Cortar | 1 | Reyes |
+| **A bolazo limpio** | Tirar, agacharse o cargar. En verano, con globos de agua | Elegir | 2 | Invierno, Navidad y verano |
+| **Baile de máscaras** | La máscara cambia: que la tuya acabe igual | Copiar | 1 | Carnaval |
+| **A la caza del huevo** | Se esconden, los ves un segundo y a recordar dónde | Tablero | 1 | Semana Santa y primavera |
+| **La chuleta** | Copia cuando no mira. Si se gira, disimula | Mantener | 1 | Vuelta al cole |
+| **Truco o trato** | Llama a una puerta: caramelos o susto | Elegir | 1 | Halloween |
+| **Castañada** | Mueve la cesta y esquiva los erizos | Deslizar | 1 | Otoño |
+| **Flechazo** | Una persona apunta y su pareja dispara | Dos mandos | 2 | San Valentín |
+| **Dibujo al dictado** | Tu pareja ve el dibujo y te lo canta casilla a casilla | Cuadrícula | 2 | Todo el año |
+| **Tu top cuatro** | Ordena los tuyos, y que tu pareja acierte cuáles | Ordenar | 2 | Todo el año |
+
 ### Música
 
 | Juego | De qué va | Mando | Mín. |
@@ -245,6 +264,7 @@ El móvil se inclina, se agita y se balancea. Hace falta entrar por HTTPS: en `h
 | **Playback total** | Dos personas, una canción y ni una nota de verdad | Aplausos y voto | 3 |
 | **El trono** | Una canción manda y otra viene a quitarle el sitio | Votar | 3 |
 
+- **Épocas del año**: doce, según la fecha de España (`server/season.js`; Carnaval y Semana Santa se calculan solos cada año). Cambian la decoración, el gorro y las frases del presentador, los juegos que se recomiendan y parte de las preguntas de los de siempre. La decoración se puede quitar en la rueda dentada. Los juegos de temporada entran en todos los pases, no en lo gratis, y la web enseña el calendario del año como razón para el plan anual.
 - **Maratón**: cinco juegos al azar seguidos, con campeón final.
 - **Elegir juego**: el móvil de quien manda enseña primero las clases de juego («Para empezar», «Recién llegados», Risas, Acción…) y dentro, cada juego con lo que hay que hacer. También se puede buscar por nombre o pulsar «Sorpréndeme». Lo demás (duración, sonido, jugarretas, jugadores) está en la rueda dentada. Al acabar, tres ideas para seguir sin volver al principio.
 - **Récords de la casa**: «Gallina al vuelo», «Agujeros glotones», «¿Más o menos?» y «Teclas locas» guardan la mejor marca, con nombre, de una noche para otra.
@@ -279,7 +299,7 @@ El móvil se inclina, se agita y se balancea. Hace falta entrar por HTTPS: en `h
 
 ## La música
 
-Cada juego tiene su propia canción (118, en 18 estilos: del oeste en los duelos, de espías donde hay que mentir, samba en el fútbol…) y cada momento la suya: tres para la sala, y una para las rondas de estrellas, la clasificación, la gala y el final. Baja al dar la respuesta y corre cuando se acaba el tiempo. Todo son partituras en `public/js/tunes.js` que toca la propia tele, sin archivos ni derechos de autor.
+Cada juego tiene su propia canción (130, en 18 estilos: del oeste en los duelos, de espías donde hay que mentir, samba en el fútbol…) y cada momento la suya: tres para la sala, y una para las rondas de estrellas, la clasificación, la gala y el final. Baja al dar la respuesta y corre cuando se acaba el tiempo. Todo son partituras en `public/js/tunes.js` que toca la propia tele, sin archivos ni derechos de autor.
 
 ## La web y la tienda
 
@@ -297,6 +317,7 @@ La portada, los planes, una página por juego, el blog y los textos legales sale
 - Son pagos únicos, sin renovación: así también vale Bizum, si se activa en Stripe.
 - Paga una persona y se abre para toda la sala. El tiempo cuenta desde que se estrena el pase, y este viaja con el perfil.
 - **Los juegos con videoclips no se cobran nunca** ni se anuncian como ventaja de pago: YouTube no deja cobrar por lo que da gratis. En `server/shop.js`, `CLIPS` los mantiene fuera.
+- **Haz Piña.** En Ajustes → Negocio se escribe la dirección de la aplicación hermana, para grupos de más de diez. Entonces sale en la portada (pie), Planes, Locales, Ayuda y a quien se queda fuera de una sala llena. Los enlaces pasan por `/ir/hazpina`, que cuenta las visitas sin cookies. Sin dirección no aparece en ningún sitio.
 - `/desistir` devuelve el dinero en los catorce días siguientes, sin que nadie tenga que intervenir. El Pase Fiesta ya estrenado, en proporción.
 - Las ventas se guardan en `.tienda.json`, en `AUDIO_DIR`, con copia diaria en `.copias` (treinta días). Los artículos propios, en `.blog.json`.
 - El tope de salas a la vez se cambia con `MAX_SALAS` (300).
@@ -393,7 +414,7 @@ Detrás de un proxy inverso hay que permitir WebSocket en `/ws` y reenviar `X-Fo
 - **Pantallas de tele** en `public/js/scenes.js` y **mandos** en `public/js/pads.js`. El código de la tele se mantiene en ES2017 por los navegadores de teles antiguas.
 
 ```bash
-npm test   # juega los 118 juegos enteros con bots, con 10 jugadores y con el mínimo
+npm test   # juega los 130 juegos enteros con bots, con 10 jugadores y con el mínimo
 ```
 
 Fuente Gabarito, con licencia OFL (texto en `public/fonts/`).

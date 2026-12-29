@@ -5,6 +5,8 @@ const filmOf = (v) => v?.track?.id || ((v?.type === 'clip' || v?.type === 'karao
 import { share } from './items.js';
 import { interlude } from './interlude.js';
 import { GUIDE } from './content/guide.js';
+import { EXTRA } from './content/season.js';
+import { share as portion } from './season.js';
 
 export class Abort extends Error {}
 /** Mandos en los que no se juega: ahí el hielo no tiene gracia. */
@@ -301,7 +303,10 @@ export class Stage {
 
   // ---------- contenido ----------
   /** Saca n elementos de una baraja que recuerda lo ya salido en esta sala. */
-  deal(key, list, n) {
+  deal(key, list, n, plain) {
+    // En su época, unas cuantas de temporada repartidas entre las de siempre.
+    const own = !plain && (EXTRA[this.room.season]?.[key] || []).filter((x) => key !== 'trivia' || !this.kids || x[5]);
+    if (own?.length) { const l = this.deal(`${key}@${this.room.season}`, own, Math.min(portion(n), n > 1 ? n : Number(Math.random() < 0.4)), true), rest = this.deal(key, list.filter((x) => !l.includes(x)), n - l.length, true); return shuffle([...l, ...rest]); }
     const k = key + (this.kids ? ':k' : '');
     let deck = this.room.decks.get(k) || [];
     const out = [];

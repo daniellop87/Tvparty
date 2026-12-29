@@ -132,4 +132,17 @@ export const LINES = {
   pairlast: ['{a}, {b}, | ¿seguro que os conocéis?', '!{a} y {b}, | esta noche alguien duerme en el sofá.', 'Hay una pareja ahí abajo | que no se está mirando a los ojos.'],
   duowin: ['¡Gana {a}! | {b}, | respira y sonríe.', '{a} se apunta esta. | {b}, | no pongas esa cara, | que te conoce.', '¡Punto en casa! | La otra mitad del sofá pide la revancha.', 'Una victoria así | se recuerda en cada comida familiar.'],
   duotie: ['Empate. | Así da gusto, | nadie duerme en el sofá.', 'Igualados. | Eso es amor, | o cansancio.'],
+  // La época del año, una vez por noche.
+  s_navidad: ['¡Huele a turrón! | Y a cuñado con opiniones.', 'Es Navidad. | Tiempo de paz, | de amor, | y de ganarle a la familia.', 'He puesto el árbol. | Quien pierda, | lo recoge en enero.'],
+  s_nochevieja: ['¡Se acaba el año! | Todo lo que hagáis hoy | prescribe a las doce.', 'Noche de uvas y lentejuelas. | Yo ya llevo las dos.', 'Año nuevo, | vida nueva. | Pero antes, | una partidita.'],
+  s_reyes: ['¡Vienen los Reyes! | Y han leído lo que hicisteis en el grupo de la familia.', 'Hay roscón. | Que nadie se coma al rey.', 'Los camellos ya han aparcado. | En doble fila.'],
+  s_invierno: ['Con el frío que hace, | aquí dentro se está | de maravilla.', 'Manta, | sofá | y ganas de picarse. | No hace falta más.', 'Fuera nieva. | O debería, | por el ambiente.'],
+  s_amor: ['Hay amor en el aire. | O es el ambientador.', 'Cupido ha venido. | Trae flechas | y mala puntería.', 'Semana de enamorados. | Quien no tenga pareja, | que tenga puntería.'],
+  s_carnaval: ['¡Es Carnaval! | Hoy nadie es quien dice ser. | Bueno, | como siempre.', 'Máscaras fuera. | O dentro. | Lo que os favorezca.', 'Que corra el confeti. | Ya barrerá alguien.'],
+  s_pascua: ['He escondido huevos por toda la casa. | Y no me acuerdo de dónde.', 'Torrijas, | huevos de chocolate | y competir. | Lo sano.', 'El conejo ha pasado por aquí. | Ha dejado instrucciones.'],
+  s_primavera: ['¡Primavera! | Flores, | pajaritos | y estornudos.', 'Ya huele a terraza. | Pero aquí se juega.', 'La sangre altera. | Y el marcador, | también.'],
+  s_verano: ['¡Verano! | Quien pierda, | trae hielos.', 'Hace calor. | Vamos a caldearlo un poco más.', 'Chanclas, | abanico | y malas intenciones. | Todo en orden.'],
+  s_cole: ['¡Vuelta al cole! | Yo vigilo. | Y tengo ojos en la nuca.', 'Lápices afilados. | Lenguas, | también.', 'Quien llegue tarde, | se queda sin recreo.'],
+  s_otono: ['Caen las hojas. | Y hoy va a caer alguien más.', 'Tiempo de castañas. | De las que se comen | y de las otras.', 'Fuera llueve. | Aquí caen puntos.'],
+  s_halloween: ['Buenas noches. | O malas. | Ya se verá.', 'No miréis detrás del sofá. | Es una recomendación.', 'Hoy hay sustos. | El primero, | el marcador.'],
 };

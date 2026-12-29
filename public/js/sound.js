@@ -40,6 +40,10 @@
   fx.cluck = function () { [0, 0.11, 0.22].forEach(function (t, i) { note(i === 2 ? 900 : 620, t, i === 2 ? 0.2 : 0.07, 'sawtooth', 0.1, i === 2 ? 480 : 520); }); };
   fx.evil = function () { run([330, 311, 294, 277], 0.1, 0.2, 'square'); }; fx.freeze = function () { run([1568, 1976, 2349], 0.05, 0.3, 'sine'); }; fx.drum = function () { for (var i = 0; i < 8; i++) note(150, i * 0.05, 0.05, 'triangle', 0.18, 90); };
 
+  // Campanas: la de las horas y la de los cuartos.
+  function toll(f, d, v) { [[1, 1], [2, 0.6], [2.4, 0.45], [3, 0.3], [4.2, 0.2]].forEach(function (p) { note(f * p[0], 0, d / Math.sqrt(p[0]), 'sine', v * p[1]); }); }
+  fx.dong = function () { toll(196, 1.7, 0.3); }; fx.ding = function () { toll(587, 0.42, 0.2); setTimeout(function () { toll(494, 0.42, 0.2); }, 210); };
+
   // ---------- canciones ----------
   var tuneOf = TUNES.get;
   var musicOn = true, want = null, song = null, step = 0, next = 0, hurry = 1, timer = null, hiss = null;

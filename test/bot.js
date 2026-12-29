@@ -8,8 +8,9 @@ const WORDS = CROSS.map((c) => c[0]);
 const r = (n) => Math.floor(Math.random() * n);
 const pick = (l) => l[Math.floor(Math.random() * l.length)];
 
-export async function boot(speed) {
-  const s = createServer({ speed });
+/** Con todos los juegos abiertos, también los de otras épocas. */
+export async function boot(speed, always = true) {
+  const s = createServer({ speed, always });
   await new Promise((r) => s.server.listen(0, r));
   const { port } = s.server.address();
   return { ...s, port, close: () => new Promise((r) => { for (const c of s.wss.clients) c.terminate(); for (const x of s.hub.rooms.values()) x.stage?.abort(); s.server.close(r); }) };
@@ -92,6 +93,10 @@ export class Bot extends Client {
         case 'hold': go(Math.random() < 0.8 ? 1 : 0); break;
         case 'pairs': go([r(v.cards.length), r(v.cards.length)]); break;
         case 'tiles': if (this.sq !== v.seq) { this.sq = v.seq; this.ti = v.at; } if (!v.wait && this.ti < v.seq.length) { go({ i: this.ti, c: v.seq[this.ti] }); this.ti++; } break;
+        case 'garden': go(Array.from({ length: v.W * v.H }, (_, c) => c).filter((c) => !v.dug[c] && !v.mine?.includes(c)).sort(() => Math.random() - 0.5).slice(0, v.n)); break;
+        case 'roscon': go(!v.first && Math.random() < 0.3 ? 'stay' : pick(v.free.map((f, i) => (f ? i : -1)).filter((i) => i >= 0))); break;
+        case 'copy': if (!v.wait) go(Math.random() < 0.02 ? 'tell' : Math.random() < 0.75 ? 1 : 0); break;
+        case 'pixels': if (!v.look) go({ i: r(v.S * v.S), c: pick(['r', 'b', 'y', '.']) }); break;
         case 'ship': if (!v.wait) go(pick(v.controls).id); break;
         case 'bomb': go({ typing: 'ca' }); go({ word: pick(['casa', 'perro', 'mapa', 'tomate', 'camino', 'pelota', 'sombrero', 'cantar']) }); break;
       }

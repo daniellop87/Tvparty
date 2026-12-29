@@ -39,6 +39,7 @@
     down: function () { TP.toast('Sin conexión con el servidor. Reintentando…'); },
     message: function (m) {
       if (m.t === 'pin') askPin(m.bad);
+      else if (m.t === 'games') { if (info) info.games = m.games; }
       else if (m.t === 'hello') { info = m; pin = null; told = false; TP.store.set('tv', m.token); tell(); }
       else if (m.t === 'room') { var was = room; room = m; TP.TEAMS = m.names || ['Sol', 'Luna']; onRoom(was); }
       else if (m.t === 'view') show(m.v);
@@ -76,7 +77,7 @@
       shout.className = m.text.length > 62 ? 'long' : ''; shout.textContent = m.quiet ? '' : m.text; HOST.feel(m.mood); HOST.talk(m.text);
       // A quien nombra lo mira, y esa persona se da por aludida.
       var seat = m.to && TV.seat(m.to); if (seat) { HOST.glance(seat.getBoundingClientRect()); ART.feel(m.to, { laugh: 'nervous', sad: 'sad', clap: 'happy', joy: 'happy', shock: 'wow' }[m.mood] || 'wow', 2000); } else HOST.roam();
-      hostEl.className = 'on' + (m.quiet ? ' quiet' : ''); if (m.quiet && !loud) hostEl.className = '';
+      hostEl.className = 'on' + (m.quiet ? ' quiet' : ''); if (m.quiet && !loud) hostEl.className = ''; hostEl.classList.toggle('hatted', !!room.season);
     }, function () { HOST.hush(); hostEl.className = ''; });
   }
 
@@ -178,7 +179,7 @@
   function onRoom(was) {
     var fresh = []; room.players.forEach(function (p) { if (!known[p.id]) { known[p.id] = 1; if (was) { SFX.play('join'); fresh.push(p); } } });
     SFX.level(room.opts.sound); if (was && was.opts.sound !== room.opts.sound) TP.toast(['Sonido apagado', 'Sin música', 'Música y efectos'][room.opts.sound]);
-    if (room.phase === 'lobby') { view = null; if (!was || was.phase !== 'lobby') waits++; SFX.music(['lobby3', 'lobby', 'lobby2'][waits % 3]); SFX.hurry(1); if (was && was.phase !== 'lobby') SFX.hush(); drawLobby(); } else if (was && was.phase === 'lobby') SFX.play('start');
+    setTimeout(mood); if (room.phase === 'lobby') { view = null; if (!was || was.phase !== 'lobby') waits++; SFX.music(['lobby3', 'lobby', 'lobby2'][waits % 3]); SFX.hurry(1); if (was && was.phase !== 'lobby') SFX.hush(); drawLobby(); } else if (was && was.phase === 'lobby') SFX.play('start');
     drawBars();
     fresh.forEach(function (p) { var e = TV.seat(p.id); FX.ring(e, p.color, 12); FX.burst(e, { n: 34, colors: [p.color, '#fff', ART.INK], v: 52 }); });
     if (was && was.phase === 'game' && room.phase === 'game') room.players.forEach(function (p) { var o = was.players.filter(function (x) { return x.id === p.id; })[0], n = o && Number(p.score) - Number(o.score), e = n >= 50 && bars.querySelector('[data-p="' + p.id + '"]'); if (e) { FX.gain(e, n); ART.feel(p.id, n >= 500 ? 'laugh' : 'happy', 2600); } });
@@ -195,6 +196,8 @@
     });
   }
   var shownType = '';
+  /** Entre juego y juego, la época: cae nieve, confeti o lo que toque. Jugando, nada que distraiga. */
+  function mood() { if (!room) return; SEASON.dress(room.season, room.phase === 'lobby' || view && (view.type in MOMENT || view.type === 'board'), true); hostEl.classList.toggle('hatted', !!room.season); }
   function show(v) {
     clear(); view = v; need = v.need || []; done = v.done || []; risen = {};
     var g = game(v.game), clock = null, bar = null;
@@ -204,7 +207,7 @@
     fill(top, h('div.line', null, bar), v.type === 'between' ? h('b.gname.next', null, 'Después: ' + g.name) : ART.icon(g.id), v.type === 'between' ? null : h('b.gname', null, g.name), v.round ? rounds(v.round) : null, h('span.space'), clock, h('span.mini', null, info.code));
     fill(scene);
     if (v.type !== shownType) { scene.classList.remove('enter'); void scene.offsetWidth; scene.classList.add('enter'); shownType = v.type; }
-    current = (SCENES[v.type] || SCENES.big)(v, scene) || {};
+    current = (SCENES[v.type] || SCENES.big)(v, scene) || {}; mood();
     top.className = ''; if (v.timer) tick(v, clock, bar);
     drawBars(); sound(v);
     // Quien acierta lo celebra y quien falla pone cara larga.
@@ -213,7 +216,7 @@
   }
   // ---------- banda sonora ----------
   // Cada juego trae su canción (tunes.js) y cada momento la suya. Donde hay que escuchar o contar por dentro, silencio.
-  var SILENT = { stop: 1, memory: 1 }, MOMENT = { between: 'market', heist: 'market', session: 'ranking', awards: 'gala', final: 'final' }, waits = 0;
+  var SILENT = { stop: 1, memory: 1, grapes: 1 }, MOMENT = { between: 'market', heist: 'market', session: 'ranking', awards: 'gala', final: 'final' }, waits = 0;
   function sound(v) {
     var g = game(v.game), key = MOMENT[v.type] || (v.type !== 'intro' && (g.id in SILENT || g.tag === 'Música') ? null : g.id);
     SFX.music(key); SFX.hurry(1); SFX.calm(!MOMENT[v.type] && (v.reveal || v.type === 'board')); // al dar la respuesta baja, y vuelve con la siguiente
@@ -261,20 +264,20 @@
     var g = game(room.selected), n = room.players.filter(function (p) { return p.on; }).length, moved = lastSel !== g.id; lastSel = g.id;
     app.className = 'lobby'; app.style.setProperty('--a', g.color); app.style.setProperty('--p', '#fff');
     fill(top);
-    var facts = [g.min === 1 ? 'Para cualquiera' : 'Desde ' + g.min + ' jugadores', 'Partida ' + ['corta', 'normal', 'larga'][room.opts.len]].concat(room.opts.kids ? ['Modo peques'] : [], room.opts.mode === 'free' ? [] : [mode(n)], room.shop && room.shop.shut.indexOf(g.id) >= 0 ? ['Con pase'] : room.shop && room.shop.daily === g.id ? ['Gratis hoy'] : []);
-    fill(scene,
-      h('section.join', null, h('h1.marca', null, h('img', { src: '/logo.svg', alt: 'Sofarra' })), h('div.qr', null, TP.qr(info.qr)), h('p', null, 'Escanea para jugar, o entra en'), h('p.url', null, info.base),
+    var facts = [g.min === 1 ? 'Para cualquiera' : 'Desde ' + g.min + ' jugadores', 'Partida ' + ['corta', 'normal', 'larga'][room.opts.len]].concat(room.opts.kids ? ['Modo peques'] : [], room.opts.mode === 'free' ? [] : [mode(n)], room.shop && room.shop.shut.indexOf(g.id) >= 0 ? ['Con pase'] : room.shop && room.shop.daily === g.id ? ['Gratis hoy'] : [], room.season && room.season.own.indexOf(g.id) >= 0 ? ['De temporada'] : []);
+    fill(scene, room.season ? SEASON.garland(room.season.id) : null,
+      h('section.join', null, h('h1.marca', null, h('img', { src: '/logo.svg', alt: 'Sofarra' })), room.season ? h('p.when', { style: { '--c': room.season.color, '--a': '#fff', '--p': room.season.color } }, ART.icon(room.season.art), room.season.name) : null, h('div.qr', null, TP.qr(info.qr)), h('p', null, 'Escanea para jugar, o entra en'), h('p.url', null, info.base),
         h('div.code', { 'aria-label': 'Código ' + info.code }, info.code.split('').map(function (c) { return h('b', null, c); }))),
       h('section.shelf', null,
         h('div.hero' + (moved ? '.moved' : ''), { style: { backgroundColor: g.color, '--p': g.color, '--a': '#fff' } }, h('div.what', null, h('small', null, g.tag), h('h2', null, g.name), h('p', null, g.pitch), h('div.facts', null, facts.map(function (f) { return h('span', null, f); }))), ART.icon(g.id)),
         h('div.tabs', null, info.games.reduce(function (l, x) { if (l.indexOf(x.tag) < 0) l.push(x.tag); return l; }, []).map(function (t) { var on = room.browse ? room.browse === t : g.tag === t; return h('span' + (on ? '.on' : ''), { style: { '--c': info.games.filter(function (x) { return x.tag === t; })[0].color } }, h('i'), t); })),
         h('div.grid' + (room.browse ? '.only' : ''), null, info.games.map(function (x) {
-          var inn = !room.browse || (room.browse === 'new' ? x.fresh : room.browse === 'easy' ? x.easy : x.tag === room.browse);
+          var inn = !room.browse || (room.browse === 'season' ? room.season && room.season.list.indexOf(x.id) >= 0 : room.browse === 'new' ? x.fresh : room.browse === 'easy' ? x.easy : x.tag === room.browse);
           return h('button.card' + (x.id === g.id ? '.sel' : '') + (n && !fits(x, n) ? '.few' : '') + (inn ? '' : '.out') + (room.shop && room.shop.shut.indexOf(x.id) >= 0 ? '.shut' : ''), {
             style: { '--a': x.id === g.id ? '#fff' : x.color, backgroundColor: x.id === g.id ? x.color : '' }, tabIndex: -1, 'aria-label': x.name, onclick: function () { if (x.id === room.selected) cmd('start'); else cmd('select', { game: x.id }); },
           }, ART.icon(x.id));
         })),
-        h('p.hint', null, SFX.ready() ? (n ? (room.browse === 'new' ? 'Mirando los recién llegados. ' : room.browse === 'easy' ? 'Mirando los más fáciles para empezar. ' : '') + 'Elige desde el móvil, o con las flechas y OK' : 'Esperando al primer jugador') : 'Pulsa OK para activar el sonido')));
+        h('p.hint', null, SFX.ready() ? (n ? (room.browse === 'season' && room.season ? 'Lo que pega en estas fechas. ' : room.browse === 'new' ? 'Mirando los recién llegados. ' : room.browse === 'easy' ? 'Mirando los más fáciles para empezar. ' : '') + 'Elige desde el móvil, o con las flechas y OK' : 'Esperando al primer jugador') : 'Pulsa OK para activar el sonido')));
   }
 
   // ---------- mando de la tele o teclado ----------
@@ -294,7 +297,7 @@
     var ok = k === 'Enter' || code === 13;
     if (room.phase === 'lobby') {
       if (ok) { e.preventDefault(); if (!was) return; return cmd('start'); }
-      var step = { 37: -1, 38: -17, 39: 1, 40: 17 }[code]; if (!step) return;
+      var step = { 37: -1, 38: -19, 39: 1, 40: 19 }[code]; if (!step) return;
       e.preventDefault();
       var i = info.games.indexOf(game(room.selected)) + step;
       if (i >= 0 && i < info.games.length) { SFX.play('move'); cmd('select', { game: info.games[i].id }); }

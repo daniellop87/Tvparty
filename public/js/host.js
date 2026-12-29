@@ -10,7 +10,7 @@
     + '<ellipse cx="45" cy="42" rx="11" ry="13.500" fill="#fff"/><ellipse cx="75" cy="42" rx="11" ry="13.500" fill="#fff"/>'
     + '<g clip-path="url(#ojoi)"><g class="pu"><circle cx="45" cy="43" r="6.200" fill="' + INK + '"/><circle cx="47.500" cy="40.500" r="2" fill="#fff"/></g><rect class="lid" x="32" y="0" width="26" height="28" fill="' + DEEP + '"/></g>'
     + '<g clip-path="url(#ojod)"><g class="pu"><circle cx="75" cy="43" r="6.200" fill="' + INK + '"/><circle cx="77.500" cy="40.500" r="2" fill="#fff"/></g><rect class="lid" x="62" y="0" width="26" height="28" fill="' + DEEP + '"/></g>'
-    + '<path class="bw l" d="M35 25q9-5 18-1" /><path class="bw r" d="M67 24q9-4 18 1"/><path class="mouth" d=""/><path class="tongue" d="" fill="#FF8FA8"/></g>'
+    + '<path class="bw l" d="M35 25q9-5 18-1" /><path class="bw r" d="M67 24q9-4 18 1"/><path class="mouth" d=""/><path class="tongue" d="" fill="#FF8FA8"/><g class="hat"></g></g>'
     + '<path d="M60 101L42 92v18zM60 101l18-9v18z" fill="#FFC91F" stroke="#FFC91F" stroke-width="4" stroke-linejoin="round"/><circle cx="60" cy="101" r="4.500" fill="#FF9330"/>'
     + '<g class="hand l"><path d="M42 108Q24 112 17 99" class="arm"/><circle cx="16" cy="95" r="8.500" class="glove"/><path d="M16 88V79" class="finger"/></g><g class="hand r"><path d="M78 108q18 4 25-9" class="arm"/><circle cx="104" cy="95" r="8.500" class="glove"/><path d="M104 88V79" class="finger"/></g></g></svg>';
   var q = function (s) { return box.querySelector(s); }, mouth = q('.mouth'), tongue = q('.tongue'), pupils = box.querySelectorAll('.pu'), mood = 'smile', timer = null, eyes = null;

@@ -102,16 +102,17 @@ function audio(req, res, name, dir = AUDIO_DIR) {
   });
 }
 
-export function createServer({ speed = 1, voice = null, settings = null, news = null, shop = new Shop(settings), blog = new Blog(null) } = {}) {
-  const hub = new Hub({ speed, voice, settings, shop }), adjust = settings && admin({ settings, speaker: voice, news, shop, blog }), web = site({ shop, blog, settings }), pay = till({ shop });
+export function createServer({ speed = 1, voice = null, settings = null, news = null, shop = new Shop(settings), blog = new Blog(null), always = false } = {}) {
+  const hub = new Hub({ speed, voice, settings, shop, always }), adjust = settings && admin({ settings, speaker: voice, news, shop, blog }), web = site({ shop, blog, settings }), pay = till({ shop });
   const server = http.createServer((req, res) => {
     const api = adjust && /^\/api\/ajustes(?:\/(\w+))?(?:\?|$)/.exec(req.url); if (api) return adjust(req, res, api[1] || '', new URL(req.url, 'http://x').searchParams);
     const buy = /^\/api\/tienda\/(\w+)(?:\?|$)/.exec(req.url); if (buy) return pay(req, res, buy[1], new URL(req.url, 'http://x').searchParams, address(req));
+    if (/^\/ir\/hazpina(?:\?|$)/.test(req.url)) { const to = req.method === 'GET' && shop.toPina(new URL(req.url, 'http://x').searchParams.get('de')); return res.writeHead(to ? 302 : 404, to ? { location: to, 'cache-control': 'no-store' } : {}).end(); }
     let file;
     try { file = path.normalize(path.join(PUBLIC, route(req))); } catch { res.writeHead(400).end(); return; }
     const at = route(req, shop.on), sheet = ['GET', 'HEAD'].includes(req.method) && web(at === '/' ? at : at.replace(/\/$/, ''), baseUrl(req, server.address()?.port, settings?.url));
     if (sheet) {
-      if (!sheet.type && req.method === 'GET' && !/bot|crawl|spider|preview/i.test(req.headers['user-agent'] || 'bot')) shop.hit('visit');
+      if (!sheet.type && req.method === 'GET' && !/bot|crawl|spider|preview/i.test(req.headers['user-agent'] || 'bot')) { shop.hit('visit'); if (/[?&]de=hazpina\b/.test(req.url)) shop.hit('depina'); }
       res.writeHead(200, { 'content-type': sheet.type || MIME['.html'], 'cache-control': 'no-cache', 'x-content-type-options': 'nosniff', 'referrer-policy': 'strict-origin-when-cross-origin', 'content-security-policy': "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'", ...(at === '/' && { vary: 'user-agent' }) }); return res.end(req.method === 'HEAD' ? undefined : sheet.html);
     }
     if (route(req) === '/salud') { res.writeHead(200, { 'content-type': 'text/plain' }).end('ok'); return; }

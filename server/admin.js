@@ -61,6 +61,7 @@ export function admin({ settings, speaker, news, shop, blog }) {
       const next = { ...shop.conf };
       if ('owner' in m) { next.owner = Object.fromEntries(OWNER.map((k) => [k, String(m.owner?.[k] || '').trim().slice(0, 200)])); if (next.owner.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(next.owner.email)) throw new Bad('Ese correo no está bien escrito.'); }
       if ('prices' in m) next.prices = Object.fromEntries(Object.keys(PLANS).map((k) => { const n = Math.round(Number(String(m.prices?.[k]).replace(',', '.')) * 100); if (!(n >= 100 && n <= 200000)) throw new Bad('Los precios van de 1 a 2.000 euros.'); return [k, n]; }));
+      if ('pina' in m) { let url = String(m.pina?.url || '').trim(); if (url) { if (!/^https?:/.test(url)) url = `https://${url}`; try { const u = new URL(url); if (u.protocol !== 'https:' || u.username || !u.hostname.includes('.')) throw 0; url = u.origin + (u.pathname === '/' ? '' : u.pathname); } catch { throw new Bad('La dirección de Haz Piña tiene que ser completa y con https.'); } } next.pina = { url, note: String(m.pina?.note || '').trim().slice(0, 140) }; }
       if ('on' in m) { if (m.on && shop.missing.length) throw new Bad(`Antes falta ${shop.missing.join(', ')}.`); next.on = !!m.on; }
       settings.save({ shop: next }); if (m.key) await shop.connect(String(m.key).trim()); return all();
     },

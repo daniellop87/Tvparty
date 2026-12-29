@@ -47,6 +47,8 @@ const SFX = {
   smack: [0.5, 'Slipper slap, sharp comedic smack'],
   kiss: [0.6, 'Loud exaggerated cartoon kiss, mwah'],
   cluck: [1, 'Startled rubber chicken squawk'],
+  dong: [2.5, 'Deep old town clock tower bell, one single solemn strike'],
+  ding: [1, 'Two quick higher church chimes, ding dong quarter strike'],
   evil: [1.2, 'Mischievous sneaky pizzicato strings, cartoon prank'],
   freeze: [1, 'Ice crackling and freezing instantly with a glassy shimmer'],
   drum: [1.6, 'Snare drum roll ending in a cymbal crash, award ceremony'],

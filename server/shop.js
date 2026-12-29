@@ -16,7 +16,7 @@ export const PLANS = {
 /** Los que ponen videoclips: gratis para todo el mundo, porque por los vídeos no se puede cobrar, y fuera de los locales. */
 export const CLIPS = new Set(GAMES.filter((g) => g.tag === 'Música' && g.id !== 'pulse').map((g) => g.id));
 export const FREE = new Set([...CLIPS, 'boggle', 'trivia', 'quip', 'draw', 'reflex', 'sumo', 'balloon', 'ducks', 'seven', 'halves', 'bottle', 'slice', 'mirror', 'stars', 'likely', 'moles', 'zoom']);
-const PAID = GAMES.filter((g) => !FREE.has(g.id)).map((g) => g.id);
+const PAID = GAMES.filter((g) => !FREE.has(g.id) && !g.season).map((g) => g.id);
 export const OWNER = ['name', 'nif', 'address', 'email'];
 export const euros = (c) => (c % 100 ? (c / 100).toFixed(2).replace('.', ',') : String(c / 100)) + ' €';
 const plain = (c) => String(c ?? '').slice(0, 40).replace(/[^a-z0-9]/gi, '').toUpperCase();
@@ -42,6 +42,10 @@ export class Shop {
   get owner() { return this.conf.owner || {}; }
   plan(id) { const p = Object.hasOwn(PLANS, id) && PLANS[id]; return p ? { id, ...p, cents: this.conf.prices?.[id] || p.cents } : null; }
   get plans() { return Object.keys(PLANS).map((id) => this.plan(id)); }
+  /** Haz Piña, la aplicación hermana para grupos grandes. Solo se anuncia si tiene dirección. */
+  get pina() { const c = this.conf.pina; return c?.url ? c : null; }
+  /** Adónde va un enlace a Haz Piña, contando desde dónde se pulsó. */
+  toPina(from) { if (!this.pina) return null; const u = new URL(this.pina.url), de = /^[a-z]{1,12}$/.test(from || '') ? from : 'web'; u.searchParams.set('utm_source', 'sofarra'); u.searchParams.set('utm_medium', 'web'); u.searchParams.set('utm_campaign', de); this.hit('pina'); return u.href; }
   /** Lo que falta para poder vender. */
   get missing() { return [!this.conf.key && 'la clave de Stripe', ...['tu nombre o razón social', 'tu NIF', 'tu dirección', 'un correo de contacto'].filter((x, i) => !this.owner[OWNER[i]]), !/^https:/.test(this.settings?.url || '') && 'la dirección pública de la web, con https'].filter(Boolean); }
   get on() { return !!this.conf.on && !this.missing.length; }
@@ -49,7 +53,7 @@ export class Shop {
 
   // ---------- qué se puede jugar ----------
   today() { return new Date(this.now()).toLocaleDateString('sv', { timeZone: 'Europe/Madrid' }); }
-  /** Cada día se abre uno de los de pago, sin repetir hasta que han salido todos. */
+  /** Cada día se abre uno de los de pago, sin repetir hasta que han salido todos. Los de temporada no entran: son del pase. */
   get daily() { return PAID[(Math.floor(Date.parse(this.today()) / DAY) * 37) % PAID.length]; }
   /** '' si se puede; 'lock' si pide pase; 'clip' si es de videoclips y la sala es de un local. */
   gate(id, pass) { if (!this.on) return ''; if (this.live(pass)) return PLANS[pass.kind].business && CLIPS.has(id) ? 'clip' : ''; return FREE.has(id) || id === this.daily ? '' : 'lock'; }
@@ -142,7 +146,7 @@ export class Shop {
   get report() {
     const l = [...this.passes.values()].filter((p) => p.state !== 'wait').sort((a, b) => b.paid - a.paid), sum = {}; for (const k of Object.keys(this.days).sort().slice(-30)) for (const [w, n] of Object.entries(this.days[k])) sum[w] = (sum[w] || 0) + n;
     const month = l.filter((p) => !p.gift && p.paid > this.now() - 30 * DAY);
-    return { on: this.on, want: !!this.conf.on, missing: this.missing, test: this.test, hasKey: !!this.conf.key, hook: !!this.conf.hook, owner: this.owner, plans: this.plans.map(({ id, name, cents }) => ({ id, name, cents })), sum, month: { n: month.length, cents: month.reduce((n, p) => n + p.cents - (p.back || (p.state === 'back' ? p.cents : 0)), 0) }, daily: byId[this.daily].name, pin: !!this.settings.pin,
+    return { on: this.on, want: !!this.conf.on, missing: this.missing, test: this.test, hasKey: !!this.conf.key, hook: !!this.conf.hook, owner: this.owner, plans: this.plans.map(({ id, name, cents }) => ({ id, name, cents })), sum, month: { n: month.length, cents: month.reduce((n, p) => n + p.cents - (p.back || (p.state === 'back' ? p.cents : 0)), 0) }, daily: byId[this.daily].name, pina: this.conf.pina || {}, pin: !!this.settings.pin,
       sales: l.slice(0, 200).map((p) => ({ code: p.code, name: PLANS[p.kind].name, paid: p.paid, cents: p.cents || 0, email: p.email || '', note: p.note || '', gift: !!p.gift, owed: !!p.owed, state: p.state === 'back' ? 'Devuelto' : !p.from ? 'Sin estrenar' : this.live(p) ? 'En uso' : 'Terminado' })) };
   }
 }

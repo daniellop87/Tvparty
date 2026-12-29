@@ -11,6 +11,7 @@ import { Settings } from '../server/settings.js';
 import { CLIPS, FREE, PLANS, Shop } from '../server/shop.js';
 import { Blog, mark } from '../server/site.js';
 import { GAMES } from '../server/games/index.js';
+import { open as inDate } from '../server/season.js';
 import { Client } from './bot.js';
 
 const key = (c) => c.repeat(32), OWNER = { name: 'Prueba S. L.', nif: 'B00000000', address: 'Calle Falsa 1', email: 'hola@ejemplo.es' };
@@ -45,7 +46,7 @@ test('apagada, o a medio configurar, no se cierra ningún juego ni se puede cobr
 test('gratis: un buen puñado, siempre los de videoclips, y uno distinto cada día', () => {
   const clock = { t: Date.UTC(2027, 0, 1, 12) }, s = new Shop({ data: { shop: { on: true, key: 'sk_test_x', owner: OWNER } }, url: 'https://x.es' }, { now: () => clock.t }); assert.equal(s.on, true);
   for (const id of FREE) assert.ok(GAMES.some((g) => g.id === id), id); assert.ok(CLIPS.size >= 13 && [...CLIPS].every((id) => FREE.has(id) && s.gate(id) === '')); assert.ok(FREE.size >= 25 && FREE.size < 40);
-  const paid = GAMES.length - FREE.size, seen = new Set(); for (let i = 0; i < paid; i++) { seen.add(s.daily); assert.equal(s.gate(s.daily), ''); clock.t += 864e5; } assert.equal(seen.size, paid);
+  const paid = GAMES.filter((g) => !g.season).length - FREE.size, seen = new Set(); for (let i = 0; i < paid; i++) { seen.add(s.daily); assert.equal(s.gate(s.daily), ''); clock.t += 864e5; } assert.equal(seen.size, paid);
   const p = s.gift('casa'); assert.equal(s.gate('golf', p) || s.daily === 'golf', s.daily === 'golf' ? true : 'lock'); s.start(p); assert.ok(GAMES.every((g) => s.gate(g.id, p) === '')); clock.t += 366 * 864e5; assert.ok(GAMES.some((g) => s.gate(g.id, p) === 'lock'));
   const l = s.gift('local'); s.start(l); assert.equal(s.gate('bingo', l), 'clip'); assert.equal(s.gate('golf', l), '');
 });
@@ -84,8 +85,8 @@ test('desistir: plazos, parte proporcional, y si Stripe falla no se pierde', asy
 test('en la partida: candado, pase para todo el salón, una tele por pase y compra desde el móvil', { timeout: 20000 }, async () => {
   const m = await mount(); try {
     const open = async () => { const tv = await new Client(m.port).open({ t: 'tv' }), { code } = await tv.until((x) => x.t === 'hello'); return { tv, code, R: m.hub.rooms.get(code) }; }, enter = async (code, name, x) => { const c = await new Client(m.port).open(); const j = c.until((y) => y.t === 'joined'); c.send({ t: 'join', code, name, avatar: 1, ...x }); await j; return c; }, ask = async (c, x, t = x.t) => { const w = c.until((y) => y.t === t); c.send(x); return w; };
-    const a = await open(), eva = await enter(a.code, 'Eva', { key: key('a') }), shut = GAMES.find((g) => g.min === 1 && !FREE.has(g.id) && g.id !== m.shop.daily && !g.duo).id;
-    assert.equal((await ask(eva, { t: 'cmd', c: 'select', game: shut }, 'room')).shop.shut.length, GAMES.length - FREE.size - 1); const w = eva.until((x) => x.t === 'lock'); eva.send({ t: 'cmd', c: 'start' }); assert.equal((await w).game, shut); assert.equal(a.R.phase, 'lobby');
+    const a = await open(), eva = await enter(a.code, 'Eva', { key: key('a') }), shut = GAMES.find((g) => g.min === 1 && !FREE.has(g.id) && g.id !== m.shop.daily && !g.season && !g.duo).id;
+    assert.equal((await ask(eva, { t: 'cmd', c: 'select', game: shut }, 'room')).shop.shut.length, GAMES.filter((g) => inDate(g)).length - FREE.size - 1); const w = eva.until((x) => x.t === 'lock'); eva.send({ t: 'cmd', c: 'start' }); assert.equal((await w).game, shut); assert.equal(a.R.phase, 'lobby');
     for (let i = 0; i < 30; i++) { a.R.marathon = { left: 5, total: 5, base: new Map() }; a.R.nextMarathon(eva); assert.equal(m.shop.gate(a.R.selected), ''); a.R.stage?.abort(); a.R.toLobby(); } a.R.marathon = null;
     // se compra desde el móvil y llega solo
     const { id } = await ask(eva, { t: 'ticket' }), { url } = await m.post('pagar', { plan: 'fiesta', agree: true, ticket: id }), got = eva.until((x) => x.t === 'pass' && x.fresh); m.S.sessions[url.split('/').pop()].payment_status = 'paid'; await m.shop.sweep(); const { mine } = await got; assert.equal(mine.until, 0, 'no empieza a contar solo');
@@ -105,5 +106,16 @@ test('la web: páginas enteras, datos del titular, buscadores y blog', async () 
     assert.match((await m.get('/legal/aviso')).text, /B00000000/); assert.match((await m.get('/planes')).text, /4,99 €[\s\S]*data-buy|data-buy/); assert.match((await m.get('/', 'Mozilla/5.0 (iPhone) Mobile Safari')).text, /Tu salón/); assert.match((await m.get('/juegos/constructor')).text, /No encontrado/);
     const b = new Blog(path.join(m.dir, 'c.json')), s = b.put({ title: '¿Qué tal, <b>Ñu</b>?', text: '## Hola\n\nTexto <script>x</script> [malo](javascript:alert(1)) y [bueno](/juegos)' }); assert.equal(s, 'que-tal-b-nu-b'); const h = mark(b.all[0].text); assert.doesNotMatch(h, /<script|href="java/); assert.match(h, /<a href="\/juegos">bueno/); const n = b.all.length; b.drop('bingo-musical-en-casa'); assert.equal(b.all.length, n - 1); assert.equal(new Blog(path.join(m.dir, 'c.json')).all.length, n - 1);
     m.settings.save({ shop: { ...m.settings.data.shop, on: false } }); assert.doesNotMatch((await m.get('/planes')).text, /data-buy/); assert.match((await m.get('/', 'Mozilla/5.0 (iPhone) Mobile Safari')).text, /Mando/);
+  } finally { await m.close(); }
+});
+
+test('Haz Piña solo se anuncia con dirección, y los enlaces cuentan sin saber quién', async () => {
+  const m = await mount(); const get = (u) => fetch(m.url + u, { redirect: 'manual', headers: { 'user-agent': 'x' } }), html = async (u) => (await get(u)).text(); try {
+    for (const u of ['/', '/planes', '/locales', '/ayuda']) assert.ok(!(await html(u)).includes('Haz Piña'), u); assert.equal((await get('/ir/hazpina')).status, 404);
+    m.settings.save({ shop: { ...m.settings.data.shop, pina: { url: 'https://pina.ejemplo', note: 'Un <b>10 %</b> menos' } } });
+    for (const u of ['/', '/planes', '/locales', '/ayuda']) assert.ok((await html(u)).includes('Haz Piña'), u); assert.ok(!(await html('/locales')).includes('<b>10'));
+    const r = await get('/ir/hazpina?de=locales'); assert.equal(r.status, 302); assert.equal(r.headers.get('location'), 'https://pina.ejemplo/?utm_source=sofarra&utm_medium=web&utm_campaign=locales'); assert.equal(r.headers.get('set-cookie'), null); assert.match((await get('/ir/hazpina?de=%0d%0aX')).headers.get('location'), /campaign=web$/);
+    await html('/?de=hazpina'); assert.equal(m.shop.report.sum.pina, 2); assert.equal(m.shop.report.sum.depina, 1); assert.match(await html('/temporada'), /Ahora, hasta el/);
+    const tv = await new Client(m.port).open({ t: 'tv' }), code = (await tv.until((x) => x.t === 'hello')).code; let last; for (let i = 0; i < 11; i++) { const c = await new Client(m.port).open(), w = c.until((x) => x.t === 'joined' || x.t === 'err'); c.send({ t: 'join', code, name: `J${i}`, avatar: 0 }); last = await w; } assert.equal(last.code, 'full'); assert.equal(last.big, '/ir/hazpina?de=sala');
   } finally { await m.close(); }
 });

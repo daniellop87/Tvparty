@@ -2,6 +2,7 @@
 // Uso: npm run voces            (lo que falte, con las dos voces)
 //      npm run voces -- mujer   (solo una)
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { fork } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -19,12 +20,17 @@ for (const f of fs.readdirSync(VOCES)) if (which.some((x) => f.startsWith(`local
 const todo = want.filter((x) => !fs.existsSync(path.join(VOCES, x.name)));
 console.log(`${want.length} frases, faltan ${todo.length}.`);
 if (todo.length) {
-  const w = fork(fileURLToPath(new URL('../server/local-worker.js', import.meta.url)), [await model(AUDIO_DIR, console.log, () => {})]), until = () => new Promise((r, j) => { w.once('message', r); w.once('exit', () => j(new Error('La voz se ha cerrado.'))); });
-  w.setMaxListeners(0); await until(); let bad = 0;
-  for (const [i, x] of todo.entries()) {
-    const m = until(); w.send({ id: i, speed: brief(x.t) ? SLOW : undefined, sid: x.sid, text: x.t, file: path.join(VOCES, x.name), rate: 64, steps: 12, takes: once.has(x.t) && !brief(x.t) ? 1 : twice.has(x.t) ? 2 : 4, calm: once.has(x.t) });
-    const r = await m; if (r.error) { bad++; console.log(`${x.t}: ${r.error}`); }
-    if (i % 50 === 49) console.log(`${i + 1}/${todo.length}`);
-  }
-  w.removeAllListeners('exit'); w.kill(); console.log(bad ? `Han fallado ${bad}; repite la orden.` : 'Listo.'); process.exitCode = bad ? 1 : 0;
+  // Un proceso por núcleo con un solo hilo rinde más que uno con todos.
+  const dir = await model(AUDIO_DIR, console.log, () => {}), queue = [...todo.entries()]; let bad = 0, done = 0;
+  await Promise.all(Array.from({ length: Math.min(8, Math.max(1, os.availableParallelism())) }, async () => {
+    const w = fork(fileURLToPath(new URL('../server/local-worker.js', import.meta.url)), [dir, '1']), until = () => new Promise((r, j) => { w.once('message', r); w.once('exit', () => j(new Error('El sintetizador se ha caído.'))); });
+    w.setMaxListeners(0); await until();
+    for (let q; (q = queue.shift());) {
+      const [i, x] = q, m = until(); w.send({ id: i, speed: brief(x.t) ? SLOW : undefined, sid: x.sid, text: x.t, file: path.join(VOCES, x.name), rate: 64, steps: 12, takes: once.has(x.t) && !brief(x.t) ? 1 : twice.has(x.t) ? 2 : 4, calm: once.has(x.t) });
+      const r = await m; if (r.error) { bad++; console.log(`${x.t}: ${r.error}`); }
+      if (++done % 50 === 0) console.log(`${done}/${todo.length}`);
+    }
+    w.removeAllListeners('exit'); w.kill();
+  }));
+  console.log(bad ? `Han fallado ${bad}; repite la orden.` : 'Listo.'); process.exitCode = bad ? 1 : 0;
 }

@@ -5,14 +5,14 @@ import path from 'node:path';
 import { createRequire } from 'node:module';
 
 const need = createRequire(import.meta.url), S = need('sherpa-onnx-node'), { createMp3Encoder } = need('wasm-media-encoders');
-const [, , dir] = process.argv, at = (f) => path.join(dir, f);
+const [, , dir, threads] = process.argv, at = (f) => path.join(dir, f);
 try { os.setPriority(10); } catch { /* sin permiso: va a la prioridad normal */ }
 process.on('disconnect', () => process.exit());
 
 const tts = new S.OfflineTts({
   model: {
     supertonic: { durationPredictor: at('duration_predictor.int8.onnx'), textEncoder: at('text_encoder.int8.onnx'), vectorEstimator: at('vector_estimator.int8.onnx'), vocoder: at('vocoder.int8.onnx'), ttsJson: at('tts.json'), unicodeIndexer: at('unicode_indexer.bin'), voiceStyle: at('voice.bin') },
-    numThreads: Math.max(1, Math.min(4, os.availableParallelism() - 1)), provider: 'cpu',
+    numThreads: +threads || Math.max(1, Math.min(4, os.availableParallelism() - 1)), provider: 'cpu',
   },
   maxNumSentences: 1,
 });
