@@ -69,7 +69,7 @@
     flappy: 'toy', tiles: 'disco', reflex: 'western', stop: 'lofi', balloon: 'circus', memory: 'bossa', odd: 'dembow', count: 'march', tower: 'calypso', pairs: 'lofi',
     song: 'disco', opening: 'ska', remix: 'dembow', hum: 'bossa', karaoke: 'surf', hits: 'funk', pulse: 'samba', hot: 'circus',
     halves: 'bossa', meyou: 'swing', meld: 'synth', blind: 'chip', sync: 'lofi', legs: 'ska', talk: 'lofi', dares: 'dembow', stakes: 'western', mirror: 'disco', champions: 'march', dare: 'funk',
-    nitro: 'spy', waiter: 'swing', western: 'western', freeze: 'disco', bottle: 'surf', safe: 'bossa', duet: 'ska', tremor: 'toy', wire: 'chip', angle: 'circus', micro: 'dembow', bowl: 'funk', katana: 'spy', tennis: 'swing', fishing: 'calypso', marbles: 'toy',
+    nitro: 'spy', waiter: 'swing', western: 'western', freeze: 'disco', bottle: 'surf', safe: 'bossa', duet: 'ska', tremor: 'toy', wire: 'chip', angle: 'circus', micro: 'dembow', bowl: 'funk', katana: 'spy', tennis: 'swing', fishing: 'calypso', marbles: 'toy', wheel: 'surf', omelet: 'spanish', golf: 'bossa', moles: 'circus', snap: 'ska', stroop: 'synth', upto: 'chip', slice: 'swing', circle: 'lofi', crane: 'calypso', lander: 'synth',
   };
   var KEYS = [0, 5, -3, 2, -5, 3], DEFAULT = Object.keys(STYLES), made = {}, chr = function (n) { return n.toString(36); };
   /** Azar con semilla: la misma entrada da siempre la misma canción, y así se acaba reconociendo. */

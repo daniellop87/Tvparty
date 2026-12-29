@@ -142,7 +142,7 @@
   PADS.tap = function (v, root, send) {
     var b = h('div.push', null, tinted(v.art, v.tint), h('b', null, v.label)), area = h('div.tap', { role: 'button', 'aria-label': v.label, onpointerdown: press(function () { send('tap'); buzz(15); b.className = 'push hit'; }), onpointerup: up, onpointercancel: up }, b); function up() { b.className = 'push'; }
     if (v.team == null) fill(root, area); else if (v.solo) fill(root, h('div.crewtap', null, teamTag(v), area)); else { var sync = h('p.sync', null, 'Todos a la vez'); fill(root, h('div.crewtap', null, teamTag(v), area, sync)); }
-    return { again: function (n) { b.lastChild.textContent = n.label; }, rt: function (m) { if (m.k === 'floor') { b.lastChild.textContent = m.n + (m.n === 1 ? ' piso' : ' pisos'); if (m.sharp) buzz([20, 20, 40]); } if (m.k === 'no') shake(b); if (m.k === 'sync' && sync) { sync.textContent = m.q === 1 ? '¡A la vez!' : m.me ? 'Has remado con el ' + Math.round(m.q * 100) + ' %' : 'Te has perdido esa'; sync.className = 'sync' + (m.q === 1 ? ' ok' : ''); if (m.q === 1) buzz(30); } } };
+    return { again: function (n) { b.lastChild.textContent = n.label; }, rt: function (m) { if (m.k === 'floor') { b.lastChild.textContent = m.n + (m.toy ? ' peluche' : ' piso') + (m.n === 1 ? '' : 's'); if (m.sharp) buzz([20, 20, 40]); } if (m.k === 'no') shake(b); if (m.k === 'sync' && sync) { sync.textContent = m.q === 1 ? '¡A la vez!' : m.me ? 'Has remado con el ' + Math.round(m.q * 100) + ' %' : 'Te has perdido esa'; sync.className = 'sync' + (m.q === 1 ? ' ok' : ''); if (m.q === 1) buzz(30); } } };
   };
   PADS.run = function (v, root, send) {
     var last = '', mk = function (k) { return h('button.foot', { 'aria-label': k === 'L' ? 'Izquierda' : 'Derecha', onpointerdown: press(function (e) { if (v.wait) return; send(k); e.currentTarget.className = 'foot hit'; if (last !== k) buzz(8); last = k; }), onpointerup: up, onpointercancel: up }, ART.icon(v.arrows ? 'left' : v.team == null ? 'foot' : 'fist', v.arrows ? 'arr ' + k : k)); };
@@ -345,7 +345,7 @@
     fill(root, h('div.goalpad', null, teamTag(v), h('h2', null, v.role === 'kick' ? '¿Dónde tiras?' : '¿Dónde te lanzas?'), h('div.net', null, ['arriba a la izquierda', 'arriba al centro', 'arriba a la derecha', 'abajo a la izquierda', 'abajo al centro', 'abajo a la derecha'].map(function (n, i) { return h('button', { 'aria-label': n, onclick: function () { send(i); buzz(40); } }, v.role === 'kick' ? ART.icon('ball') : ART.icon('mime')); })), h('p', null, v.role === 'kick' ? 'Arriba cuesta más pararlo, pero se puede ir fuera.' : 'Aciertas el lado, y la mitad es tuya.')));
   };
   PADS.hold = function (v, root, send) {
-    var ch = me(''), hint = h('p', null, v.hint), area = h('div.hold', { role: 'button', 'aria-label': 'Correr' }, h('div.lamp'), ch, hint), id = null, state = 'go', on = function (x) { if (v.wait) return; area.classList.toggle('go', x); send(x ? 1 : 0); };
+    var ch = me(''), hint = h('p', null, v.hint), area = h('div.hold', { role: 'button', 'aria-label': v.hint }, v.plain ? null : h('div.lamp'), v.plain ? ART.icon('lander') : ch, hint), id = null, state = 'go', on = function (x) { if (v.wait) return; area.classList.toggle('go', x); send(x ? 1 : 0); };
     area.addEventListener('pointerdown', press(function (e) { if (id !== null) return; id = e.pointerId; try { area.setPointerCapture(id); } catch (x) { /* ya soltado */ } on(true); })); ['pointerup', 'pointercancel'].forEach(function (n) { area.addEventListener(n, function (e) { if (e.pointerId !== id) return; id = null; on(false); }); });
     fill(root, area);
     return { again: function (n) { v = n; hint.textContent = n.hint; if (id !== null) on(true); }, stop: function () { if (id !== null) send(0); }, rt: function (m) { if (m.k === 'state') { state = m.s; area.classList.remove('s-go', 's-turn', 's-look'); area.classList.add('s-' + state); hint.textContent = state === 'look' ? '¡Suelta!' : state === 'turn' ? 'Cuidado…' : 'Corre'; if (state === 'turn') buzz(40); } if (m.k === 'caught') { shake(ch); hint.textContent = '¡Te ha visto! Levanta el dedo y vuelve a pulsar'; area.classList.remove('go'); } } };
@@ -363,5 +363,46 @@
     var b = h('div.push', null, ART.icon('pulse'), h('b', null, v.label)), up = function () { b.className = 'push'; };
     fill(root, h('div.tap', { role: 'button', 'aria-label': v.label, onpointerdown: press(function () { send(Math.round(performance.now())); buzz(10); b.className = 'push hit'; }), onpointerup: up, onpointercancel: up }, b));
     return { rt: function (m) { if (m.k === 'mute') b.lastChild.textContent = '¡No pares!'; } };
+  };
+  PADS.moles = function (v, root, send) {
+    var t = [], up = {}, say = h('p', null, v.wait ? 'Prepara los dedos' : ''), holes = Array.apply(null, Array(9)).map(function (_, i) { return h('button.molep', { 'aria-label': 'Agujero ' + (i + 1), onpointerdown: press(function () { bonk(i); }) }, h('i'), h('span'), h('b')); });
+    function show(j) { var e = v.seq[j], b = holes[e.i]; up[e.i] = j; fill(b.children[1], e.k === 'face' ? ART.who({ avatar: e.a, color: e.c }, 'happy', 'still') : ART.icon(e.k === 'spike' ? 'spike' : 'mole')); b.className = 'molep up k-' + e.k; t.push(setTimeout(function () { if (up[e.i] === j) { delete up[e.i]; b.className = 'molep k-' + e.k; } }, e.life * 1000)); }
+    function bonk(i) { var j = up[i]; if (j == null) return; delete up[i]; send(j); buzz(v.seq[j].k === 'spike' ? [80, 40, 80] : 20); holes[i].className = 'molep bonk k-' + v.seq[j].k; }
+    function start() { var from = v.from || 0; v.seq.forEach(function (e, j) { if (e.t >= from) t.push(setTimeout(function () { show(j); }, (e.t - from) * 1000)); }); } if (!v.wait) start();
+    fill(root, h('div.moleb', null, say, h('div', null, holes)));
+    return { again: function (n) { var was = v.wait; v = n; if (was && !n.wait) { say.textContent = '¡A por ellos!'; start(); } }, stop: function () { t.forEach(clearTimeout); }, rt: function (m) {
+      if (m.k === 'pt') { var b = holes[m.i].children[2]; b.textContent = (m.n > 0 ? '+' : '−') + Math.abs(m.n); b.className = ''; void b.offsetWidth; b.className = m.n > 0 ? 'on' : 'on neg'; }
+      if (m.k === 'robbed') { say.textContent = '¡' + m.by + ' te ha dado! −30'; buzz([60, 40, 60]); }
+    } };
+  };
+  /** Un acierto detrás de otro, sin esperar a la tele. `slow` es lo que se paga por fallar. */
+  function quickly(v, send, slow, draw) { var o = { i: v.at || 0, off: 0 }; o.go = function (x, ok, el) { if (v.wait || o.off || o.i >= (v.seq || v.cells).length) return; send({ i: o.i, v: x }); if (ok) { o.i++; buzz(10); return draw(true); } shake(el); o.off = setTimeout(function () { o.off = 0; draw(); }, slow * 1000); draw(); }; return o; }
+  PADS.stroop = function (v, root, send) {
+    var word = h('h1'), rule = h('p'), left = h('small'), keysb = v.inks.map(function (q, k) { return h('button', { 'aria-label': q[0], style: { background: q[1] }, onpointerdown: press(function () { var e = v.seq[o.i]; if (e) o.go(k, k === e[e[2] ? 0 : 1], paper); }) }); }), paper = h('div.strword', null, rule, word, left), el = h('div.stroopp', null, paper, h('div.strkeys', null, keysb)), o = quickly(v, send, 1, draw);
+    function draw(fresh) { var e = v.seq[o.i]; el.className = 'stroopp' + (v.wait || o.off ? ' off' : ''); if (v.wait) { rule.textContent = 'Toca el color de la tinta'; word.textContent = 'Prepárate'; return; } if (!e) return; rule.textContent = o.off ? 'Respira…' : e[2] ? 'Lo que pone' : 'La tinta'; paper.className = 'strword' + (e[2] ? ' said' : ''); word.textContent = v.inks[e[0]][0]; word.style.color = v.inks[e[1]][1]; left.textContent = 'Quedan ' + (v.seq.length - o.i); if (fresh) { word.className = ''; void word.offsetWidth; word.className = 'pop'; } }
+    draw(); fill(root, el); return { again: function (n) { v.wait = n.wait; draw(); }, stop: function () { clearTimeout(o.off); }, rt: function (m) { if (m.k === 'at') { o.i = m.i; draw(); } } };
+  };
+  PADS.upto = function (v, root, send) {
+    var say = h('p'), N = v.cells.length, want = function () { return v.back ? N - o.i : o.i + 1; }, b = v.cells.map(function (n) { return h('button', { onpointerdown: press(function (e) { o.go(n, n === want(), e.currentTarget); }) }, n); }), el = h('div.uptop', null, say, h('div', { style: { gridTemplateColumns: 'repeat(' + v.side + ', 1fr)' } }, b)), o = quickly(v, send, 0.35, draw);
+    function draw() { el.className = 'uptop' + (v.wait ? ' off' : ''); say.textContent = v.wait ? (v.back ? 'Del ' + N + ' al 1' : 'Del 1 al ' + N) : o.i < N ? 'Busca el ' + want() : '¡Hecho!'; b.forEach(function (e, i) { var n = v.cells[i]; e.classList.toggle('done', v.back ? n > want() : n < want()); }); }
+    draw(); fill(root, el); return { again: function (n) { v.wait = n.wait; draw(); }, stop: function () { clearTimeout(o.off); }, rt: function (m) { if (m.k === 'at') { o.i = m.i; draw(); } } };
+  };
+  PADS.slice = function (v, root, send) {
+    var svg = TP.svg('svg', { viewBox: '-12 -8 124 116' }), l = TP.svg('path', { class: 'cutline' }), id = null, a, hint = h('p', null, 'Pasa el dedo de lado a lado'), area = h('div.slab2', null, svg), done = false; svg.appendChild(TP.food(v)); svg.appendChild(l);
+    function at(e) { var q = svg.createSVGPoint(); q.x = e.clientX; q.y = e.clientY; q = q.matrixTransform(svg.getScreenCTM().inverse()); return [Math.max(-60, Math.min(160, q.x)), Math.max(-60, Math.min(160, q.y))]; }
+    function line(p) { l.setAttribute('d', 'M' + a + 'L' + p); }
+    area.addEventListener('pointerdown', press(function (e) { if (done || id !== null) return; id = e.pointerId; try { area.setPointerCapture(id); } catch (x) { /* ya soltado */ } a = at(e); })); area.addEventListener('pointermove', function (e) { if (e.pointerId === id) line(at(e)); });
+    ['pointerup', 'pointercancel'].forEach(function (n) { area.addEventListener(n, function (e) { if (e.pointerId !== id) return; id = null; var p = at(e), q = n === 'pointerup' && Math.hypot(p[0] - a[0], p[1] - a[1]) > 12 && TP.crosses(v.poly, a, p); if (!q) { l.setAttribute('d', ''); hint.textContent = 'De lado a lado, que lo cruce entero'; shake(area); return; } done = true; buzz([15, 20, 40]); send({ a: a, b: p }); }); });
+    fill(root, h('div.slicep', null, h('h2', null, v.title), area, hint));
+  };
+  PADS.circle = function (v, root, send) {
+    var svg = TP.svg('svg', { viewBox: '0 0 100 100' }), l = TP.svg('polyline'), id = null, p = [], hint = h('p', null, v.sub), area = h('div.ringb', null, svg), done = false; svg.appendChild(l);
+    function add(e) { var b = area.getBoundingClientRect(), x = Math.max(0, Math.min(100, (e.clientX - b.left) / b.width * 100)), y = Math.max(0, Math.min(100, (e.clientY - b.top) / b.height * 100)), n = p.length; if (n && Math.hypot(p[n - 1][0] - x, p[n - 1][1] - y) < 0.7) return; p.push([Math.round(x * 10) / 10, Math.round(y * 10) / 10]); l.setAttribute('points', p.join(' ')); }
+    area.addEventListener('pointerdown', press(function (e) { if (done || id !== null) return; id = e.pointerId; try { area.setPointerCapture(id); } catch (x) { /* ya soltado */ } p = []; add(e); }));
+    area.addEventListener('pointermove', function (e) { if (e.pointerId !== id) return; (e.getCoalescedEvents && e.getCoalescedEvents().length ? e.getCoalescedEvents() : [e]).forEach(add); });
+    ['pointerup', 'pointercancel'].forEach(function (n) { area.addEventListener(n, function (e) { if (e.pointerId !== id) return; id = null; var len = 0, out = [], i, q, step, next = 0; for (i = 1; i < p.length; i++) len += Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]);
+      if (n === 'pointercancel' || p.length < 12 || len < 60) { p = []; l.setAttribute('points', ''); hint.textContent = 'Más grande, y de un solo trazo'; return shake(area); }
+      step = len / 150; for (i = 0, q = 0; i < p.length; i++) { if (i) q += Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]); if (q >= next || i === p.length - 1) { out.push(p[i][0], p[i][1]); next = q + step; } } done = true; buzz(25); send(out); }); });
+    fill(root, h('div.circp', null, h('h2', null, v.title), area, hint));
   };
 })();

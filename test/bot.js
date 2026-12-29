@@ -55,7 +55,7 @@ export class Bot extends Client {
         case 'text': go('respuesta ' + pick(['azul', 'verde', 'roja', this.id])); break;
         case 'number': go(/año/.test(v.title) ? String(1960 + Math.floor(Math.random() * 65)) : String(Math.floor(Math.random() * 100))); break;
         case 'secret': go(1); break;
-        case 'motion': { const f = Math.random, k = v.kind; if (k === 'draw') { this.dw = this.dw === 'down' ? 'up' : 'down'; go(this.dw === 'up' && f() < 0.8 ? (this.dw = 'down') : this.dw); } else if (k === 'swing') { if (f() < 0.12) go({ swing: f(), x: f() * 2 - 1 }); } else if (k === 'angle') go({ lock: r(90) }); else if (k === 'dial') go({ d: f() * 360 - 180 }); else go({ x: f() * 2 - 1, y: f() * 2 - 1, z: f() * 2 - 1, e: f() * (k === 'still' ? 4 : 20) }); break; }
+        case 'motion': { const f = Math.random, k = v.kind; if (k === 'draw') { this.dw = this.dw === 'down' ? 'up' : 'down'; go(this.dw === 'up' && f() < 0.8 ? (this.dw = 'down') : this.dw); } else if (k === 'swing') { if (f() < 0.12) go({ swing: f(), x: f() * 2 - 1 }); } else if (k === 'pan' || k === 'putt') { if (f() < 0.1) go({ swing: f() * 0.9, x: 0 }); else go({ x: f() * 0.6 - 0.3, y: f() * 0.4 - 0.2 }); } else if (k === 'wheel') go({ d: f() * 40 - 20 }); else if (k === 'angle') go({ lock: r(90) }); else if (k === 'dial') go({ d: f() * 360 - 180 }); else go({ x: f() * 2 - 1, y: f() * 2 - 1, z: f() * 2 - 1, e: f() * (k === 'still' ? 4 : 20) }); break; }
         case 'tap': if (Math.random() < 0.3) go('tap'); break;
         case 'run': this.f = this.f === 'L' ? 'R' : 'L'; go(this.f); break;
         case 'stick': go({ x: Math.random() * 2 - 1, y: Math.random() * 2 - 1 }); break;
@@ -66,6 +66,10 @@ export class Bot extends Client {
         case 'draw': go({ n: 1, c: '#FF5D5D', w: 14, p: Array.from({ length: 20 }, () => Math.random() * 1000) }); break;
         case 'guess': go(pick(['casa', 'perro', 'sol'])); break;
         case 'ready': go(1); break;
+        case 'moles': if (!v.wait) { const now = performance.now(); if (this.mq !== v.seq) { this.mq = v.seq; this.mt = now; } const j = v.seq.findIndex((e) => (now - this.mt) / 1000 > e.t && (now - this.mt) / 1000 < e.t + e.life); if (j >= 0) go(j); } break;
+        case 'stroop': case 'upto': if (this.sq !== v) { this.sq = v; this.ti = v.at; } if (!v.wait && this.ti < (v.seq || v.cells).length) { const i = this.ti++; go({ i, v: v.seq ? v.seq[i][v.seq[i][2] ? 0 : 1] : v.back ? v.cells.length - i : i + 1 }); } break;
+        case 'slice': go({ a: [r(100), -5], b: [r(100), 105] }); break;
+        case 'circle': { const l = []; for (let i = 0; i < 40; i++) { const a = i / 40 * 6.28, q = 30 + Math.random() * 6; l.push(50 + Math.cos(a) * q, 50 + Math.sin(a) * q); } go(l); break; }
         case 'brief': if (!v.ok) go('ok'); break;
         case 'card': go(Math.random() < 0.7 ? 'ok' : 'pass'); break;
         case 'judge': if (Math.random() < 0.1) go('foul'); break;

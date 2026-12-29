@@ -1,6 +1,6 @@
 # TV Party
 
-100 minijuegos para jugar en familia en la tele, de 1 a 10 jugadores. Cada móvil es un mando: se entra escaneando un QR, sin instalar nada ni crear cuentas.
+111 minijuegos para jugar en familia en la tele, de 1 a 10 jugadores. Cada móvil es un mando: se entra escaneando un QR, sin instalar nada ni crear cuentas.
 
 ## Ponerlo en marcha
 
@@ -159,6 +159,18 @@ El móvil se inclina, se agita y se balancea. Hace falta entrar por HTTPS: en `h
 | **Tenis de sofá** | Dos equipos y una pelota cada vez más rápida | Raquetazo | 2 |
 | **De pesca** | Quieto hasta que pique de verdad, y entonces un tirón | Tirón | 1 |
 | **¿Cuántas canicas?** | Ladear el móvil y contar a oído las canicas que lleva dentro | Inclinar | 1 |
+| **Al volante** | Carrera de coches con el móvil de volante, curvas, turbos y choques | Girar | 1 |
+| **Vuelta a la tortilla** | Golpe de muñeca, y a recogerla con la sartén recta | Lanzar | 1 |
+| **Minigolf de salón** | Ladear para apuntar y balancear el brazo para golpear | Balancear | 1 |
+
+### Habilidad
+
+| Juego | De qué va | Mando | Mín. |
+| --- | --- | --- | --- |
+| **Corte perfecto** | Cortar una pizza, un pez o un calcetín justo por donde pide la tele | Trazo | 1 |
+| **Círculo perfecto** | Un círculo de un trazo, con nota de cero a cien | Trazo | 1 |
+| **La grúa** | La máquina de peluches de la feria, con sus resbalones | Tocar | 1 |
+| **Alunizaje** | Posar la nave con toques de motor antes de quedarse sin combustible | Mantener | 1 |
 
 ### Adivinar
 
@@ -209,6 +221,10 @@ El móvil se inclina, se agita y se balancea. Hace falta entrar por HTTPS: en `h
 | Parejas | El memory de toda la vida, pero a la carrera y cada uno con su móvil | Cartas | 1 |
 | Gallina al vuelo | Un toque, un aleteo. Pasa entre las vallas | Un botón | 1 |
 | Teclas locas | Toca la tecla oscura de abajo, cuanto más deprisa mejor | Teclas | 1 |
+| **Topos** | Topos en tu móvil, y algunos llevan la cara de otra persona | Tocar | 1 |
+| **¡Manotazo!** | Cuando salgan dos cartas iguales, gana quien antes toque | Tocar | 2 |
+| **Color traidor** | Pone rojo, pero está en azul: hay que tocar la tinta | Elegir | 1 |
+| **Del 1 al 25** | Todos los números, desordenados, a tocarlos en orden | Tocar | 1 |
 
 ### Música
 
@@ -254,7 +270,7 @@ El móvil se inclina, se agita y se balancea. Hace falta entrar por HTTPS: en `h
 
 ## La música
 
-Cada juego tiene su propia canción (100, en 18 estilos: del oeste en los duelos, de espías donde hay que mentir, samba en el fútbol…) y cada momento la suya: tres para la sala, y una para las rondas de estrellas, la clasificación, la gala y el final. Baja al dar la respuesta y corre cuando se acaba el tiempo. Todo son partituras en `public/js/tunes.js` que toca la propia tele, sin archivos ni derechos de autor.
+Cada juego tiene su propia canción (111, en 18 estilos: del oeste en los duelos, de espías donde hay que mentir, samba en el fútbol…) y cada momento la suya: tres para la sala, y una para las rondas de estrellas, la clasificación, la gala y el final. Baja al dar la respuesta y corre cuando se acaba el tiempo. Todo son partituras en `public/js/tunes.js` que toca la propia tele, sin archivos ni derechos de autor.
 
 ## El presentador
 
@@ -346,7 +362,7 @@ Detrás de un proxy inverso hay que permitir WebSocket en `/ws` y reenviar `X-Fo
 - **Pantallas de tele** en `public/js/scenes.js` y **mandos** en `public/js/pads.js`. El código de la tele se mantiene en ES2017 por los navegadores de teles antiguas.
 
 ```bash
-npm test   # juega los 100 juegos enteros con bots, con 10 jugadores y con el mínimo
+npm test   # juega los 111 juegos enteros con bots, con 10 jugadores y con el mínimo
 ```
 
 Fuente Gabarito, con licencia OFL (texto en `public/fonts/`).

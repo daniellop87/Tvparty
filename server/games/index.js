@@ -16,6 +16,8 @@ import { halves, meyou, meld, blind, sync, legs, talk, dares, stakes } from './c
 import { mirror, champions, dare } from './sides.js';
 import { nitro, waiter, western, freeze, bottle, safe, duet, tremor, wire, angle } from './motion.js';
 import { micro, bowl, katana, tennis, fishing, marbles } from './swing.js';
+import { wheel, omelet, golf } from './wheels.js';
+import { moles, snap, stroop, upto, slice, circle, crane, lander } from './skill.js';
 import { codes, survey, wave, sketch, boats } from './teams.js';
 
 // El orden es el de la parrilla de la tele (17 por fila), por categorías.
@@ -25,13 +27,13 @@ export const GAMES = [
   boggle, crossword, search, hidden, panel, letters, bomb, tutti, trivia, estimate, math, higher, order, zoom,
   codes, survey, wave, mirror, champions, dare, sketch, splat, boats, taboo, mime, duel, ship, soccer, tug, penalty, sumo,
   tag, tron, paint, stars, jump, race, floor, statues, holes, bridge, flappy, tiles, reflex, stop, balloon, memory, odd,
-  count, tower, pairs, song, opening, remix, hum, karaoke, hits, pulse,
+  count, tower, pairs, moles, snap, stroop, upto, slice, circle, crane, lander, song, opening, remix, hum, karaoke, hits, pulse,
   halves, meyou, meld, blind, sync, legs, talk, dares, stakes,
   nitro, waiter, western, freeze, bottle, safe, duet, tremor, wire, angle,
-  micro, bowl, katana, tennis, fishing, marbles,
+  micro, bowl, katana, tennis, fishing, marbles, wheel, omelet, golf,
 ];
 /** Lo último en llegar: el mando lo enseña aparte. */
-export const NEW = new Set(['halves', 'meyou', 'meld', 'blind', 'sync', 'legs', 'mirror', 'champions', 'dare', 'talk', 'dares', 'stakes', 'nitro', 'waiter', 'western', 'freeze', 'bottle', 'safe', 'duet', 'tremor', 'wire', 'angle', 'micro', 'bowl', 'katana', 'tennis', 'fishing', 'marbles']);
+export const NEW = new Set(['wheel', 'omelet', 'golf', 'moles', 'snap', 'stroop', 'upto', 'slice', 'circle', 'crane', 'lander']);
 /** Para romper el hielo: se entienden en diez segundos y juega todo el mundo a la vez. */
-export const EASY = new Set(['quip', 'trivia', 'reflex', 'seven', 'stars', 'likely', 'flappy', 'bridge', 'ducks', 'draw', 'balloon', 'sumo', 'halves', 'meyou', 'mirror', 'bottle', 'micro']);
+export const EASY = new Set(['quip', 'trivia', 'reflex', 'seven', 'stars', 'likely', 'flappy', 'bridge', 'ducks', 'draw', 'balloon', 'sumo', 'halves', 'meyou', 'mirror', 'bottle', 'micro', 'moles', 'slice', 'circle']);
 export const byId = Object.fromEntries(GAMES.map((g) => [g.id, g]));

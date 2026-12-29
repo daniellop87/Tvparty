@@ -108,7 +108,20 @@
     svg.appendChild(ghost); svg.appendChild(hand); svg.appendChild(s('circle', { cx: 100, cy: 102, r: 11, class: 'pin' }));
     return { el: svg, reveal: reveal, needle: function (x) { turn(hand, x); }, ghost: function (x) { ghost.style.opacity = 1; turn(ghost, x); }, hide: function () { hand.style.opacity = 0; } };
   }
+  /** Lo que se corta, en SVG de 100×100: su silueta y cuatro detalles que giran con ella. */
+  function food(v) {
+    var g = s('g'), d = s('g', { transform: 'rotate(' + (v.turn || 0) + ' 50 50)' }), dots = function (l, r, c) { l.forEach(function (p) { d.appendChild(s('circle', { cx: p[0], cy: p[1], r: r, fill: c })); }); }, path = function (t, c, w) { d.appendChild(s('path', { d: t, fill: 'none', stroke: c, 'stroke-width': w, 'stroke-linecap': 'round' })); };
+    g.appendChild(s('polygon', { points: v.poly.join(' '), fill: v.c, stroke: '#15151F', 'stroke-width': 2.2, 'stroke-linejoin': 'round' })); g.appendChild(d);
+    if (v.d === 'pizza') { d.appendChild(s('circle', { cx: 50, cy: 50, r: 34, fill: '#FF7A5C' })); d.appendChild(s('circle', { cx: 50, cy: 50, r: 31.5, fill: '#FFD977' })); dots([[36, 34], [62, 30], [70, 54], [50, 52], [32, 60], [54, 72]], 5.4, '#D8432F'); dots([[48, 38], [60, 64], [42, 70], [26, 46]], 1.7, '#2F8F4E'); }
+    if (v.d === 'seed') { path('M50 28c0-8 2-12 6-15', '#7A5236', 3.4); path('M32 70c1 6 5 10 10 12', 'rgba(255,255,255,.7)', 3); }
+    if (v.d === 'melon') { path('M7 28a43 45 0 0 0 86 0', '#2FA35B', 5); path('M11.500 28a38.500 40.500 0 0 0 77 0', '#E9F7D9', 2.4); dots([[30, 38], [44, 36], [58, 38], [71, 36], [37, 50], [51, 51], [64, 49], [50, 63]], 1.9, '#15151F'); }
+    if (v.d === 'egg') { dots([[50, 50]], 15, '#FFC02E'); dots([[45, 45]], 4, '#FFE08A'); }
+    if (v.d === 'fish') { dots([[24, 44]], 5, '#fff'); dots([[23, 44]], 2.4, '#15151F'); path('M40 36c5 9 5 19 0 28M52 40c3 6 3 14 0 20', 'rgba(21,21,31,.35)', 2.4); }
+    return g;
+  }
+  /** ¿La recta que pasa por `a` y `b` parte de verdad la figura? */
+  function crosses(poly, a, b) { var n = 0, m = 0; poly.forEach(function (p) { var q = (p[0] - a[0]) * (b[1] - a[1]) - (p[1] - a[1]) * (b[0] - a[0]); if (q > 0) n++; else m++; }); return n > 0 && m > 0; }
   var POWERS = { ice: 'Hielo', ink: 'Tinta', spin: 'Del revés', steal: 'Ladrón', mirror: 'Espejo', turbo: 'Turbo' };
   var MARKS = ['#FF5D5D', '#4C9BFF', '#FFC91F', '#2FBF71'];
-  window.TP = { h: h, fill: fill, add: add, store: store, Link: Link, toast: toast, countdown: countdown, MARKS: MARKS, TEAM: ['#FFC02E', '#15151F'], TEAMS: ['Sol', 'Luna'], soup: soup, ring: ring, dial: dial, POWERS: POWERS, svg: s };
+  window.TP = { h: h, fill: fill, add: add, store: store, Link: Link, toast: toast, countdown: countdown, MARKS: MARKS, TEAM: ['#FFC02E', '#15151F'], TEAMS: ['Sol', 'Luna'], soup: soup, ring: ring, dial: dial, POWERS: POWERS, svg: s, food: food, crosses: crosses };
 })();
