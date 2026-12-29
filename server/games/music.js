@@ -5,10 +5,10 @@ import { shuffle, sample, int } from '../stage.js';
 import { guessing } from './wordplay.js';
 
 /** Vuestra lista de Ajustes, sin los vídeos que hayan fallado en esta casa. */
-const films = (g, ok) => clips().filter((v) => ok(v) && !g.room.dud.has(v.id));
-const by = (g, id) => g.players.find((p) => p.id === id);
+export const films = (g, ok) => clips().filter((v) => ok(v) && !g.room.dud.has(v.id));
+export const by = (g, id) => g.players.find((p) => p.id === id);
 /** Sin sonido no hay juego: se avisa y se espera un poco a que lo activen. */
-async function hear(g) {
+export async function hear(g) {
   const ok = () => g.room.audible && g.room.opts.sound > 0; if (ok()) return;
   const mute = !g.room.opts.sound;
   g.tv({ type: 'big', art: 'song', title: 'Este juego se oye', sub: mute ? 'Activad el sonido en el menú del móvil' : 'Pulsad OK en el mando de la tele para activar el sonido' });

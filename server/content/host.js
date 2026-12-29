@@ -66,6 +66,10 @@ export const LINES = {
   bmeh: ['Tanto lío para esto.', 'Todo queda igual. | Qué emoción.', 'Y no ha pasado nada. | Como en mis vacaciones.'],
   solo: ['¡Buena partida, {a}!', '{a} gana por goleada. A quien sea.', '¡Buena partida! Se nota la práctica.'],
   champ: ['¡{a} gana el maratón! Hacedle un pasillo.', '¡Se acabó el maratón! ¡Menuda fiesta!'],
+  linea: ['¡Línea! | Y de las que hacen ruido.', '{a} canta línea. | Afinando, además.', '¡Línea! | Los demás, mirad vuestro cartón y llorad.', '¡Han cantado línea! | Queda lo gordo.', 'Línea de {a}. | Va a por el bingo, se le ve.'],
+  bingo: ['¡Bingo! | ¡Que alguien traiga el jamón!', '¡Bingo de {a}! | Cartón lleno y ego también.', '¡Bingo! | Nueve de nueve. | Qué barbaridad.', '¡Han cantado bingo! | Se acabó lo que se daba.', '{a}, | ¡bingo! | Tu abuela estaría orgullosa.'],
+  chair: ['{a} se queda sin silla. | Y sin dignidad.', 'Una silla menos. | Un drama más.', '{a}, | al sofá con el público.', 'Eso ha dolido hasta en el coxis.', 'Fuera. | La silla no espera a nadie.', '{a} ha llegado tarde. | Como a todo.'],
+  dj: ['Nadie ha sospechado de {a}. | Yo tampoco, eh.', 'Qué cara de póquer. | Y qué gusto musical.', '{a} tiene un pasado. | Y suena así.', 'Ni una pista. | Aquí hay secretos muy bien guardados.', 'Os ha colado la canción | y la inocencia.'],
   rush: ['¡Hora loca! ¡Todo vale doble!'],
   hello: ['¡Bienvenidos a la fiesta! Sacad el móvil y escanead el código.'],
   // Pasa lista al empezar, como en los concursos de toda la vida: después se dicen los nombres.

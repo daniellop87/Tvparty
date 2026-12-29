@@ -953,12 +953,12 @@
   var YT = 'https://www.youtube-nocookie.com', FAIL = { 100: 'Ese vídeo ya no existe', 101: 'Ese vídeo no se deja ver fuera de YouTube', 150: 'Ese vídeo no se deja ver fuera de YouTube' };
   function tube(v) {
     if (v.id.indexOf('sc:') === 0) return cloud(v);
-    var ask = SFX.loud(), going = false, heard = false, over = false, note = h('p.tubeno'), tries = 0;
+    var ask = SFX.loud(), going = false, heard = false, over = false, note = h('p.tubeno'), tries = 0, want = true, mute = false, low = false;
     var f = h('iframe', { src: YT + '/embed/' + v.id + '?enablejsapi=1&origin=' + encodeURIComponent(location.origin) + '&autoplay=1&playsinline=1&rel=0&start=' + v.at + (SFX.ready() && ask ? '' : '&mute=1'), allow: 'autoplay; encrypted-media', referrerPolicy: 'strict-origin-when-cross-origin', title: v.title });
     function post(m) { m.id = 'tv'; m.channel = 'widget'; if (f.contentWindow) f.contentWindow.postMessage(JSON.stringify(m), YT); }
     function cmd(fn, args) { post({ event: 'command', func: fn, args: args || [] }); }
     /** YouTube recuerda el silencio y el volumen de la última vez: hay que pedirle sonido siempre. */
-    function sound() { if (!ask || !SFX.ready()) return; cmd('unMute'); cmd('setVolume', [100]); cmd('playVideo'); }
+    function sound() { if (!ask || !SFX.ready() || mute) return; cmd('unMute'); cmd('setVolume', [low ? 25 : 100]); if (want) cmd('playVideo'); }
     function say(t) { note.textContent = t; note.className = 'tubeno' + (t ? ' on' : ''); }
     function hear(e) {
       if (e.source !== f.contentWindow || e.origin !== YT) return; var m; try { m = JSON.parse(e.data); } catch (x) { return; }
@@ -966,20 +966,20 @@
       if (m.event === 'onError') { over = true; if (FAIL[m.info]) TV.dud(v.id); return say((FAIL[m.info] || 'YouTube no quiere poner este vídeo') + '. Seguid sin él.'); }
       var i = m.event === 'infoDelivery' || m.event === 'initialDelivery' ? m.info : null; if (!i) return;
       if (i.playerState === 1) going = true; if (going && !over && i.muted === false) say('');
-      if (i.muted && going && ask) { if (SFX.ready() && tries++ < 3) sound(); else say('El vídeo está sin sonido: pulsad OK en el mando de la tele'); }
+      if (i.muted && going && ask && !mute) { if (SFX.ready() && tries++ < 3) sound(); else say('El vídeo está sin sonido: pulsad OK en el mando de la tele'); }
     }
-    function ok(e) { if (e.type === 'keydown' && e.keyCode !== 13) return; setTimeout(function () { if (!over) { tries = 0; sound(); cmd('playVideo'); } }, 150); }
-    var knock = setInterval(function () { if (heard) clearInterval(knock); else post({ event: 'listening' }); }, 300), slow = setTimeout(function () { if (!going && !over) say(heard ? 'El vídeo no arranca solo: pulsad OK en el mando de la tele' : 'YouTube no responde. Seguid sin el vídeo.'); }, 8000);
+    function ok(e) { if (e.type === 'keydown' && e.keyCode !== 13) return; setTimeout(function () { if (!over) { tries = 0; sound(); if (want) cmd('playVideo'); } }, 150); }
+    var knock = setInterval(function () { if (heard) clearInterval(knock); else post({ event: 'listening' }); }, 300), duck = setInterval(function () { var t = SFX.talking(); if (t !== low) { low = t; if (ask && !mute) cmd('setVolume', [low ? 25 : 100]); } }, 200), slow = setTimeout(function () { if (!going && !over) say(heard ? 'El vídeo no arranca solo: pulsad OK en el mando de la tele' : 'YouTube no responde. Seguid sin el vídeo.'); }, 8000);
     addEventListener('message', hear); addEventListener('keydown', ok); addEventListener('click', ok);
-    return { el: h('div.tube', null, f, note), stop: function () { clearInterval(knock); clearTimeout(slow); removeEventListener('message', hear); removeEventListener('keydown', ok); removeEventListener('click', ok); } };
+    return { el: h('div.tube', null, f, note), pause: function () { want = false; cmd('pauseVideo'); }, play: function () { want = true; cmd('playVideo'); }, mute: function (m) { mute = m; if (m) cmd('mute'); else { tries = 0; sound(); } }, stop: function () { clearInterval(knock); clearInterval(duck); clearTimeout(slow); removeEventListener('message', hear); removeEventListener('keydown', ok); removeEventListener('click', ok); } };
   }
   /** El reproductor de SoundCloud, a la vista y con su autoría, como piden. */
   function cloud(v) {
-    var SC = 'https://w.soundcloud.com', going = false, over = false, sought = !v.at, note = h('p.tubeno');
+    var SC = 'https://w.soundcloud.com', going = false, over = false, sought = !v.at, note = h('p.tubeno'), want = true, mute = false;
     var f = h('iframe', { src: SC + '/player/?url=' + encodeURIComponent('https://soundcloud.com/' + v.id.slice(3)) + '&auto_play=' + !!(SFX.loud() && SFX.ready()) + '&visual=true&show_comments=false&hide_related=true', allow: 'autoplay; encrypted-media', title: v.title });
     function cmd(m, x) { if (f.contentWindow) f.contentWindow.postMessage(JSON.stringify({ method: m, value: x === undefined ? null : x }), SC); }
     function say(t) { note.textContent = t; note.className = 'tubeno' + (t ? ' on' : ''); }
-    function play() { if (!over && SFX.loud() && SFX.ready()) { cmd('setVolume', 100); cmd('play'); } }
+    function play() { if (!over && want && SFX.loud() && SFX.ready()) { cmd('setVolume', mute ? 0 : 100); cmd('play'); } }
     function hear(e) {
       if (e.source !== f.contentWindow || e.origin !== SC) return; var m = e.data; if (typeof m === 'string') try { m = JSON.parse(m); } catch (x) { return; }
       if (m.method === 'ready') { cmd('addEventListener', 'play'); cmd('addEventListener', 'playProgress'); cmd('addEventListener', 'error'); play(); }
@@ -989,7 +989,7 @@
     function ok(e) { if (e.type === 'keydown' && e.keyCode !== 13) return; setTimeout(play, 150); }
     var slow = setTimeout(function () { if (!going && !over) say('No arranca sola: pulsad OK en el mando de la tele'); }, 8000);
     addEventListener('message', hear); addEventListener('keydown', ok); addEventListener('click', ok);
-    return { el: h('div.tube', null, f, note), stop: function () { clearTimeout(slow); removeEventListener('message', hear); removeEventListener('keydown', ok); removeEventListener('click', ok); } };
+    return { el: h('div.tube', null, f, note), pause: function () { want = false; cmd('pause'); }, play: function () { want = true; play(); }, mute: function (m) { mute = m; cmd('setVolume', m || !SFX.loud() ? 0 : 100); }, stop: function () { clearTimeout(slow); removeEventListener('message', hear); removeEventListener('keydown', ok); removeEventListener('click', ok); } };
   }
   S.karaoke = function (v, root) {
     var n = h('strong', null, v.claps), clap = h('div.claps' + (v.id ? '.side' : '')), star = who(v.star, 'wow'), film = v.id && tube(v);
@@ -1013,5 +1013,5 @@
     return { stop: function () { SFX.stopSong(); }, rt: function (m) { if (m.k === 'mute') { SFX.stopSong(); core.className = 'core mute'; txt.textContent = '¡Silencio!'; sub.textContent = 'Seguid tocando al mismo ritmo'; } if (m.k === 'tap' && faces[m.id]) hit(faces[m.id], 'hop'); } };
   };
   // Lo que comparten las pantallas de movimiento (moves.js)
-  window.KIT = { board: board, text: text, disc: disc, oval: oval, box: box, ring: ring, sparks: sparks, countOver: countOver, versus: versus, who: who };
+  window.KIT = { board: board, text: text, disc: disc, oval: oval, box: box, ring: ring, sparks: sparks, countOver: countOver, versus: versus, who: who, tube: tube };
 })();

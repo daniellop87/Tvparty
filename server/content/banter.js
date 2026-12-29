@@ -103,6 +103,13 @@ export const BANTER = {
   slice: ['El trozo grande, | para mí.', 'Con ese pulso | no me operes nunca.', 'La mitad, he dicho. | No la mitad | más un poco.', 'Así se rompen | las amistades.'],
   circle: ['Eso es una patata. | Bonita, | pero patata.', 'Un compás | está llorando ahora mismo.', 'Redondo, | redondo... | como un cuadrado.', 'Lo colgamos en la nevera, | por el cariño.'],
   crane: ['Una más | y lo dejo. | Eso dijo mi primo.', 'El gancho está flojo. | Siempre | está flojo.', 'Ese peluche | os está mirando mal.', 'Casi. | La palabra favorita | de esta máquina.'],
+  bingo: ['Mirad el cartón. | Luego me decís que no la teníais.', 'Aquí no hay bolas, | hay temazos.', 'Quien cante bingo sin tenerlo, | friega.', 'A alguien le falta una. | Se le nota en la rodilla.'],
+  chairs: ['Las sillas están contadas. | Vosotros, también.', 'Hay culos muy lentos en este salón.', 'En la infancia esto acababa en llanto. | No ha cambiado.', 'Quien toque antes de tiempo, | al suelo.'],
+  djs: ['Alguien está disimulando fatal.', 'Dime qué escuchas | y te diré qué escondes.', 'Mirad quién no mira a nadie.', 'Qué playlist más reveladora.'],
+  timeline: ['Si reconocéis el peinado, | tenéis una edad.', 'Los noventa fueron hace mucho. | Lo siento.', 'Ese vídeo tiene más grano que una paella.', 'Hay quien estuvo allí. | Y no lo quiere decir.'],
+  blackout: ['Cuando se va la música, | se ve el alma.', 'El compás es un derecho. | No todos lo ejercen.', 'La letra os la sabéis. | O eso contáis.', 'Hoy los vecinos conocen vuestra voz.'],
+  lipsync: ['Se ruega no cantar. | De verdad. | Por favor.', 'Aquí se ha visto más arte que en muchos teatros.', 'Los labios, por un lado. | La canción, por otro.', 'Alguien se lo está creyendo demasiado.'],
+  throne: ['Los gustos son como las cuñadas: | cada cual defiende el suyo.', 'El trono está calentito.', 'Se están rompiendo amistades. | Me gusta.', 'La mayoría no siempre tiene razón. | Pero puntúa.'],
   lander: ['Suave. | Suave. | He dicho suave.', 'Tenemos un problema. | Bueno, | varios.', 'Un pequeño golpe para la nave, | un gran agujero para la Luna.', 'El combustible | no crece en los cráteres.'],
   marbles: ['Con la oreja bien pegada. | Que no se cae el orgullo.', 'Clin, | clin. | ¿Eran dos | o una con eco?', 'Despacito, | que se marean.', 'Quien diga siete | que se vaya sentando.'],
 };

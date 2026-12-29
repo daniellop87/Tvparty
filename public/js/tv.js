@@ -141,7 +141,7 @@
     drop(h('div.heist2' + (m.blocked ? '.no' : ''), null, ART.who(P(from), m.blocked ? 'smug' : 'evil'), ART.icon(m.blocked ? 'shield' : m.k === 'doubled' ? 'double' : m.k), h('b', null, m.text), m.n ? h('strong', null, m.n) : null), 2900); setTimeout(function () { tell2(); }, 2950);
   }
   /** Alguien celebra desde su móvil: baila donde se le vea, o asoma por abajo. */
-  function showoff(id) { var e = peek(id); if (!e) return; e = e.who ? e : e.querySelector('.who'); if (!e) return; ART.dance(e); FX.burst(e, { n: 16, colors: [P(id).color, '#fff', '#FFC91F'], v: 34 }); SFX.play('pop2'); }
+  function showoff(id) { var e = peek(id); if (!e) return; e = e.who ? e : e.querySelector('.who'); if (!e) return; ART.dance(e); FX.burst(e, { n: 16, colors: [P(id).color, '#fff', '#FFC91F'], v: 34 }); SFX.play('pop'); }
   /** Desfile: cada cual enseña lo que acaba de ganar, ya puesto. */
   function catwalk(news) {
     if (!news || !news.length) return; SFX.play('win');
@@ -213,7 +213,7 @@
   function sound(v) {
     var g = game(v.game), key = MOMENT[v.type] || (v.type !== 'intro' && (g.id in SILENT || g.tag === 'Música') ? null : g.id);
     SFX.music(key); SFX.hurry(1); SFX.calm(!MOMENT[v.type] && (v.reveal || v.type === 'board')); // al dar la respuesta baja, y vuelve con la siguiente
-    if (v.type === 'intro' || briefed || v.type === 'pulse' && v.state === 'play' || v.type === 'listen' && !v.reveal) SFX.hush(); briefed = v.type === 'intro'; // cuando hay que escuchar, nadie habla
+    if (v.type === 'intro' || briefed || v.type === 'pulse' && v.state === 'play' || v.type === 'listen' && !v.reveal || v.hush && v.track && v.type !== 'bingo') SFX.hush(); briefed = v.type === 'intro'; // cuando hay que escuchar, nadie habla
     if (v.type === 'awards' || v.type === 'final') SFX.flush(); // lo que quedaba por decir ya es viejo
   }
   function rounds(r) { var l = []; for (var i = 1; i <= r[1]; i++) l.push(h('i' + (i < r[0] ? '.past' : i === r[0] ? '.now' : ''))); return h('span.rounds', { 'aria-label': 'Ronda ' + r[0] + ' de ' + r[1] }, l); }

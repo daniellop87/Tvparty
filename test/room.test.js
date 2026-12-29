@@ -334,3 +334,10 @@ test('acertar antes da más puntos, y el retardo de la red no penaliza', async (
   assert.deepEqual(st.swift.map((x) => x.id), [b.id, d.id, a.id]); assert.equal(st.swift[0].s, '1,5');
   a.conn.lag = 80; R.tv.lag = 20; assert.equal(st.lag(a), 100); assert.ok(Math.abs(performance.now() - 100 - st.when(a)) < 5); assert.equal(st.lag(a, false), 80); st.abort();
 });
+
+test('juegos con videoclip: canciones distintas, sin repetir hasta que se acaben y sin los vídeos que fallan', async () => {
+  const { playlist } = await import('../server/games/disco.js'), g = { kids: false, room: { opts: { sound: 0 }, dud: new Set() } };
+  const a = playlist(g, 12), b = playlist(g, 12); assert.equal(new Set([...a, ...b].map((s) => s.title)).size, 24); assert.ok(a.every((s) => s.song && !s.id));
+  for (let i = 0; i < 8; i++) { const l = playlist(g, 18); assert.equal(new Set(l.map((s) => s.title)).size, 18); }
+  assert.ok(playlist({ ...g, kids: true }, 12).length === 12);
+});

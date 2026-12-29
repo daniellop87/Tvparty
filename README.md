@@ -1,6 +1,6 @@
 # Sofarra
 
-111 minijuegos para jugar en familia en la tele, de 1 a 10 jugadores. Cada móvil es un mando: se entra escaneando un QR, sin instalar nada ni crear cuentas.
+118 minijuegos para jugar en familia en la tele, de 1 a 10 jugadores. Cada móvil es un mando: se entra escaneando un QR, sin instalar nada ni crear cuentas.
 
 ## Ponerlo en marcha
 
@@ -237,6 +237,13 @@ El móvil se inclina, se agita y se balancea. Hace falta entrar por HTTPS: en `h
 | Karaoke | Uno canta, los demás aplauden y luego ponen nota sin piedad | Carta y aplausos | 2 |
 | ¿De qué año es? | Un éxito, un año. Gana quien más se acerque | Teclado | 1 |
 | Metrónomo humano | La música se calla. Tú sigues el ritmo sin perderlo | Botón | 1 |
+| **Bingo musical** | Un cartón con nueve canciones. Suena una y, si la tienes, la tachas | Cartón | 1 |
+| **Sillas musicales** | La música para de golpe y falta una silla | Botón | 2 |
+| **¿Quién la ha pinchado?** | Cada cual elige una canción en secreto. ¿De quién es la que suena? | Elegir | 3 |
+| **¿Antes o después?** | Coloca cada canción en la línea del tiempo | Elegir | 1 |
+| **Se fue la música** | Cantas sobre el vídeo y se corta el sonido. Tú no pares | Elegir y aplausos | 2 |
+| **Playback total** | Dos personas, una canción y ni una nota de verdad | Aplausos y voto | 3 |
+| **El trono** | Una canción manda y otra viene a quitarle el sitio | Votar | 3 |
 
 - **Maratón**: cinco juegos al azar seguidos, con campeón final.
 - **Elegir juego**: el móvil de quien manda enseña primero las clases de juego («Para empezar», «Recién llegados», Risas, Acción…) y dentro, cada juego con lo que hay que hacer. También se puede buscar por nombre o pulsar «Sorpréndeme». Lo demás (duración, sonido, jugarretas, jugadores) está en la rueda dentada. Al acabar, tres ideas para seguir sin volver al principio.
@@ -271,7 +278,7 @@ El móvil se inclina, se agita y se balancea. Hace falta entrar por HTTPS: en `h
 
 ## La música
 
-Cada juego tiene su propia canción (111, en 18 estilos: del oeste en los duelos, de espías donde hay que mentir, samba en el fútbol…) y cada momento la suya: tres para la sala, y una para las rondas de estrellas, la clasificación, la gala y el final. Baja al dar la respuesta y corre cuando se acaba el tiempo. Todo son partituras en `public/js/tunes.js` que toca la propia tele, sin archivos ni derechos de autor.
+Cada juego tiene su propia canción (118, en 18 estilos: del oeste en los duelos, de espías donde hay que mentir, samba en el fútbol…) y cada momento la suya: tres para la sala, y una para las rondas de estrellas, la clasificación, la gala y el final. Baja al dar la respuesta y corre cuando se acaba el tiempo. Todo son partituras en `public/js/tunes.js` que toca la propia tele, sin archivos ni derechos de autor.
 
 ## El presentador
 
@@ -304,10 +311,10 @@ Con Docker: `docker compose run --rm tvparty npm run audio`. Si se corta, al rep
 
 ## Vuestras canciones
 
-«Karaoke» y «¿De qué año es?» ponen al azar los videoclips de la lista que peguéis en Ajustes, que se queda en vuestro servidor (hace falta internet). «¿Qué canción es?», «La intro» y «Canción estropeada» traen 31 melodías populares. Lo vuestro va en la carpeta `canciones/` (o la que diga `SONGS_DIR`, que tiene que admitir escritura):
+«Karaoke», «¿De qué año es?» y los siete juegos nuevos de Música («Bingo musical», «Sillas musicales»…) ponen al azar los videoclips de la lista que peguéis en Ajustes, que se queda en vuestro servidor (hace falta internet). Sin lista, los nuevos usan vuestros archivos y las melodías de serie; «¿Antes o después?» se juega de memoria. «¿Qué canción es?», «La intro» y «Canción estropeada» traen 31 melodías populares. Lo vuestro va en la carpeta `canciones/` (o la que diga `SONGS_DIR`, que tiene que admitir escritura):
 
 - **Archivos** `.mp3`, `.m4a`, `.ogg` o `.wav` llamados como la respuesta (`Queen - Bohemian Rhapsody.mp3`). Con cuatro o más, «¿Qué canción es?», «La intro» y «Canción estropeada» los usan. Suena solo un fragmento.
-- **YouTube y SoundCloud** para «Karaoke» y «¿De qué año es?»: pega el enlace en el móvil de quien manda, en «YouTube y SoundCloud», o en Ajustes. Suenan en su reproductor oficial y hace falta internet. Algunos no permiten ponerse fuera de su web; el juego avisa al añadirlos o en la tele.
+- **YouTube y SoundCloud** para «Karaoke», «¿De qué año es?» y los siete juegos con videoclip: pega el enlace en el móvil de quien manda, en «YouTube y SoundCloud», o en Ajustes. Suenan en su reproductor oficial y hace falta internet. Algunos no permiten ponerse fuera de su web; el juego avisa al añadirlos o en la tele.
 
 Los dos piden que su reproductor se vea, con el título, así que no sirven para adivinar la canción. Spotify, Deezer y Apple Music restringen o prohíben los juegos con su música, por eso no están. Nada de esa carpeta se sube a Git.
 
@@ -363,7 +370,7 @@ Detrás de un proxy inverso hay que permitir WebSocket en `/ws` y reenviar `X-Fo
 - **Pantallas de tele** en `public/js/scenes.js` y **mandos** en `public/js/pads.js`. El código de la tele se mantiene en ES2017 por los navegadores de teles antiguas.
 
 ```bash
-npm test   # juega los 111 juegos enteros con bots, con 10 jugadores y con el mínimo
+npm test   # juega los 118 juegos enteros con bots, con 10 jugadores y con el mínimo
 ```
 
 Fuente Gabarito, con licencia OFL (texto en `public/fonts/`).

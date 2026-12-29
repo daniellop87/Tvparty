@@ -89,7 +89,7 @@ export class Stage {
     view.game = this.def.id;
     if (ms) view.timer = this.room.timer(ms);
     p.view = view;
-    if (view.bad && view.buzz) this.room.host.out(p);
+    if (view.bad && view.buzz && !view.mum) this.room.host.out(p);
     p.conn?.send({ t: 'view', v: pack(view) });
     if (view.ask || this.cur?.live) this.curse(p); // los demás mandos esperan a que arranque el juego
   }

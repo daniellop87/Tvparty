@@ -359,6 +359,16 @@
     }
     draw(); fill(root, h('div.memo' + (v.cards.length > 12 ? '.m16' : ''), null, els)); return { stop: function () { clearTimeout(lock); } };
   };
+  /** Cartón del bingo: nueve canciones; se tacha la que suena. */
+  PADS.bingo = function (v, root, send) {
+    var got = v.got.slice(), head = h('p.bhead'), note = null, cells = v.cells.map(function (t, i) {
+      var k = /\)$/.test(t) ? -1 : t.lastIndexOf(', de '), j = t.indexOf(' - '), s = k > 0 ? [t.slice(0, k), t.slice(k + 5)] : j > 0 ? [t.slice(j + 3), t.slice(0, j)] : [t, ''], b = h('button' + (s[0].length > 18 ? '.long' : ''), { 'aria-label': t }, h('b', null, s[0]), s[1] ? h('small', null, s[1]) : null); b.addEventListener('click', function () { if (got.indexOf(i) < 0 && !box.classList.contains('locked')) { send(i); buzz(12); } }); return b;
+    }), box = h('div.bcarton', null, cells);
+    function say(t, ms) { clearTimeout(note); head.textContent = t; if (ms) note = setTimeout(function () { say(9 - got.length === 1 ? '¡Te falta una!' : 'Te faltan ' + (9 - got.length)); }, ms); }
+    function mark(i) { cells[i].classList.add('on'); cells[i].setAttribute('aria-pressed', 'true'); }
+    got.forEach(mark); say(got.length ? 'Te faltan ' + (9 - got.length) : 'Toca la canción que suene'); fill(root, h('div.bingo', null, head, box));
+    return { stop: function () { clearTimeout(note); }, rt: function (m) { if (m.k === 'yes') { if (got.indexOf(m.i) < 0) got.push(m.i); mark(m.i); say(m.late ? 'Tarde, pero vale' : '¡Tachada!', 1500); buzz(30); } if (m.k === 'no') { shake(cells[m.i]); box.classList.add('locked'); say('Esa no ha sonado. Espera…', m.ms); setTimeout(function () { box.classList.remove('locked'); }, m.ms); } if (m.k === 'line') say(m.me ? '¡Línea! +400' : 'Línea de ' + m.name, 2600); } };
+  };
   PADS.beat = function (v, root, send) {
     var b = h('div.push', null, ART.icon('pulse'), h('b', null, v.label)), up = function () { b.className = 'push'; };
     fill(root, h('div.tap', { role: 'button', 'aria-label': v.label, onpointerdown: press(function () { send(Math.round(performance.now())); buzz(10); b.className = 'push hit'; }), onpointerup: up, onpointercancel: up }, b));

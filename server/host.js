@@ -16,8 +16,8 @@ const CALM = new Set(['angle', 'safes', 'quiz', 'match', 'paper2', 'order', 'zoo
 const NEEDED = new Set(['girls', 'boys', 'sidetie', 'nightg', 'nightb', 'nighttie', 'pairwin', 'duowin', 'duotie', 'mode_free', 'mode_sexes', 'mode_pairs', 'mode_duo', 'sfirst', 'slead', 'shold', 'stie', 'sclimb', 'sfall', 'srun', 'snear', 'smid', 'b_gift', 'b_steal', 'b_bet', 'b_chest', 'b_wheel', 'b_tax', 'b_last', 'b_grab', 'b_pull', 'b_flip', 'b_pact', 'b_heist', 'bwin', 'blose', 'bmutual', 'bcaught', 'btraitor', 'bmeh', 'record', 'hello', 'turn', 'win', 'champ', 'teamwin', 'award', 'gala', 'goal', 'save', 'out', 'rush']);
 /** La cara que pone según lo que cuenta. */
 const FEEL = Object.fromEntries(Object.entries({
-  joy: 'unlock join newbie go ok back hello rush doubled goal quick swift first live gift heat b_gift b_chest b_wheel bmutual', clap: 'girls boys pairwin duowin record bwin all best gala award win champ teamwin solo clap roster word sweep unison', laugh: 'bcaught flop fooled far robbed bounced storm funny mob slast sfall', shock: 'only close save caught quickall newlead drama sclimb slead streak btraitor',
-  sad: 'blose none out cold flat', sly: 'mode_free mode_sexes mode_pairs mode_duo nightg nightb pairlast b_steal b_heist b_pact b_last b_tax eye voted hexed armed robin giftlast king lead runaway chat smid srun shold confess', think: 'sidetie nighttie duotie think ask tight stie snear', bored: 'bmeh late hurry', point: 'b_grab b_pull b_bet b_flip turn rally last round sfirst',
+  joy: 'linea unlock join newbie go ok back hello rush doubled goal quick swift first live gift heat b_gift b_chest b_wheel bmutual', clap: 'bingo girls boys pairwin duowin record bwin all best gala award win champ teamwin solo clap roster word sweep unison', laugh: 'chair bcaught flop fooled far robbed bounced storm funny mob slast sfall', shock: 'only close save caught quickall newlead drama sclimb slead streak btraitor',
+  sad: 'blose none out cold flat', sly: 'dj mode_free mode_sexes mode_pairs mode_duo nightg nightb pairlast b_steal b_heist b_pact b_last b_tax eye voted hexed armed robin giftlast king lead runaway chat smid srun shold confess', think: 'sidetie nighttie duotie think ask tight stie snear', bored: 'bmeh late hurry', point: 'b_grab b_pull b_bet b_flip turn rally last round sfirst',
 }).flatMap(([m, l]) => l.split(' ').map((k) => [k, m])));
 const mien = (t) => (/<laugh>/.test(t) ? 'laugh' : /<sigh>/.test(t) ? 'sad' : null), guess = (t) => mien(t) || (/\?/.test(t) ? 'think' : /¡/.test(t) ? 'joy' : pick(['smile', 'sly', 'smile']));
 const REST = 20 * 3600000; // una broma no vuelve en toda la sesión
@@ -179,7 +179,7 @@ export class Host {
     if (m.k === 'goal' && m.by) this.say('goal', { a: this.name(m.by) });
   }
   out(p) { this.say('out', { a: p.name }); }
-  late(p) { if (this.room.tvView?.type !== 'listen') this.say('late', { a: p.name }); }
+  late(p) { const v = this.room.tvView; if (v && !hush(v)) this.say('late', { a: p.name }); }
   /** Deja el nombre grabado en cuanto se sabe, para que la primera frase no llegue tarde. */
   learn(p) { if (this.on && this.voice && this.room.audible && this.room.opts.sound) this.voice.learn(p.name, this.room.opts.kids); }
   join(p) { this.learn(p); this.say('join', { a: p.name }, 2); }
