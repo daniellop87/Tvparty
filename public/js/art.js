@@ -40,37 +40,65 @@
   var line = function (d, w, f, o) { return { d: d, s: f || 'k', w: w, o: o }; }, fill = function (d, f, o) { return { d: d, f: f, o: o }; };
   /** Capas de la cara según el ánimo. look = [x, y] entre −1 y 1. */
   function faceLayers(b, mood, look, faceInk) {
-    var x = 50 + (look ? look[0] * 6 : 0), y = b.y + (look ? look[1] * 5 : 0), l = x - b.g, r = x + b.g, ink = faceInk || INK;
-    var arc = function (cx, dy) { return 'M' + n(cx - 6) + ' ' + n(y + 2) + 'q6 ' + dy + ' 12 0'; }, flat = function (cx) { return 'M' + n(cx - 5.5) + ' ' + n(y + 1) + 'h11'; };
-    var eye = function (cx) { return fill(C(n(cx), n(y), 4.6, 7), ink); }, mouth = function (dy, w) { w = w || 8; return line('M' + n(x - w) + ' ' + n(y + 15) + 'q' + w + ' ' + dy + ' ' + 2 * w + ' 0', 4, ink); };
+    var x = 50 + (look ? look[0] * 6 : 0), y = b.y + (look ? look[1] * 5 : 0), l = x - b.g, r = x + b.g, ink = faceInk || b.ink || INK, low = b.lips || ink, W = '#FFFFFF', RED = '#FF5D6E';
+    var arc = function (cx, dy) { return 'M' + n(cx - 6) + ' ' + n(y + 2) + 'q6 ' + dy + ' 12 0'; };
+    var arcs = function (dy) { return line(arc(l, dy) + arc(r, dy), 4.4, ink); };
+    // Ojo con brillo: es lo que le da vida a la mirada.
+    var eye = function (cx, k) { k = k || 1; return [fill(C(n(cx), n(y), 5 * k, 7.4 * k), ink), fill(C(n(cx + 1.700), n(y - 3 * k), 1.8 * k), ink === INK ? W : '#1D2233')]; };
+    var eyes = function (k) { return eye(l, k).concat(eye(r, k)); };
+    var big = function (cx, q, dx, dy) { return [fill(C(n(cx), n(y - 1), 9, 10), ink), fill(C(n(cx), n(y - 1), 7.4, 8.4), ink === INK ? W : '#1D2233'), fill(C(n(cx + (dx || 0)), n(y - 1 + (dy || 0)), q), ink), fill(C(n(cx + (dx || 0) + q * 0.35), n(y - 1 + (dy || 0) - q * 0.4), n(q * 0.32)), ink === INK ? W : '#1D2233')]; };
+    var mouth = function (dy, w, f) { w = w || 8; return line('M' + n(x - w) + ' ' + n(y + 15) + 'q' + w + ' ' + dy + ' ' + 2 * w + ' 0', 4, f || low); };
     var cross = function (cx) { return line('M' + n(cx - 5) + ' ' + n(y - 5) + 'l10 10m0-10l-10 10', 4, ink); };
-    var brow = function (cx, a, c) { return line('M' + n(cx - 7) + ' ' + n(y - 11 + a) + 'L' + n(cx + 7) + ' ' + n(y - 11 + c), 4, ink); }, tear = function (cx, cy) { return fill('M' + n(cx) + ' ' + n(cy) + 'c3 5 5 7 5 10a5 5 0 0 1-10 0c0-3 2-5 5-10z', '#4DB5FF'); };
-    var grin = fill('M' + n(x - 11) + ' ' + n(y + 11) + 'h22a11 11 0 0 1-22 0z', ink), wave = line('M' + n(x - 9) + ' ' + n(y + 16) + 'q3-5 6 0t6 0t6 0', 3.6, ink), love = function (cx) { return fill('M' + n(cx) + ' ' + n(y + 8) + 'c-7-5-9.500-8-9.500-12a5 5 0 0 1 9.500-2 5 5 0 0 1 9.500 2c0 4-2.500 7-9.500 12z', '#F0255E'); };
-    if (mood === 'blink') return [line(arc(l, 3), 4.2, ink), line(arc(r, 3), 4.2, ink)];
-    if (mood === 'think') return [eye(l), eye(r), brow(l, 0, -1), brow(r, -5, -3), line('M' + n(x - 1) + ' ' + n(y + 16) + 'h9', 4, ink)];
-    if (mood === 'smug') return [fill(C(n(l), n(y + 1.5), 4.6, 4.6) + C(n(r), n(y + 1.5), 4.6, 4.6), ink), line('M' + n(l - 7) + ' ' + n(y - 3.5) + 'h14M' + n(r - 7) + ' ' + n(y - 3.5) + 'h14', 4, ink), line('M' + n(x - 7) + ' ' + n(y + 14) + 'q9 6 15-4', 4, ink)];
-    if (mood === 'angry') return [eye(l), eye(r), brow(l, -3, 4), brow(r, 4, -3), mouth(-7)];
-    if (mood === 'evil') return [eye(l), eye(r), brow(l, -3, 4), brow(r, 4, -3), grin];
-    if (mood === 'cry') return [line(arc(l, 6), 4.2, ink), line(arc(r, 6), 4.2, ink), mouth(-9), tear(l - 2, y + 7), tear(r + 2, y + 9)];
-    if (mood === 'love') return [love(l), love(r), mouth(9)];
-    if (mood === 'nervous') return [eye(l), eye(r), brow(l, 2, -2), brow(r, -2, 2), wave, tear(r + 13, y - 15)];
-    if (mood === 'cold') return [eye(l), eye(r), wave, fill(C(n(l - 9), n(y + 11), 5.5, 3.6) + C(n(r + 9), n(y + 11), 5.5, 3.6), '#5CC4FF')];
+    var brow = function (cx, a, c) { return line('M' + n(cx - 7) + ' ' + n(y - 12 + a) + 'L' + n(cx + 7) + ' ' + n(y - 12 + c), 4, ink); }, tear = function (cx, cy) { return fill('M' + n(cx) + ' ' + n(cy) + 'c3 5 5 7 5 10a5 5 0 0 1-10 0c0-3 2-5 5-10z', '#4DB5FF'); };
+    // Boca abierta de par en par: dientes arriba y lengua abajo.
+    var open = function (w, d) { var t = n(y + 11); return [fill('M' + n(x - w) + ' ' + t + 'h' + 2 * w + 'a' + w + ' ' + d + ' 0 0 1-' + 2 * w + ' 0z', low), fill('M' + n(x - w + 2.6) + ' ' + n(y + 11.6) + 'h' + n(2 * w - 5.2) + 'l-1 3.200h-' + n(2 * w - 7.2) + 'z', W), fill(C(n(x), n(y + 11 + d * 0.74), n(w * 0.5), n(d * 0.2)), RED)]; };
+    var wave = line('M' + n(x - 9) + ' ' + n(y + 16) + 'q3-5 6 0t6 0t6 0', 3.6, low), heart = function (cx, cy, k) { return 'M' + n(cx) + ' ' + n(cy + 9 * k) + 'c' + [-7, -5, -9.5, -8, -9.5, -12].map(function (q) { return n(q * k); }).join(' ') + 'a' + n(5 * k) + ' ' + n(5 * k) + ' 0 0 1 ' + n(9.5 * k) + ' ' + n(-2 * k) + 'a' + n(5 * k) + ' ' + n(5 * k) + ' 0 0 1 ' + n(9.5 * k) + ' ' + n(2 * k) + 'c0 ' + n(4 * k) + ' ' + n(-2.5 * k) + ' ' + n(7 * k) + ' ' + n(-9.5 * k) + ' ' + n(12 * k) + 'z'; };
     var cheek = function (c, o) { return fill(C(n(l - 9), n(y + 11), 7.5, 5) + C(n(r + 9), n(y + 11), 7.5, 5), c, o); };
-    if (mood === 'shy') return [cheek('#FF2E63', 0.75), line(arc(l, -8), 4.4, ink), line(arc(r, -8), 4.4, ink), line('M' + n(x - 4) + ' ' + n(y + 14) + 'q4 5 8 0', 4, ink), fill('M' + n(r + 14) + ' ' + n(y - 9) + 'c-7-5-9.500-8-9.500-12a5 5 0 0 1 9.500-2 5 5 0 0 1 9.500 2c0 4-2.500 7-9.500 12z', '#FF2E63')];
-    if (mood === 'yum') return [line(arc(l, -10), 4.6, ink), eye(r), grin, fill('M' + n(x + 2) + ' ' + n(y + 15) + 'h9v6a4.500 4.500 0 0 1-9 0z', '#FF6F91')];
-    if (mood === 'sick') return [cheek('#5DBB4A', 0.8), eye(l), eye(r), line('M' + n(l - 6) + ' ' + n(y - 6) + 'h12M' + n(r - 6) + ' ' + n(y - 6) + 'h12', 4, ink), wave];
-    if (mood === 'stun') return [cross(l), eye(r), fill(C(n(x), n(y + 17), 5, 6), ink), fill(poly(ngon(5, 7, 0.3, l - 8, y - 19, 3), 1) + poly(ngon(5, 7, 0.9, x + 3, y - 24, 3), 1) + poly(ngon(5, 7, 0, r + 12, y - 17, 3), 1), '#FFC91F')];
-    if (mood === 'yawn') return [line(arc(l, 5), 4.2, ink), line(arc(r, 5), 4.2, ink), fill(C(n(x), n(y + 17), 7, 8.5), ink)];
-    if (mood === 'yuck') return [line('M' + n(l - 5) + ' ' + n(y - 5) + 'l9 5l-9 5M' + n(r + 5) + ' ' + n(y - 5) + 'l-9 5l9 5', 4, ink), wave];
-    if (mood === 'laugh') return [line(arc(l, -10), 4.6, ink), line(arc(r, -10), 4.6, ink), grin, fill(C(n(x), n(y + 19), 5, 3), '#FF5D5D')];
-    if (mood === 'happy') return [line(arc(l, -10), 4.6, ink), line(arc(r, -10), 4.6, ink), fill('M' + n(x - 9) + ' ' + n(y + 12) + 'h18a9 10 0 0 1-18 0z', ink)];
-    if (mood === 'sleep') return [line(arc(l, 5), 4.2, ink), line(arc(r, 5), 4.2, ink)];
-    if (mood === 'dizzy') return [cross(l), cross(r), fill(C(n(x), n(y + 17), 4), ink)];
-    if (mood === 'wink') return [eye(l), line(flat(r), 4.6, ink), mouth(7)];
-    if (mood === 'smile') return [eye(l), eye(r), mouth(8)];
-    if (mood === 'sad') return [eye(l), eye(r), mouth(-7)];
-    if (mood === 'wow') return [eye(l), eye(r), fill(C(n(x), n(y + 17), 4.6, 5.6), ink)];
-    return [eye(l), eye(r)];
+    var lids = function (k) { return [fill(C(n(l), n(y + 1.5), 5, 5) + C(n(r), n(y + 1.5), 5, 5), ink), line('M' + n(l - 7) + ' ' + n(y - 3.5) + 'h14M' + n(r - 7) + ' ' + n(y - 3.5) + 'h14', 4, ink), fill(C(n(l + (k || 1.7)), n(y + 0.5), 1.4) + C(n(r + (k || 1.7)), n(y + 0.5), 1.4), ink === INK ? W : '#1D2233')]; };
+    var grit = function () { return [fill(R(n(x - 11), n(y + 10), 22, 11, 5), low), fill(R(n(x - 9), n(y + 12), 18, 7, 3), W), line('M' + n(x - 4) + ' ' + n(y + 12) + 'v7M' + n(x + 4) + ' ' + n(y + 12) + 'v7M' + n(x - 9) + ' ' + n(y + 15.5) + 'h18', 1.6, low)]; };
+    var squeeze = line('M' + n(l - 5) + ' ' + n(y - 5) + 'l9 5l-9 5M' + n(r + 5) + ' ' + n(y - 5) + 'l-9 5l9 5', 4.2, ink), tongue = fill('M' + n(x + 1) + ' ' + n(y + 16) + 'h9v5a4.500 4.500 0 0 1-9 0z', '#FF6F91'), o = function (a, c, dx) { return fill(C(n(x + (dx || 0)), n(y + 17), a, c), low); };
+    switch (mood) {
+      case 'blink': return [arcs(3)];
+      case 'think': return big(l, 4, 2.4, -3).concat(big(r, 4, 2.4, -3), [brow(l, -2, -3), brow(r, -7, -5), line('M' + n(x - 1) + ' ' + n(y + 17) + 'q4-3 9 0', 4, low)]);
+      case 'smug': return lids().concat([line('M' + n(x - 7) + ' ' + n(y + 14) + 'q9 6 15-4', 4, low)]);
+      case 'bored': return lids(-2).concat([line('M' + n(x - 6) + ' ' + n(y + 16) + 'h12', 4, low)]);
+      case 'angry': return eyes().concat([brow(l, -3, 5), brow(r, 5, -3), mouth(-8)]);
+      case 'pout': return [cheek('#FF2E63', 0.45)].concat(eyes(), [brow(l, 0, 4), brow(r, 4, 0), line('M' + n(x - 4) + ' ' + n(y + 16) + 'q4-6 8 0', 4, low)]);
+      case 'rage': return [cheek('#E01E2B', 0.55), squeeze, brow(l, -2, 5), brow(r, 5, -2)].concat(grit());
+      case 'ouch': return [squeeze].concat(grit());
+      case 'evil': return eyes(0.9).concat([brow(l, -3, 5), brow(r, 5, -3)], open(11, 11));
+      case 'focus': return eyes().concat([brow(l, 1, 4), brow(r, 4, 1), line('M' + n(x - 7) + ' ' + n(y + 15) + 'h13', 4, low), fill(C(n(x + 7), n(y + 17), 3.6, 4), '#FF6F91')]);
+      case 'cry': return eyes(0.95).concat([brow(l, 1, -4), brow(r, -4, 1), mouth(-9), tear(l - 3, y + 7), tear(r + 3, y + 9)]);
+      case 'sob': return [arcs(6), brow(l, 3, -1), brow(r, -1, 3), fill('M' + n(x - 11) + ' ' + n(y + 23) + 'c0-16 22-16 22 0q-11-5-22 0z', low), fill(C(n(x), n(y + 20), 5, 2.4), RED)];
+      case 'love': return [fill(heart(l, y, 1.05) + heart(r, y, 1.05), '#F0255E'), fill(C(n(l - 4), n(y - 4), 1.8) + C(n(r - 4), n(y - 4), 1.8), W)].concat(open(9, 9));
+      case 'starry': return [fill(poly(ngon(5, 11, 0, l, y, 5), 2) + poly(ngon(5, 11, 0, r, y, 5), 2), ink), fill(poly(ngon(5, 8, 0, l, y, 3.6), 1.500) + poly(ngon(5, 8, 0, r, y, 3.6), 1.500), '#FFD43B')].concat(open(11, 12));
+      case 'nervous': return eyes(0.9).concat([brow(l, 2, -3), brow(r, -3, 2), wave]);
+      case 'scared': return big(l, 2.6).concat(big(r, 2.6), [brow(l, -1, -5), brow(r, -5, -1), wave]);
+      case 'gasp': return big(l, 4.6).concat(big(r, 4.6), [o(6.5, 8), fill(C(n(x), n(y + 21), 3.8, 2.6), RED)]);
+      case 'cold': return eyes().concat([fill(C(n(l - 9), n(y + 11), 5.5, 3.6) + C(n(r + 9), n(y + 11), 5.5, 3.6), '#5CC4FF')], grit());
+      case 'shy': return [cheek('#FF2E63', 0.75), arcs(-8), line('M' + n(x - 4) + ' ' + n(y + 14) + 'q4 5 8 0', 4, low)];
+      case 'yum': return [line(arc(l, -10), 4.6, ink)].concat(eye(r), open(11, 10), [tongue]);
+      case 'cheeky': return eye(l).concat([line('M' + n(r + 5) + ' ' + n(y - 5) + 'l-9 5l9 5', 4.4, ink), mouth(7, 9), tongue]);
+      case 'sick': return [cheek('#5DBB4A', 0.8)].concat(lids(), [wave]);
+      case 'stun': return [cross(l)].concat(eye(r), [o(5, 6)]);
+      case 'yawn': return [arcs(5), o(7.5, 9), fill(C(n(x), n(y + 22), 4.4, 2.8), RED)];
+      case 'phew': return [arcs(5), o(3.6, 3, 2)];
+      case 'whistle': return big(l, 4, 0, -3.4).concat(big(r, 4, 0, -3.4), [o(3.2, 3.6, 5)]);
+      case 'yuck': return [squeeze, wave, tongue];
+      case 'laugh': return [arcs(-11)].concat(open(12, 13));
+      case 'lol': return [squeeze].concat(open(12, 14), [tear(l - 9, y + 1), tear(r + 9, y + 1)]);
+      case 'party': return [line(arc(l, -11), 4.6, ink)].concat(eye(r, 1.1), open(11, 12));
+      case 'happy': return [arcs(-11)].concat(open(9.5, 10));
+      case 'proud': return [arcs(5), brow(l, -4, -5), brow(r, -5, -4), mouth(9, 10)];
+      case 'cool': return [fill('M' + n(l - 11) + ' ' + n(y - 8) + 'H' + n(r + 11) + 'v5c0 9-3 13-10 13-8 0-11-5-' + n(b.g + 0.5) + '-13C' + n(x - 1) + ' ' + n(y + 5) + ' ' + n(l + 8) + ' ' + n(y + 10) + ' ' + n(l) + ' ' + n(y + 10) + 'c-8 0-11-4-11-13z', '#15151F'), line('M' + n(l - 5) + ' ' + n(y - 3) + 'l7 0M' + n(r - 4) + ' ' + n(y - 3) + 'l7 0', 2.6, W, 0.75), line('M' + n(x - 7) + ' ' + n(y + 16) + 'q9 6 15-4', 4, low)];
+      case 'sleep': return [arcs(5), o(3, 2.4)];
+      case 'dizzy': return [cross(l), cross(r), wave];
+      case 'wink': return eye(l).concat([line(arc(r, -8), 4.6, ink), mouth(8, 9)]);
+      case 'smile': return eyes().concat([mouth(9)]);
+      case 'sad': return eyes().concat([brow(l, 2, -3), brow(r, -3, 2), mouth(-7)]);
+      case 'wow': return eyes(1.18).concat([o(4.8, 6)]);
+    }
+    return eyes().concat([mouth(4, 4.5)]);
   }
 
   // ---------- ilustraciones de los juegos ----------
@@ -297,9 +325,10 @@
 
   // ---------- salida SVG ----------
   var VAR = { k: 'var(--k)', a: 'var(--a)', p: 'var(--p)', g: 'var(--g)' };
-  function markup(layers) {
+  function markup(layers, tone) {
     return layers.map(function (l) {
-      return '<path d="' + l.d + '" style="' + (l.f ? 'fill:' + (VAR[l.f] || l.f) : 'fill:none;stroke:' + (VAR[l.s] || l.s) + ';stroke-width:' + l.w + ';stroke-linecap:round;stroke-linejoin:round') + (l.o ? ';opacity:' + l.o : '') + '"/>';
+      var c = l.f || l.s; c = tone && tone[c] || VAR[c] || c;
+      return '<path d="' + l.d + '"' + (tone && l.f && (l.f === 'b' || l.f === 'd') ? ' class="b' + (l.f === 'b' ? 'd' : 's') + '" fill="' + c + '"' : ' style="' + (l.f ? 'fill:' + c : 'fill:none;stroke:' + c + ';stroke-width:' + l.w + ';stroke-linecap:round;stroke-linejoin:round') + (l.o ? ';opacity:' + l.o : '') + '"') + '/>';
     }).join('');
   }
   // innerHTML solo recibe dibujos de este archivo y colores de la paleta: nunca texto de los jugadores.
@@ -310,47 +339,113 @@
   /** El mismo color, más hondo: es el canto que da volumen a cada personaje. */
   var deeps = {};
   function deep(c) { if (!deeps[c]) { var v = parseInt(safe(c).slice(1), 16), f = function (s) { return Math.round(((v >> s) & 255) * 0.76); }; deeps[c] = 'rgb(' + f(16) + ',' + f(8) + ',' + f(0) + ')'; } return deeps[c]; }
-  var LID = 'translate(3.5 0) scale(.93)';
-  function blush(b, x, y) { return fill(C(n(x - b.g - 10), n(y + 11), 5.500, 3.600) + C(n(x + b.g + 10), n(y + 11), 5.500, 3.600), '#FF5D7A', 0.32); }
-  function hat(p, b) {
-    if (p.hat === 'crown') return '<g class="hat" transform="translate(27 ' + (b.t - 33) + ') scale(.46)">' + markup(D.crown) + '</g>';
+  /** Y más claro: el brillo que le entra por arriba. */
+  var lites = {};
+  function lite(c, k) { var id = c + (k || 0.38); if (!lites[id]) { var v = parseInt(safe(c).slice(1), 16), f = function (s) { var q = (v >> s) & 255; return Math.round(q + (255 - q) * (k || 0.38)); }; lites[id] = 'rgb(' + f(16) + ',' + f(8) + ',' + f(0) + ')'; } return lites[id]; }
+  function tones(c) { return { b: safe(c), d: deep(c), l: lite(c), ll: lite(c, 0.72) }; }
+  // Volumen sin degradados: canto oscuro, brillo y cuerpo, tres copias de la misma silueta.
+  var LID = 'translate(3.5 0) scale(.93)', RIM = 'translate(6.6 3) scale(.89)';
+  function blush(b) { return fill(C(n(50 - b.g - 10), n(b.y + 11), 5.500, 3.600) + C(n(50 + b.g + 10), n(b.y + 11), 5.500, 3.600), '#FF5D7A', 0.32); }
+
+  // ---------- personajes vivos: respiran, miran, gesticulan y cambian de humor ----------
+  var WEAR = [null], SKIN = [null], uid = 0;
+  var feels = {}, ROSY = { happy: 1, smile: 1, wow: 1, laugh: 1, love: 1, party: 1, proud: 1, starry: 1, wink: 1, cheeky: 1, lol: 1 }, FIXED = { sleep: 1, dizzy: 1 };
+  function face(b, mood, look) { return markup((ROSY[mood] ? [blush(b)] : []).concat(faceLayers(b, mood, look))); }
+  var some = function (l) { return l[Math.floor(Math.random() * l.length)]; };
+  /** Dónde van las manos con cada humor: arriba, a la cara, en jarras, a la barbilla… */
+  var POSE = {
+    happy: 'up', laugh: 'up', starry: 'up', party: 'up', lol: 'belly', love: 'cheeks', shy: 'cheeks', gasp: 'cheeks', scared: 'cheeks', sob: 'cheeks', angry: 'fists', rage: 'fists', evil: 'rub', focus: 'fists', smug: 'hips', proud: 'hips', cool: 'hips', pout: 'hips',
+    yuck: 'mouth', sick: 'mouth', yawn: 'mouth', think: 'chin', wink: 'wave', cheeky: 'wave', cold: 'hug', nervous: 'rub', wow: 'half', ouch: 'head', stun: 'head', dizzy: 'half', phew: 'brow', yum: 'belly',
+  };
+  function pose(b, mood) {
+    var w = b.w || 42, k = POSE[mood], y = b.h || 74, f = b.g + 13, my = b.y + 19, rest = [50 - w, y, 50 + w, y];
+    switch (k) {
+      case 'up': return [46 - w, y - 42, 54 + w, y - 42]; case 'half': return [46 - w, y - 20, 54 + w, y - 20]; case 'wave': return [50 - w, y, 53 + w, y - 44];
+      case 'cheeks': return [50 - f, my, 50 + f, my]; case 'fists': return [47 - w, y - 8, 53 + w, y - 8]; case 'hips': return [54 - w, y + 4, 46 + w, y + 4];
+      case 'mouth': return [50 - w, y, 53, b.y + 21]; case 'chin': return [50 - w, y, 60, b.y + 27]; case 'rub': return [43, b.y + 30, 57, b.y + 32]; case 'belly': return [38, b.y + 32, 62, b.y + 32];
+      case 'hug': return [35, b.y + 28, 65, b.y + 28]; case 'head': return [50 - f, b.y - 14, 50 + w, y]; case 'brow': return [50 - w, y, 50 + b.g, b.y - 13];
+    }
+    return rest;
+  }
+  function hands(p, b, mood) {
+    var q = pose(b, mood), one = function (x, y, s) { return '<g class="w-hd w-h' + s + '" style="transform:translate(' + n(x) + 'px,' + n(y) + 'px)"><g><path class="bs" d="' + C(0, 0, 8.8) + '" fill="' + deep(p.color) + '"/><path class="bd" d="' + C(0.3, -0.5, 7) + '" fill="' + safe(p.color) + '"/></g></g>'; };
+    return one(q[0], q[1], 'l') + one(q[2], q[3], 'r');
+  }
+  /** Lo que flota alrededor: corazones, humo, lágrimas, zetas… Se anima desde css/who.css. */
+  var HEART = 'M0 9c-7-5-9.500-8-9.500-12a5 5 0 0 1 9.500-2 5 5 0 0 1 9.500 2c0 4-2.500 7-9.500 12z', DROP = 'M0-7c3 5 5 7 5 10a5 5 0 0 1-10 0c0-3 2-5 5-10z', TWINK = 'M0-9Q1.500-1.500 9 0Q1.500 1.500 0 9Q-1.500 1.500-9 0Q-1.500-1.500 0-9z', NOTE = 'M-3 6V-8l9-2v13', CLOUD = C(-9, 1, 7) + C(0, -4, 9) + C(9, 1, 7) + R(-13, 0, 26, 8, 4);
+  function bit(x, y, k, cls, l, i) { return '<g transform="translate(' + n(x) + ' ' + n(y) + ') scale(' + k + ')"><g class="w-' + cls + '"' + (i ? ' style="animation-delay:-' + i + 's"' : '') + '>' + markup(l) + '</g></g>'; }
+  function aura(b, mood) {
+    var y = b.y, l = 50 - b.g, r = 50 + b.g, t = b.t, star = function (c) { return [fill(poly(ngon(5, 8, 0, 0.001, 0.001, 3.6), 1.500), c)]; }, h = [fill(HEART, '#FF2E63')], s = [fill(TWINK, '#FFD43B')], w = [fill(DROP, '#4DB5FF')];
+    switch (mood) {
+      case 'love': return bit(92, 14, 1, 'fl', h) + bit(6, 24, 0.75, 'fl', h, 0.7) + bit(74, -4, 0.6, 'fl', h, 1.2);
+      case 'shy': return bit(88, 12, 0.85, 'fl', h);
+      case 'sob': return bit(l - 2, y + 20, 1, 'st', [fill(R(-3.4, -14, 6.8, 40, 3.4), '#4DB5FF'), fill(R(-1, -10, 2, 30, 1), '#CBEAFF')]) + bit(r + 2, y + 20, 1, 'st', [fill(R(-3.4, -14, 6.8, 40, 3.4), '#4DB5FF'), fill(R(-1, -10, 2, 30, 1), '#CBEAFF')], 0.3);
+      case 'cry': return bit(l - 3, y + 22, 0.7, 'fa', w) + bit(r + 3, y + 24, 0.7, 'fa', w, 0.6);
+      case 'sad': return bit(50, t - 14, 1.3, 'bo', [fill(CLOUD, '#7F8AA3')]) + bit(42, t + 2, 0.45, 'fa', w) + bit(56, t + 2, 0.45, 'fa', w, 0.5);
+      case 'rage': return bit(4, 20, 1, 'pu', [fill(CLOUD, '#FFFFFF')]) + bit(96, 20, 1, 'pu', [fill(CLOUD, '#FFFFFF')], 0.4) + bit(r + 12, y - 22, 1, 'be', [line('M-7-2Q-2-2-2-7M2-7Q2-2 7-2M7 2Q2 2 2 7M-2 7Q-2 2-7 2', 2.8, '#E01E2B')]);
+      case 'angry': return bit(r + 13, y - 22, 0.9, 'be', [line('M-7-2Q-2-2-2-7M2-7Q2-2 7-2M7 2Q2 2 2 7M-2 7Q-2 2-7 2', 2.8, '#E01E2B')]);
+      case 'nervous': case 'phew': return bit(r + 15, y - 14, 0.8, 'fa', w);
+      case 'scared': return bit(l - 15, y - 14, 0.7, 'fa', w) + bit(r + 15, y - 14, 0.7, 'fa', w, 0.5);
+      case 'dizzy': case 'stun': return '<g transform="translate(50 ' + n(t - 2) + ') scale(1 .34)"><g class="w-or"><g transform="translate(0 -34)">' + markup(star('#FFC91F')) + '</g><g transform="translate(30 17)">' + markup(star('#FFC91F')) + '</g><g transform="translate(-30 17)">' + markup(star('#FFC91F')) + '</g></g></g>';
+      case 'starry': case 'proud': return bit(90, 10, 1.1, 'tw', s) + bit(8, 20, 0.8, 'tw', s, 0.5) + bit(97, 40, 0.6, 'tw', s, 0.9);
+      case 'party': return [['#FF5D5D', 2, 8], ['#4C9BFF', 22, -8], ['#2FBF71', 78, -8], ['#A583FF', 98, 8], ['#FF83C0', 104, 36]].map(function (q, i) { return bit(q[1], q[2], 1, 'co', [fill(i % 2 ? R(-4, -2, 8, 4, 1) : C(0, 0, 3), q[0])], i * 0.23); }).join('');
+      case 'sleep': case 'yawn': return bit(84, 14, 1, 'fl', [line('M-5-5h10l-10 10h10', 3.4, 'k')]) + bit(96, -2, 0.65, 'fl', [line('M-5-5h10l-10 10h10', 3.8, 'k')], 1);
+      case 'think': return bit(80, 6, 0.5, 'be', [fill(C(0, 0, 6), '#FFFFFF')]) + bit(92, -8, 1, 'be', [fill(C(0, 0, 12), '#FFFFFF'), fill(C(-5, 0, 1.900) + C(0, 0, 1.900) + C(5, 0, 1.900), INK)], 0.3);
+      case 'whistle': return bit(88, 22, 1, 'fl', [line(NOTE, 3, 'k'), fill(C(-6, 6, 3.6, 3) + C(3, 3, 3.6, 3), 'k')]) + bit(100, 4, 0.7, 'fl', [line(NOTE, 3, 'k'), fill(C(-6, 6, 3.6, 3) + C(3, 3, 3.6, 3), 'k')], 0.8);
+      case 'cold': return bit(92, 14, 0.9, 'fa', [line('M0-8V8M-7-4L7 4M-7 4L7-4', 2.6, '#9ADBFF')]) + bit(6, 10, 0.7, 'fa', [line('M0-8V8M-7-4L7 4M-7 4L7-4', 2.6, '#9ADBFF')], 0.6);
+      case 'sick': return bit(88, 18, 0.7, 'fl', [fill(CLOUD, '#8CCB5E')]) + bit(10, 14, 0.5, 'fl', [fill(CLOUD, '#8CCB5E')], 0.8);
+      case 'cool': return bit(r + 9, y - 8, 0.8, 'tw', [fill(TWINK, '#FFFFFF')]);
+      case 'gasp': return bit(90, 4, 1, 'be', [line('M0-9V1M0 7V7.100', 4.6, '#FF2E63')]);
+    }
     return '';
   }
-  // ---------- personajes vivos: respiran, miran, gesticulan y cambian de humor ----------
-  var feels = {}, ROSY = { happy: 1, smile: 1, wow: 1, laugh: 1, love: 1 }, FIXED = { sleep: 1, dizzy: 1 };
-  function face(b, mood, look) { return markup((ROSY[mood] ? [blush(b, 50, b.y)] : []).concat(faceLayers(b, mood, look))); }
   /** Lo que siente ahora alguien por algo que le acaba de pasar; caduca solo. */
   function felt(id) { var f = id && feels[id]; return f && f.till > Date.now() ? f : null; }
   function wear(e, mood) {
-    var w = e.who; if (w.on === mood) return; e.classList.remove(w.on); e.classList.add(mood); w.on = mood; w.ey.innerHTML = face(w.b, mood, w.look);
+    var w = e.who, q; if (w.on === mood) return; e.classList.remove('m-' + w.on, 'p-' + (POSE[w.on] || 'rest')); e.classList.add('m-' + mood, 'p-' + (POSE[mood] || 'rest')); w.on = mood; w.ey.innerHTML = face(w.b, mood, w.look); w.au.innerHTML = aura(w.b, mood);
+    q = pose(w.b, mood); w.hl.style.transform = 'translate(' + n(q[0]) + 'px,' + n(q[1]) + 'px)'; w.hr.style.transform = 'translate(' + n(q[2]) + 'px,' + n(q[3]) + 'px)';
     if (w.ey.animate) w.ey.animate([{ transform: 'scaleY(.1)' }, { transform: 'scaleY(1.12)' }, { transform: 'none' }], { duration: 240, easing: 'ease-out' });
   }
+  // La misma alegría no se vive siempre igual: cada humor tiene parientes.
+  var VARY = { happy: ['happy', 'party', 'starry', 'laugh'], cry: ['cry', 'sob', 'sad'], laugh: ['laugh', 'lol', 'cheeky'], wow: ['wow', 'gasp'], smug: ['smug', 'cool', 'proud'], angry: ['angry', 'rage', 'pout'], nervous: ['nervous', 'scared'], love: ['love', 'starry'] };
   function feel(id, mood, ms) {
-    feels[id] = { mood: mood, till: Date.now() + (ms || 2600) };
+    mood = VARY[mood] ? some(VARY[mood]) : mood; feels[id] = { mood: mood, till: Date.now() + (ms || 2600) };
     alive(function (e) { if (e.who.p.id === id && !FIXED[e.who.mood]) { e.who.till = feels[id].till; wear(e, mood); } });
   }
   function alive(fn) { Array.prototype.forEach.call(document.querySelectorAll('.who'), function (e) { if (e.who && !e.who.still) fn(e); }); }
-  var QUIRKS = { idle: ['smile', 'wink', 'think', 'yawn', 'wow'], smile: ['laugh', 'wink', 'wow', 'happy'], happy: ['laugh', 'wink', 'smile'], smug: ['wink', 'laugh', 'evil'], sad: ['cry', 'angry', 'think', 'yawn'], think: ['nervous', 'wow', 'idle'], wow: ['nervous', 'smile'] };
-  var MOVES = [[{ transform: 'none' }, { transform: 'rotate(-9deg)' }, { transform: 'rotate(7deg)' }, { transform: 'none' }], [{ transform: 'none' }, { transform: 'scale(1.1,.86)' }, { transform: 'translateY(-13%) scale(.94,1.08)' }, { transform: 'scale(1.06,.94)' }, { transform: 'none' }], [{ transform: 'none' }, { transform: 'translateX(-5%) rotate(-5deg)' }, { transform: 'translateX(5%) rotate(5deg)' }, { transform: 'none' }]];
+  var QUIRKS = { idle: ['smile', 'wink', 'think', 'yawn', 'wow', 'whistle', 'bored', 'cheeky'], smile: ['laugh', 'wink', 'wow', 'happy', 'cheeky', 'proud'], happy: ['laugh', 'wink', 'party', 'starry', 'cheeky', 'lol'], smug: ['wink', 'laugh', 'evil', 'cool', 'proud'], sad: ['cry', 'angry', 'think', 'pout', 'sob', 'bored'], think: ['nervous', 'wow', 'focus', 'whistle'], wow: ['nervous', 'smile', 'gasp'] };
+  var MOVES = [[{ transform: 'none' }, { transform: 'rotate(-9deg)' }, { transform: 'rotate(7deg)' }, { transform: 'none' }], [{ transform: 'none' }, { transform: 'scale(1.1,.86)' }, { transform: 'translateY(-13%) scale(.94,1.08)' }, { transform: 'scale(1.06,.94)' }, { transform: 'none' }], [{ transform: 'none' }, { transform: 'translateX(-5%) rotate(-5deg)' }, { transform: 'translateX(5%) rotate(5deg)' }, { transform: 'none' }], [{ transform: 'none' }, { transform: 'scale(1.06,.9)' }, { transform: 'translateY(-7%)' }, { transform: 'scale(1.06,.9)' }, { transform: 'translateY(-7%)' }, { transform: 'none' }]];
   setInterval(function () {
     if (document.hidden) return; var now = Date.now(), rnd = Math.random;
     alive(function (e) {
       var w = e.who, r, q = QUIRKS[w.mood]; if (w.till && now > w.till) { w.till = 0; wear(e, w.mood); }
       if (now < w.next) return; w.next = now + 900 + rnd() * 2600; if (FIXED[w.on]) return; r = rnd();
       if (r < 0.45 && !w.look && !e.closest('.knob')) w.fc.style.transform = rnd() < 0.3 ? 'none' : 'translate(' + (rnd() * 14 - 7) + 'px,' + (rnd() * 8 - 4) + 'px)';
-      else if (r < 0.75 && q && !w.till) { w.till = now + 900 + rnd() * 900; wear(e, q[Math.floor(rnd() * q.length)]); }
-      else if (r < 0.92 && w.svg.animate) w.svg.animate(MOVES[Math.floor(rnd() * MOVES.length)], { duration: 620, easing: 'ease-in-out' });
+      // Cada personaje tiene su carácter: la mitad de las veces tira a lo suyo.
+      else if (r < 0.75 && q && !w.till) { w.till = now + 1100 + rnd() * 1100; wear(e, w.b.m && w.mood !== 'sad' && rnd() < 0.5 ? some(w.b.m) : some(q)); }
+      else if (r < 0.92 && w.svg.animate) w.svg.animate(some(MOVES), { duration: 620, easing: 'ease-in-out' });
     });
   }, 220);
   function who(p, mood, cls, look) {
     mood = mood || 'idle'; var still = /still/.test(cls || ''), f = !still && !FIXED[mood] && felt(p.id), b = body(p.avatar), on = f ? f.mood : mood, e = figure(p, b, on, cls, look);
-    e.who = { p: p, b: b, mood: mood, on: on, look: look, still: still, till: f ? f.till : 0, next: Date.now() + Math.random() * 2400, svg: e.firstChild, fc: e.querySelector('.fc'), ey: e.querySelector('.ey') };
+    e.who = { p: p, b: b, mood: mood, on: on, look: look, still: still, till: f ? f.till : 0, next: Date.now() + Math.random() * 2400, svg: e.firstChild, fc: e.querySelector('.fc'), ey: e.querySelector('.ey'), au: e.querySelector('.w-au'), hl: e.querySelector('.w-hl'), hr: e.querySelector('.w-hr') };
     // Aunque la pantalla se rehaga, la respiración sigue por donde iba.
     if (!still) { e.who.svg.style.animationDelay = -((Date.now() + p.avatar * 370) % 2600) + 'ms'; e.who.ey.style.animationDelay = -((Date.now() + p.avatar * 1130) % 4700) + 'ms'; }
     return e;
   }
+  /** Sitio y tamaño de lo que se lleva puesto: en la cabeza, en los ojos o al cuello. */
+  function place(b, a) { return a.on === 'eyes' ? [50, b.y, b.g / 13] : a.on === 'neck' ? [50, Math.min(92, b.y + 38), 1] : a.on === 'ears' ? [50, b.y, (b.w || 42) / 42] : [50, b.t + 3, b.hat || 1]; }
+  function garb(p, b, front) {
+    if (p.hat === 'crown') return front ? '<g class="hat" transform="translate(27 ' + (b.t - 33) + ') scale(.46)">' + markup(D.crown) + '</g>' : '';
+    var a = WEAR[p.wear]; if (!a || !!a.back === front) return ''; var q = place(b, a); return '<g class="hat" transform="translate(' + q[0] + ' ' + n(q[1]) + ') scale(' + n(q[2]) + ')">' + markup(a.l, tones(p.color)) + '</g>';
+  }
   function figure(p, b, mood, cls, look) {
-    return wrap('who ' + (mood || 'idle') + ' ' + (cls || ''), '<path class="bs" d="' + b.d + '" fill="' + deep(p.color) + '"/><path class="bd" d="' + b.d + '" transform="' + LID + '" fill="' + safe(p.color) + '"/><g class="fc"><g class="ey">' + face(b, mood, look) + '</g></g>' + hat(p, b));
+    var c = tones(p.color), skin = SKIN[p.skin], inner = (b.in || []).concat(skin ? skin.l : []), id = 'av' + (++uid), rim = skin && skin.rim;
+    return wrap('who m-' + (mood || 'idle') + ' p-' + (POSE[mood] || 'rest') + ' ' + (cls || ''),
+      '<path class="bs w-ft" d="' + C(50 - (b.f || 15), b.b || 94, 9, 5.500) + C(50 + (b.f || 15), b.b || 94, 9, 5.500) + '" fill="' + c.d + '"/>' + garb(p, b, false) + (b.back ? '<g class="w-bk">' + markup(b.back, c) + '</g>' : '') +
+      '<path class="bs" d="' + b.d + '" fill="' + (rim || c.d) + '"/><path d="' + b.d + '" transform="' + LID + '" fill="' + c.l + '"/><path class="bd" d="' + b.d + '" transform="' + RIM + '" fill="' + c.b + '"/>' +
+      (inner.length ? '<clipPath id="' + id + '"><path d="' + b.d + '" transform="' + LID + '"/></clipPath><g clip-path="url(#' + id + ')">' + markup(inner, c) + '</g>' : '') + (b.front ? markup(b.front, c) : '') +
+      '<g class="fc"><g class="ey">' + face(b, mood, look) + '</g></g>' + garb(p, b, true) + hands(p, b, mood) + '<g class="w-au">' + aura(b, mood) + '</g>');
   }
 
   /** Rayos de fiesta para las pantallas a todo color. */
@@ -369,18 +464,32 @@
   }
   function at(c, x, y, size, rot, sx, fn) { c.save(); c.translate(x, y); if (rot) c.rotate(rot); c.scale(size / 100 * (sx || 1), size / 100 / (sx || 1)); c.translate(-50, -50); fn(); c.restore(); }
   function paint(c, name, x, y, size, rot, tone) { at(c, x, y, size, rot, 1, function () { lay(c, D[name], tone); }); }
-  var FACES = {};
+  var TONES = {}, STAMPS = {}, stamped = 0, X0 = -40, Y0 = -75, SW = 180, SH = 195; // lo que asoma: orejas, alas, sombreros
+  /** El cuerpo se pinta una vez y se estampa: con diez personajes vestidos, una tele modesta no llega a repintarlos en cada fotograma. */
+  function stampOf(key, size, draw) {
+    var k = Math.max(2, Math.ceil(size / 20)) / 5, px = SW * SH * k * k, id = key + '|' + k, e = STAMPS[id]; if (e) return e;
+    if ((stamped += px) > 9e6) { STAMPS = {}; stamped = px; } // tope de memoria: unos 36 MB
+    e = document.createElement('canvas'); e.width = Math.ceil(SW * k); e.height = Math.ceil(SH * k); var x = e.getContext('2d'); x.scale(k, k); x.translate(-X0, -Y0); draw(x); return (STAMPS[id] = e);
+  }
+  function put(c, x, y, k, fn) { c.save(); c.translate(x, y); c.scale(k, k); fn(); c.restore(); }
+  function hull(c, p, b, tone, skin, a, q) {
+    var d = path(b.d); if (a && a.back) put(c, q[0], q[1], q[2], function () { lay(c, a.l, tone); }); if (b.back) lay(c, b.back, tone);
+    c.fillStyle = skin && skin.rim || tone.d; c.fill(d);
+    put(c, 3.5, 0, 0.93, function () { c.fillStyle = tone.l; c.fill(d); }); put(c, 6.6, 3, 0.89, function () { c.fillStyle = tone.b; c.fill(d); });
+    if (b.in || skin) { c.save(); c.translate(3.5, 0); c.scale(0.93, 0.93); c.clip(d); c.scale(1 / 0.93, 1 / 0.93); c.translate(-3.5, 0); if (b.in) lay(c, b.in, tone); if (skin) lay(c, skin.l, tone); c.restore(); }
+    if (b.front) lay(c, b.front, tone);
+  }
   function paintWho(c, p, x, y, size, o) {
-    o = o || {}; var b = body(p.avatar), t = Date.now() + p.avatar * 1370, f = felt(p.id), mood = FIXED[o.mood] ? o.mood : f ? f.mood : o.mood || '', turn = Math.floor(t / 1700);
-    if (!mood && turn * 7 % 5 === 1) mood = QUIRKS.idle[turn % 3]; if ((!mood || mood === 'wow') && t % 3900 < 130) mood = 'blink';
+    o = o || {}; var b = body(p.avatar), t = Date.now() + p.avatar * 1370, f = felt(p.id), mood = FIXED[o.mood] ? o.mood : f ? f.mood : o.mood || '', turn = Math.floor(t / 1700), tone = TONES[p.color] || (TONES[p.color] = tones(p.color)), skin = SKIN[p.skin], m = c.getTransform ? c.getTransform() : null, real = Math.min(700, size * (m ? Math.hypot(m.a, m.b) : 2)), crown = p.hat === 'crown', a = !crown && WEAR[p.wear], q = a && place(b, a);
+    if (!mood && turn * 7 % 5 === 1) mood = (b.m || QUIRKS.idle)[turn % 3]; if ((!mood || mood === 'wow') && t % 3900 < 130) mood = 'blink';
     at(c, x, y, size, o.rot, (o.squash || 1) * (1 + Math.sin(t / 330) * 0.022), function () {
       if (o.ring) { c.strokeStyle = o.ring; c.lineWidth = 16; c.lineJoin = 'round'; c.stroke(path(b.d)); }
-      c.fillStyle = deep(p.color); c.fill(path(b.d));
-      c.save(); c.translate(3.5, 0); c.scale(0.93, 0.93); c.fillStyle = p.color; c.fill(path(b.d)); c.restore();
-      // La mirada se redondea para no crear infinitas rutas en caché.
-      var lx = o.look ? Math.round(o.look[0] * 3) / 3 : 0, ly = o.look ? Math.round(o.look[1] * 3) / 3 : 0, k = p.avatar + mood + lx + ',' + ly;
-      lay(c, FACES[k] || (FACES[k] = faceLayers(b, mood, [lx, ly])));
-      if (p.hat === 'crown') { c.save(); c.translate(27, b.t - 33); c.scale(0.46, 0.46); lay(c, D.crown); c.restore(); }
+      // La mirada se redondea: así una misma cara se estampa muchas veces.
+      var lx = o.look ? Math.round(o.look[0] * 2) / 2 : 0, ly = o.look ? Math.round(o.look[1] * 2) / 2 : 0;
+      c.drawImage(stampOf([p.avatar, p.color, p.skin || 0, crown ? 'c' : p.wear || 0, mood, lx, ly].join(), real, function (w) {
+        hull(w, p, b, tone, skin, a, q); lay(w, faceLayers(b, mood, [lx, ly]));
+        if (crown) put(w, 27, b.t - 33, 0.46, function () { lay(w, D.crown); }); else if (a && !a.back) put(w, q[0], q[1], q[2], function () { lay(w, a.l, tone); });
+      }), X0, Y0, SW, SH);
     });
   }
   /** Mancha irrepetible: cada golpe deja una distinta, con canto oscuro, brillo, goterones y salpicaduras. */
@@ -400,7 +509,7 @@
     var top = kind === 'hen' ? [dot(50, 50, 15, '#E89A00'), dot(49, 48, 14, '#FFC91F'), line('M41 45q2-6 8-7', 3.5, '#fff')] : kind === 'tomato' ? [fill(C(44, 52, 1.7, 2.5) + C(57, 45, 1.5, 2.3) + C(58, 60, 1.8, 2.6), '#FFC58A'), line('M34 40q3-10 13-12', 4, c[2])] : kind === 'pie' ? [dot(60, 40, 7, '#F0483E'), line('M57 37q2-3 5-2', 2, '#fff'), fill(R(34, 56, 12, 5, 2) + R(48, 64, 9, 5, 2), '#D98E4A')] : [line('M34 40q3-10 13-12', 4.5, c[2]), dot(36, 48, 2.6, c[2])];
     return wrap('art stain ' + (cls || ''), svg + markup(top));
   }
-  /** Qué cara se le queda a quien le cae cada cosa. */
-  var REACT = { tomato: 'angry', pie: 'yum', slipper: 'stun', hen: 'wow', sardine: 'sick', bucket: 'cold', kiss: 'shy', rose: 'love' };
-  window.ART = { react: function (id, k, many) { feel(id, many && k !== 'kiss' && k !== 'rose' ? 'cry' : REACT[k] || 'yuck', 3400); }, feel: feel, blot: blot, INK: INK, SHAPES: BODIES.length, icon: icon, who: who, paint: paint, paintWho: paintWho, deep: deep, rays: rays, shape: shape, names: Object.keys(D), path: path, body: body };
+  /** Qué cara se le queda a quien le cae cada cosa. Con varias opciones, cada vez reacciona de una manera. */
+  var REACT = { tomato: ['angry', 'rage', 'ouch', 'pout'], pie: ['yum', 'cheeky', 'yuck'], slipper: ['stun', 'ouch', 'dizzy'], hen: ['wow', 'scared', 'gasp'], sardine: ['sick', 'yuck'], bucket: ['cold', 'gasp'], kiss: ['shy', 'love'], rose: ['love', 'starry', 'shy'] };
+  window.ART = { react: function (id, k, many) { feel(id, many && k !== 'kiss' && k !== 'rose' ? some(['cry', 'sob', 'rage']) : some(REACT[k] || ['yuck']), 3400); }, feel: feel, blot: blot, INK: INK, get SHAPES() { return BODIES.length; }, BODIES: BODIES, WEAR: WEAR, SKIN: SKIN, kit: { n: n, C: C, R: R, poly: poly, ngon: ngon, wavy: wavy, line: line, fill: fill }, icon: icon, who: who, paint: paint, paintWho: paintWho, deep: deep, rays: rays, shape: shape, names: Object.keys(D), path: path, body: body };
 })();

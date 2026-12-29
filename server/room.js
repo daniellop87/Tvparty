@@ -8,10 +8,11 @@ import { addClip, clips, dropClip } from './songs.js';
 import { randomBytes, randomInt } from 'node:crypto';
 import { GAMES, byId, NEW, EASY } from './games/index.js';
 import { BAG, ITEMS, give, use } from './items.js';
-import { ACCENT, COLORS, SHAPES, THROWS } from './palette.js';
+import { ACCENT, COLORS, THROWS } from './palette.js';
 import { MODES, fits, groups, lineup, verdict } from './modes.js';
 import { Stage, Abort, shuffle } from './stage.js';
 import { pack } from './pack.js';
+import { CLOSET, FREE, Profiles, opened, outfit } from './closet.js';
 
 export const MAX_PLAYERS = 10;
 const MAX_ROOMS = 100;
@@ -27,6 +28,7 @@ export class Hub {
   constructor({ speed, voice = null, settings = null }) { this.settings = settings; this.brake = new Brake(20, 10 * 60000); this.rooms = new Map(); this.speed = speed; this.voice = voice;
     // Lo que ya ha dicho el presentador, para no repetirse aunque se reinicie el servidor.
     this.told = new Map(); this.diary = voice && path.join(AUDIO_DIR, '.dichas.json');
+    this.profiles = new Profiles(voice && path.join(AUDIO_DIR, '.vestuario.json'));
     this.records = new Map(); this.shelf = voice && path.join(AUDIO_DIR, '.marcas.json');
     if (this.shelf) try { this.records = new Map(Object.entries(JSON.parse(fs.readFileSync(this.shelf, 'utf8')))); } catch { /* todavía no hay marcas */ }
     if (this.diary) try { this.told = new Map(Object.entries(JSON.parse(fs.readFileSync(this.diary, 'utf8')))); } catch { /* la primera vez no está */ }
@@ -109,25 +111,24 @@ class Room {
     let p = m.token && this.players.find((x) => x.token === m.token);
     if (!p && m.resume) return conn.send({ t: 'err', code: 'token', m: 'Tu sesión ha caducado. Vuelve a entrar.' });
     const name = clean(m.name, 12);
-    const avatar = Number.isInteger(m.avatar) && m.avatar >= 0 && m.avatar < SHAPES ? m.avatar : randomInt(SHAPES);
     if (!p) {
       if (!name) return conn.send({ t: 'err', m: 'Escribe tu nombre.' });
       if (this.here.length >= MAX_PLAYERS) return conn.send({ t: 'err', m: `La sala está llena (${MAX_PLAYERS} jugadores).` });
       const used = this.players.map((x) => x.color);
       p = {
         id: 'p' + ++this.seq, token: token(), color: COLORS.find((c) => !used.includes(c)) || COLORS[this.seq % COLORS.length],
-        stars: 0, view: null, gone: false,
+        stars: 0, view: null, gone: false, key: typeof m.key === 'string' && /^[a-f0-9]{32}$/.test(m.key) ? m.key : null, prof: this.hub.profiles.get(m.key),
       };
       this.players.push(p);
       if (this.phase === 'game') p.view = { type: 'wait', title: '¡Ya estás dentro!', sub: 'Entrarás en el próximo juego.' };
       if (this.phase === 'final') p.view = { type: 'final' };
     } else if (p.conn) { p.conn.room = null; p.conn.send({ t: 'replaced' }); }
-    if (name && !m.resume) { p.name = this.uniqueName(name, p); p.avatar = avatar; }
+    if (name && !m.resume) { p.name = this.uniqueName(name, p); Object.assign(p, outfit(p.prof, m, { avatar: p.avatar ?? randomInt(FREE) })); }
     p.gone = false; p.conn = conn; p.connected = true;
     conn.room = this; conn.player = p;
     if (this.phase === 'lobby' && !p.met) { p.met = true; this.host.join(p); }
-    conn.send({ t: 'joined', id: p.id, token: p.token, code: this.code, games: CATALOG });
-    this.sync();
+    conn.send({ t: 'joined', id: p.id, token: p.token, code: this.code, games: CATALOG, closet: CLOSET });
+    this.sync(); this.wardrobe(p);
     this.bag(p); if (p.view) conn.send({ t: 'view', v: pack(p.view) });
     this.stage?.presence();
   }
@@ -165,11 +166,26 @@ class Room {
     if (m.t === 'throw' && p) return this.throwAt(p, m);
     if (m.t === 'use' && p) return this.useItem(p, m);
     if (m.t === 'side' && p) return this.takeSide(p, m.v);
+    if (m.t === 'dress' && p) { if (this.phase !== 'game') { Object.assign(p, outfit(p.prof, m, p)); this.sync(); } return; }
     if (m.t === 'mate' && p) return this.takeMate(p, m.id);
     if (m.t === 'sense' && p) { p.sense = !!m.v; return; } // su móvil tiene sensores y los deja usar
     if (m.t === 'leave' && p) return this.remove(p);
     if (m.t === 'clips' && p && p === this.vip) return this.clips(p, m);
     if (m.t === 'cmd' && (conn.tv || p === this.vip)) this.command(m, conn);
+  }
+
+  // ---------- vestuario ----------
+  /** Lo que lleva ganado, solo a su móvil. */
+  wardrobe(p, got) { const { points, games, wins, last, thrown, streak } = p.prof; p.conn?.send({ t: 'closet', points, games, wins, last, thrown, streak, open: opened(p.prof), got }); }
+  /** Al acabar, los puntos se suman a los de siempre: en su móvil sale el premio y en la tele se enseña a todo el mundo. */
+  credit(stage, ranking) {
+    const news = [], low = ranking.at(-1), many = ranking.length > 1;
+    for (const r of ranking) {
+      const p = this.players.find((x) => x.id === r.id); if (!p?.prof) continue;
+      const got = this.hub.profiles.credit(p.prof, p.key, { score: r.score, win: many && r.place === 1 && r.score > 0, last: many && r.place === low.place && r.place > 1, thrown: stage.stats.get(p.id)?.thrown || 0 });
+      this.wardrobe(p, got.length ? got : undefined); if (got.length) news.push({ id: p.id, list: got });
+    }
+    clearTimeout(this.gala); if (news.length) this.gala = setTimeout(() => { if (this.phase !== 'final') return; this.tv?.send({ t: 'unlock', news }); const one = news[randomInt(news.length)]; this.host.say('unlock', { a: this.host.name(one.id) }); }, 4600 / this.speed);
   }
 
   // ---------- bandos y parejas ----------
@@ -297,7 +313,7 @@ class Room {
       r.p.stars += stars; r.p.total = (r.p.total || 0) + r.score; if (place === 1 && r.score > 0) r.p.wins = (r.p.wins || 0) + 1; r.p.gain = stars;
       return { id: r.p.id, score: r.score, place, stars };
     });
-    this.games = (this.games || 0) + 1; const table = this.table();
+    this.credit(stage, ranking); this.games = (this.games || 0) + 1; const table = this.table();
     this.king = ranking[0]?.score > 0 && ranking.length > 1 ? ranking[0].id : null;
     for (const p of this.players) { // lo que no ha llegado a caer vuelve a su bolsa
       const q = p.hex && this.here.find((x) => x.id === p.hex.by); if (q && q !== p && (q.bag ||= []).length < BAG) { q.bag.push(p.hex.k); this.bag(q); } p.hex = null;
@@ -356,7 +372,7 @@ class Room {
   }
 
   toLobby() {
-    clearTimeout(this.auto); clearTimeout(this.swap); clearTimeout(this.swap2); this.names = null;
+    clearTimeout(this.gala); clearTimeout(this.auto); clearTimeout(this.swap); clearTimeout(this.swap2); this.names = null;
     const s = this.stage; this.stage = null; s?.abort();
     this.phase = 'lobby'; this.tvView = null;
     this.players = this.here;
@@ -374,7 +390,7 @@ class Room {
       marathon: this.marathon && { left: this.marathon.left, total: this.marathon.total },
       playing: this.stage ? this.stage.players.map((p) => p.id) : null,
       players: this.players.map((p) => ({
-        id: p.id, name: p.name, avatar: p.avatar, color: p.color, on: !!p.connected, gone: p.gone, stars: p.stars, side: p.side ?? undefined, mate: p.mate || undefined,
+        id: p.id, name: p.name, avatar: p.avatar, wear: p.wear || undefined, skin: p.skin || undefined, color: p.color, on: !!p.connected, gone: p.gone, stars: p.stars, side: p.side ?? undefined, mate: p.mate || undefined,
         hat: p.id === this.king ? 'crown' : undefined,
         score: this.stage?.scores.get(p.id) ?? 0, bag: this.opts.items ? p.bag?.length || 0 : 0, fx: p.fx?.shield || p.fx?.double ? ['shield', 'double'].filter((k) => p.fx[k]) : undefined,
       })),

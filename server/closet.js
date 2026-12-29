@@ -1,0 +1,61 @@
+// El vestuario: personajes, complementos y acabados que cada persona va ganando con los puntos de todas sus noches.
+// El orden es el de public/js/avatars.js. Los perfiles se guardan en el servidor con una clave que solo conoce cada móvil.
+import fs from 'node:fs';
+import path from 'node:path';
+
+export const FREE = 18; // los que tiene todo el mundo desde el principio
+const WHO = ['Bolo', 'Dado', 'Pico', 'Flor', 'Duende', 'Tuerca', 'Estrella', 'Gota', 'Rombo', 'Trébol', 'Corazón', 'Cápsula', 'Gato', 'Perro', 'Oso', 'Conejo', 'Rana', 'Pollito',
+  'Zorro', 'Panda', 'Cerdito', 'Koala', 'Pingüino', 'Búho', 'Mono', 'Abeja', 'Pulpo', 'Tiburón', 'Aguacate', 'Cactus', 'Seta', 'Helado', 'Fantasma', 'Robot', 'Alien', 'Calabaza', 'Dinosaurio', 'León', 'Unicornio', 'Yeti', 'Dragón', 'Ninja',
+  'Caracol', 'Tomate', 'Volcán', 'Planeta', 'Trofeo', 'Sol'];
+const WEAR = [null, 'Gorra', 'Gorro de fiesta', 'Margarita', 'Lazo', 'Gorro de lana', 'Auriculares', 'Bigote', 'Pajarita', 'Chistera', 'Gafas de sol', 'Sombrero vaquero', 'Gorro de chef', 'Monóculo', 'Sombrero pirata', 'Casco vikingo', 'Aureola', 'Cuernos', 'Gorra con hélice'];
+const SKIN = [null, 'Lunares', 'Marinero', 'Estrellas', 'Corazones', 'Arlequín', 'Camuflaje', 'Arcoíris', 'Galaxia', 'Oro'];
+
+/** En qué orden caen con los puntos: siempre alternando, para que lo siguiente nunca sea más de lo mismo. */
+const ROAD = 'a18 w1 a20 s1 w2 a19 w3 a24 s2 a22 w4 a25 w5 a28 s3 a21 w7 a30 w6 a29 s4 a23 w8 a26 w10 a31 s5 a27 w11 a32 w12 a35 s6 a33 w9 a34 w13 a36 w18 a39 s7 a37 w14 a41 w15 a38 s8 a40'.split(' ');
+const price = (i) => Math.round((600 * i + 60 * i * i) / 100) * 100;
+/** Y estos no se compran: hay que hacer algo. */
+const FEATS = {
+  a42: ['last', 5, 'Queda en último puesto 5 veces'], a43: ['thrown', 100, 'Lanza 100 cosas a los demás'], a44: ['streak', 3, 'Gana 3 juegos seguidos'], a45: ['games', 30, 'Juega 30 partidas'], a46: ['wins', 10, 'Gana 10 juegos'], a47: ['wins', 30, 'Gana 30 juegos'],
+  w16: ['last', 2, 'Queda en último puesto 2 veces'], w17: ['thrown', 40, 'Lanza 40 cosas a los demás'], s9: ['wins', 20, 'Gana 20 juegos'],
+};
+const list = (k, names, from) => names.map((name, i) => {
+  if (i < from) return { id: k + i, name: name || (k === 'w' ? 'Sin nada' : 'Liso') };
+  const id = k + i, r = ROAD.indexOf(id), f = FEATS[id];
+  return { id, name, need: r >= 0 ? price(r + 1) : undefined, feat: f && f[2], stat: f && f[0], goal: f && f[1] };
+});
+export const CLOSET = { who: list('a', WHO, FREE), wear: list('w', WEAR, 1), skin: list('s', SKIN, 1) };
+const ALL = [...CLOSET.who, ...CLOSET.wear, ...CLOSET.skin], byId = Object.fromEntries(ALL.map((x) => [x.id, x]));
+export const has = (prof, id) => { const x = byId[id]; return !!x && (x.need ? prof.points >= x.need : x.stat ? (prof[x.stat] || 0) >= x.goal : true); };
+export const opened = (prof) => ALL.filter((x) => (x.need || x.stat) && has(prof, x.id)).map((x) => x.id);
+const blank = () => ({ points: 0, games: 0, wins: 0, last: 0, thrown: 0, streak: 0, run: 0, seen: Date.now() });
+const MAX = 5000;
+
+export class Profiles {
+  constructor(file) {
+    this.file = file; this.map = new Map();
+    if (file) try { this.map = new Map(Object.entries(JSON.parse(fs.readFileSync(file, 'utf8')))); } catch (e) { if (e.code !== 'ENOENT') { console.error('No se puede leer el vestuario; se aparta y se empieza otro:', e.message); try { fs.renameSync(file, file + '.roto'); } catch { /* se queda como está */ } } }
+  }
+  /** Sin clave (navegadores antiguos) se juega igual, pero lo ganado dura lo que dura la sala. */
+  get(key) { return typeof key === 'string' && /^[a-f0-9]{32}$/.test(key) ? this.map.get(key) || Object.defineProperty(blank(), 'key', { value: key }) : blank(); }
+  /** Apunta una partida y devuelve lo que se acaba de ganar. */
+  credit(prof, key, { score, win, last, thrown }) {
+    const before = new Set(opened(prof));
+    prof.points += Math.max(0, Math.round(score) || 0); prof.games++; prof.thrown += thrown || 0; prof.seen = Date.now();
+    if (win) { prof.wins++; prof.run = (prof.run || 0) + 1; prof.streak = Math.max(prof.streak || 0, prof.run); } else prof.run = 0;
+    if (last) prof.last++;
+    if (key) { this.map.set(key, prof); this.save(); }
+    return opened(prof).filter((id) => !before.has(id)).map((id) => ({ id, name: byId[id].name }));
+  }
+  save() {
+    if (!this.file || this.busy) { this.again = !!this.busy; return; }
+    if (this.map.size > MAX) for (const [k] of [...this.map].sort((a, b) => a[1].seen - b[1].seen).slice(0, this.map.size - MAX)) this.map.delete(k);
+    // Primero en otro archivo y luego se cambia el nombre: un corte de luz no deja el vestuario a medias.
+    const tmp = this.file + '.tmp'; this.busy = fs.promises.mkdir(path.dirname(this.file), { recursive: true }).then(() => fs.promises.writeFile(tmp, JSON.stringify(Object.fromEntries(this.map)))).then(() => fs.promises.rename(tmp, this.file))
+      .catch((e) => console.error('No se ha podido guardar el vestuario:', e.message)).then(() => { this.busy = null; if (this.again) { this.again = false; this.save(); } });
+  }
+}
+/** Lo que alguien puede llevar puesto de verdad: lo que no se ha ganado, no cuela. */
+export function outfit(prof, m, old = {}) {
+  const ok = (v, l, k) => Number.isInteger(v) && v >= 0 && v < l.length && has(prof, k + v);
+  return { avatar: ok(m.avatar, CLOSET.who, 'a') ? m.avatar : old.avatar, wear: ok(m.wear, CLOSET.wear, 'w') ? m.wear : old.wear || 0, skin: ok(m.skin, CLOSET.skin, 's') ? m.skin : old.skin || 0 };
+}

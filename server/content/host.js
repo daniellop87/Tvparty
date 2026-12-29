@@ -83,6 +83,8 @@ export const LINES = {
   storm: ['¡Tomatina! | ¡Sálvese quien pueda!', '¡A cubierto! | ¡Llueve gazpacho!', '¡{a} ha vaciado la frutería!', 'Y esto, | ¿quién lo limpia?'],
   robin: ['¡Quitar al que tiene para dárselo al resto! | Qué bonito.', '¡Reparto! | A quien iba en cabeza no le hace gracia.', '{a} roba con causa. | Así da gusto.'],
   armed: ['{a} trama algo.', 'Alguien se está preparando. | No diré quién.', '{a} sonríe demasiado. | Mal asunto.'],
+  // Alguien ha ganado algo para su personaje.
+  unlock: ['{a} estrena algo. | A ver cuánto tarda en presumir.', '¡Ropa nueva para {a}! | Y yo, con este traje desde el estreno.', '{a}, | mira el móvil. | Te ha llegado un paquete.', '¡Hay premio en el vestuario! | Pasen y pruébense.', 'Novedades en el armario. | Que alguien avise a los estilistas.', '¡Alguien se va a poner muy elegante! | O lo va a intentar.', 'Se abre el vestuario. | Sin empujar, | que hay para todos.', '{a} ya tiene qué ponerse mañana.', '¡Qué desfile se nos viene! | Yo pongo la alfombra.', 'Regalo desbloqueado. | El buen gusto va aparte.'],
   doubled: ['¡Doble! | ¡Toma, toma y toma!', '{a} cobra el doble. | Y sin factura.', '¡Eso valía el doble! | Qué ojo.'],
   // El risómetro.
   funny: ['<laugh> Vale, | esa ha sido muy buena.', '¡Se me caen las lágrimas! <laugh>', '¡Sala en pie! | Bueno, | en el sofá.', '<laugh> Perdón. | Es que no puedo.', '¡Eso merece un marco!', '¿Quién ha escrito esto? | Que se lo mire.', '<laugh> ¡Pero qué barbaridad!', '¡El risómetro echa humo!'],

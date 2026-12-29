@@ -45,6 +45,7 @@
       else if (m.t === 'rt') { if (m.k === 'done') { done = m.ids; SFX.play('done'); drawBars(); if (current && current.done) current.done(done); } else if (current && current.rt) current.rt(m); }
       else if (m.t === 'throw') toss(m);
       else if (m.t === 'item') item(m);
+      else if (m.t === 'unlock') catwalk(m.news);
       else if (m.t === 'say') hostSays(m);
       else if (m.t === 'toast' || m.t === 'err') TP.toast(m.m);
       else if (m.t === 'replaced') { link.stop(); clear(); flood(null); fill(top); fill(bars); fill(scene, h('div.big', null, h('h1', null, 'La sala se ha abierto en otra pantalla'), h('p', null, 'Recarga esta página para traerla aquí.'))); }
@@ -137,6 +138,12 @@
   function tell2(m) {
     if (m) { if (queue.length < 3) queue.push(m); if (telling) return; } m = queue.shift(); if (!m) { telling = false; return; } telling = true; var from = m.blocked ? m.to : m.from;
     drop(h('div.heist2' + (m.blocked ? '.no' : ''), null, ART.who(P(from), m.blocked ? 'smug' : 'evil'), ART.icon(m.blocked ? 'shield' : m.k === 'doubled' ? 'double' : m.k), h('b', null, m.text), m.n ? h('strong', null, m.n) : null), 2900); setTimeout(function () { tell2(); }, 2950);
+  }
+  /** Desfile: cada cual enseña lo que acaba de ganar, ya puesto. */
+  function catwalk(news) {
+    if (!news || !news.length) return; SFX.play('win');
+    var KEY = { a: 'avatar', w: 'wear', s: 'skin' }, e = h('div.catwalk' + (news.length > 5 ? '.many' : ''), null, h('small', null, 'Vestuario nuevo'), h('div', null, news.map(function (n, i) { var x = n.list[n.list.length - 1], p = Object.assign({}, P(n.id), { hat: null, id: null }); p[KEY[x.id[0]]] = +x.id.slice(1); return h('div', { style: { animationDelay: 0.25 + i * 0.16 + 's', '--c': p.color } }, ART.who(p, ['starry', 'proud', 'party', 'cool'][i % 4]), h('b', null, P(n.id).name), h('span', null, x.name)); })));
+    drop(e, 5600);
   }
   function item(m) {
     if (current && current.live) setTimeout(function () { if (current && current.live) current.live(); }, 900);

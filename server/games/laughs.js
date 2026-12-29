@@ -239,7 +239,7 @@ export const likely = {
   async run(g) {
     const ps = g.deal('likely', LIKELY, g.len(5, 7, 10)), guilty = new Map();
     for (const [i, what] of ps.entries()) {
-      g.round = [i + 1, ps.length]; const q = asked(what), opts = g.active.map((p) => ({ id: p.id, label: p.name, avatar: p.avatar, color: p.color })); if (opts.length < 2) return;
+      g.round = [i + 1, ps.length]; const q = asked(what), opts = g.active.map((p) => ({ id: p.id, label: p.name, avatar: p.avatar, wear: p.wear || undefined, skin: p.skin || undefined, color: p.color })); if (opts.length < 2) return;
       const votes = await g.ask({
         ms: 25000, tv: { type: 'quiz', kicker: 'Vota en el móvil', text: q, options: opts },
         pad: { type: 'choice', title: q, options: opts }, check: (p, v) => opts.some((o) => o.id === v) && { v }, sent: '¡Votado!',

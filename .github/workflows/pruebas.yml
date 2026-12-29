@@ -15,7 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        parte: [games, room, hot, interlude, audio, updater]
+        parte: [games, room, hot, interlude, audio, updater, closet]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

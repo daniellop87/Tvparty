@@ -4,7 +4,7 @@ import { sample, shuffle } from '../stage.js';
 import { openTeams, closeTeams, theCrew } from './crew.js';
 import { bout, BOUTS } from './bouts.js';
 
-const card = (p) => ({ id: p.id, label: p.name, avatar: p.avatar, color: p.color });
+const card = (p) => ({ id: p.id, label: p.name, avatar: p.avatar, wear: p.wear || undefined, skin: p.skin || undefined, color: p.color });
 /** Lo más votado; los empates, al azar. */
 const top = (l) => { const c = new Map(); for (const v of l) c.set(v, (c.get(v) || 0) + 1); const hi = Math.max(...c.values()); return sample([...c].filter((e) => e[1] === hi).map((e) => e[0])); };
 

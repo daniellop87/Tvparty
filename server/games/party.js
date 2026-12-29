@@ -2,7 +2,7 @@ import { CATS, CATS_KIDS, LETTERS, ORDER, PICTOS, SECRETS, KNOW } from '../conte
 import { shuffle, norm, int, rnd, rankBy } from '../stage.js';
 import { openTeams, closeTeams, crewName } from './crew.js';
 
-const pub = (p) => ({ id: p.id, label: p.name, avatar: p.avatar, color: p.color });
+const pub = (p) => ({ id: p.id, label: p.name, avatar: p.avatar, wear: p.wear || undefined, skin: p.skin || undefined, color: p.color });
 const MARKS = ['A', 'B', 'C', 'D'];
 const picksOf = (got) => { const m = {}; for (const [id, a] of got) (m[a.v] ||= []).push(id); return m; };
 const by = (g, id) => g.players.find((p) => p.id === id);

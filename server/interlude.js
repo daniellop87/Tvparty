@@ -3,7 +3,7 @@ import { int, rnd, sample, shuffle } from './stage.js';
 import { teamsOf, crewWins } from './games/crew.js';
 
 const plural = (n) => `${Math.abs(n)} ${Math.abs(n) === 1 ? 'estrella' : 'estrellas'}`;
-const card = (p) => ({ id: p.id, label: p.name, avatar: p.avatar, color: p.color });
+const card = (p) => ({ id: p.id, label: p.name, avatar: p.avatar, wear: p.wear || undefined, skin: p.skin || undefined, color: p.color });
 const top = (l) => { const n = new Map(); for (const x of l) n.set(x, (n.get(x) || 0) + 1); const hi = Math.max(0, ...n.values()); return sample([...n].filter((e) => e[1] === hi).map((e) => e[0])); };
 
 /** Lo que comparte cualquier ronda: la vista de la tele, quién juega y el reparto final. */

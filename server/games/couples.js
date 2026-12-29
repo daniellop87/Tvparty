@@ -5,7 +5,7 @@ import { duosOf, openDuos, rolesOf, awardDuo, awardDuos } from './crew.js';
 import { bout, BOUTS } from './bouts.js';
 
 const four = (l) => l.map((label, i) => ({ id: 'ABCD'[i], label, mark: i }));
-const card = (p) => ({ id: p.id, label: p.name, avatar: p.avatar, color: p.color });
+const card = (p) => ({ id: p.id, label: p.name, avatar: p.avatar, wear: p.wear || undefined, skin: p.skin || undefined, color: p.color });
 const rest = (g, on) => g.pads({ type: 'wait', title: 'Esta la miras', sub: 'Vuelves en la siguiente' }, g.active.filter((p) => !on.includes(p)));
 /** Quién juega esta ronda en cada pareja: [{ d, a, b }]. */
 export const cast = (g, r) => duosOf(g).map((d) => ({ d, r: rolesOf(d, r) })).filter((x) => x.r).map(({ d, r: [a, b] }) => ({ d, a, b }));

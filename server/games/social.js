@@ -7,7 +7,7 @@ const text = (max) => (p, v) => {
   return s ? { v: s } : { error: 'Escribe algo.' };
 };
 const picksOf = (got) => { const m = {}; for (const [pid, a] of got) (m[a.v] ||= []).push(pid); return m; };
-const playerOpts = (list) => list.map((p) => ({ id: p.id, label: p.name, avatar: p.avatar, color: p.color }));
+const playerOpts = (list) => list.map((p) => ({ id: p.id, label: p.name, avatar: p.avatar, wear: p.wear || undefined, skin: p.skin || undefined, color: p.color }));
 
 export const bluff = {
   id: 'bluff', name: 'Trola', min: 2, tag: 'Adivinar',
