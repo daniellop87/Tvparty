@@ -943,11 +943,12 @@
     var t = setInterval(function () { bars.forEach(function (b, k) { b.style.transform = 'scaleY(' + (0.15 + Math.random() * (1 - Math.abs(k - 6) / 9)).toFixed(2) + ')'; }); }, 140);
     var steps = v.steps, k = 0, wait = null, pips = steps && h('div.lens3', null, steps.map(function (x) { return h('span', null, x + ' s'); }));
     // La intro: suena un poco, calla y vuelve a empezar algo más larga.
-    function go() { var on = k++; Array.prototype.forEach.call(pips.children, function (e, i) { e.className = i === on ? 'on' : i < on ? 'past' : ''; }); disc.className = 'vinyl'; return SFX.sing(v.song, null, null, steps[on], function () { disc.className = 'vinyl still'; if (k < steps.length) wait = setTimeout(go, 1500); }); }
-    var disc = h('div.vinyl' + (v.mode ? '.m-' + v.mode : ''), null, h('div.disc', null, h('i')), h('b', null, r ? '' : '?'), eq), loud = steps ? go() : SFX.sing(v.song, v.mode);
+    function go() { var on = k++; Array.prototype.forEach.call(pips.children, function (e, i) { e.className = i === on ? 'on' : i < on ? 'past' : ''; }); if (film) { if (on) film.play(v.track.at); wait = setTimeout(function () { film.pause(); if (k < steps.length) wait = setTimeout(go, 1500); }, steps[on] * 1000); return true; } disc.className = 'vinyl'; return SFX.sing(v.song, null, null, steps[on], function () { disc.className = 'vinyl still'; if (k < steps.length) wait = setTimeout(go, 1500); }); }
+    var disc = h('div.vinyl' + (v.mode ? '.m-' + v.mode : ''), null, h('div.disc', null, h('i')), h('b', null, r ? '' : '?'), eq), film = v.track && tube(Object.assign({ onplay: steps ? go : null }, v.track)), loud = film ? true : v.song ? steps ? go() : SFX.sing(v.song, v.mode) : true;
     var fast = r && v.fast && v.fast.length ? h('div.fast', null, v.fast.map(function (f, i) { return h('span', { style: { animationDelay: 0.3 + i * 0.25 + 's' } }, h('em', null, i + 1), who(f.id, 'happy'), h('b', null, '+' + f.bonus)); })) : null;
-    fill(root, h('div.zoom', null, disc, h('div.zopts', null, h('p.kicker', null, r ? 'Era…' : v.mode ? MODES[v.mode] : '¿Qué canción es?'), v.options.map(function (o) { var ok = r && r.correct[0] === o.id, p = r && r.picks[o.id]; return h('div.opt' + (r ? ok ? '.ok' : '.off' : '.in'), null, h('em', { style: { backgroundColor: TP.MARKS[o.mark] } }, o.id), h('span.lab', null, o.label), p ? h('span.faces', null, p.map(function (id) { return who(id, ok ? 'happy' : 'sad'); })) : null); }), pips, fast, loud ? null : h('p.kicker', null, 'No hay sonido: pulsad OK en el mando de la tele'))));
-    return { stop: function () { clearInterval(t); clearTimeout(wait); SFX.stopSong(); } };
+    if (film) disc = film.el; else if (!v.song) disc.className = 'vinyl still';
+    fill(root, h('div.zoom' + (v.options.length > 4 ? '.six' : '') + (film ? '.reel' : ''), null, disc, h('div.zopts', null, h('p.kicker', null, r ? 'Era…' : v.mode ? MODES[v.mode] : '¿Qué canción es?'), v.options.map(function (o) { var ok = r && r.correct[0] === o.id, p = r && r.picks[o.id]; return h('div.opt' + (r ? ok ? '.ok' : '.off' : '.in'), null, h('em', { style: { backgroundColor: TP.MARKS[o.mark] } }, o.id), h('span.lab', null, o.label), p ? h('span.faces', null, p.map(function (id) { return who(id, ok ? 'happy' : 'sad'); })) : null); }), pips, fast, loud ? null : h('p.kicker', null, 'No hay sonido: pulsad OK en el mando de la tele'))));
+    return { stop: function () { clearInterval(t); clearTimeout(wait); SFX.stopSong(); if (film) film.stop(); } };
   };
   // El reproductor de YouTube se maneja con mensajes, sin cargar su código en la página.
   var YT = 'https://www.youtube-nocookie.com', FAIL = { 100: 'Ese vídeo ya no existe', 101: 'Ese vídeo no se deja ver fuera de YouTube', 150: 'Ese vídeo no se deja ver fuera de YouTube' };
@@ -965,13 +966,13 @@
       if (!heard) { heard = true; cmd('addEventListener', ['onError']); sound(); }
       if (m.event === 'onError') { over = true; if (FAIL[m.info]) TV.dud(v.id); return say((FAIL[m.info] || 'YouTube no quiere poner este vídeo') + '. Seguid sin él.'); }
       var i = m.event === 'infoDelivery' || m.event === 'initialDelivery' ? m.info : null; if (!i) return;
-      if (i.playerState === 1) going = true; if (going && !over && i.muted === false) say('');
+      if (i.playerState === 1 && !going) { going = true; TV.roll(v.id); if (v.rate) cmd('setPlaybackRate', [v.rate]); if (v.onplay) v.onplay(); } if (going && !over && i.muted === false) say('');
       if (i.muted && going && ask && !mute) { if (SFX.ready() && tries++ < 3) sound(); else say('El vídeo está sin sonido: pulsad OK en el mando de la tele'); }
     }
     function ok(e) { if (e.type === 'keydown' && e.keyCode !== 13) return; setTimeout(function () { if (!over) { tries = 0; sound(); if (want) cmd('playVideo'); } }, 150); }
     var knock = setInterval(function () { if (heard) clearInterval(knock); else post({ event: 'listening' }); }, 300), duck = setInterval(function () { var t = SFX.talking(); if (t !== low) { low = t; if (ask && !mute) cmd('setVolume', [low ? 25 : 100]); } }, 200), slow = setTimeout(function () { if (!going && !over) say(heard ? 'El vídeo no arranca solo: pulsad OK en el mando de la tele' : 'YouTube no responde. Seguid sin el vídeo.'); }, 8000);
     addEventListener('message', hear); addEventListener('keydown', ok); addEventListener('click', ok);
-    return { el: h('div.tube', null, f, note), pause: function () { want = false; cmd('pauseVideo'); }, play: function () { want = true; cmd('playVideo'); }, mute: function (m) { mute = m; if (m) cmd('mute'); else { tries = 0; sound(); } }, stop: function () { clearInterval(knock); clearInterval(duck); clearTimeout(slow); removeEventListener('message', hear); removeEventListener('keydown', ok); removeEventListener('click', ok); } };
+    return { el: h('div.tube', null, f, note), pause: function () { want = false; cmd('pauseVideo'); }, play: function (at) { want = true; if (at != null) cmd('seekTo', [at, true]); cmd('playVideo'); }, mute: function (m) { mute = m; if (m) cmd('mute'); else { tries = 0; sound(); } }, stop: function () { clearInterval(knock); clearInterval(duck); clearTimeout(slow); removeEventListener('message', hear); removeEventListener('keydown', ok); removeEventListener('click', ok); } };
   }
   /** El reproductor de SoundCloud, a la vista y con su autoría, como piden. */
   function cloud(v) {
@@ -983,17 +984,17 @@
     function hear(e) {
       if (e.source !== f.contentWindow || e.origin !== SC) return; var m = e.data; if (typeof m === 'string') try { m = JSON.parse(m); } catch (x) { return; }
       if (m.method === 'ready') { cmd('addEventListener', 'play'); cmd('addEventListener', 'playProgress'); cmd('addEventListener', 'error'); play(); }
-      if (m.method === 'play' || m.method === 'playProgress') { going = true; if (!over) say(''); if (!sought) { sought = true; cmd('seekTo', v.at * 1000); } }
+      if (m.method === 'play' || m.method === 'playProgress') { if (!going) { going = true; TV.roll(v.id); if (v.onplay) setTimeout(v.onplay, 0); } if (!over) say(''); if (!sought) { sought = true; cmd('seekTo', v.at * 1000); } }
       if (m.method === 'error') { over = true; TV.dud(v.id); say('SoundCloud no deja poner esta canción. Seguid sin ella.'); }
     }
     function ok(e) { if (e.type === 'keydown' && e.keyCode !== 13) return; setTimeout(play, 150); }
     var slow = setTimeout(function () { if (!going && !over) say('No arranca sola: pulsad OK en el mando de la tele'); }, 8000);
     addEventListener('message', hear); addEventListener('keydown', ok); addEventListener('click', ok);
-    return { el: h('div.tube', null, f, note), pause: function () { want = false; cmd('pause'); }, play: function () { want = true; play(); }, mute: function (m) { mute = m; cmd('setVolume', m || !SFX.loud() ? 0 : 100); }, stop: function () { clearTimeout(slow); removeEventListener('message', hear); removeEventListener('keydown', ok); removeEventListener('click', ok); } };
+    return { el: h('div.tube', null, f, note), pause: function () { want = false; cmd('pause'); }, play: function (at) { want = true; if (at != null) cmd('seekTo', at * 1000); play(); }, mute: function (m) { mute = m; cmd('setVolume', m || !SFX.loud() ? 0 : 100); }, stop: function () { clearTimeout(slow); removeEventListener('message', hear); removeEventListener('keydown', ok); removeEventListener('click', ok); } };
   }
   S.karaoke = function (v, root) {
     var n = h('strong', null, v.claps), clap = h('div.claps' + (v.id ? '.side' : '')), star = who(v.star, 'wow'), film = v.id && tube(v);
-    fill(root, h('div.kara' + (v.id ? '' : '.bare'), null, film ? film.el : null, h('div.sing', null, star, h('h1' + (v.title.length > 24 ? '.long' : ''), null, v.title), h('p', null, n, ' aplausos')), clap));
+    fill(root, h('div.kara' + (v.id ? '' : '.bare'), null, film ? film.el : null, h('div.sing', null, star, h('h1' + (v.title.length > 24 ? '.long' : ''), null, v.title), h('p', null, 'Aplausos: ', n)), clap));
     return { stop: film ? film.stop : null, rt: function (m) { if (m.k !== 'clap') return; n.textContent = ++v.claps; if (clap.children.length > 24) return; var e = who(m.id, 'happy'); e.style.left = 4 + Math.random() * 88 + '%'; clap.appendChild(e); setTimeout(function () { if (e.parentNode) clap.removeChild(e); }, 1500); if (!v.id) SFX.play('smack'); } };
   };
   S.clip = function (v, root) {

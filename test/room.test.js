@@ -341,3 +341,13 @@ test('juegos con videoclip: canciones distintas, sin repetir hasta que se acaben
   for (let i = 0; i < 8; i++) { const l = playlist(g, 18); assert.equal(new Set(l.map((s) => s.title)).size, 18); }
   assert.ok(playlist({ ...g, kids: true }, 12).length === 12);
 });
+
+test('con vídeo, el reloj espera a que suene; si el vídeo falla, se pasa a otro', { timeout: 20000 }, async () => {
+  const { Stage } = await import('../server/stage.js'); const { s, tv } = await room(2), R = s.hub.rooms.values().next().value;
+  const g = new Stage(R, { id: 'hits' }, R.opts), view = (id) => ({ type: 'clip', id, at: 0, title: 'X' });
+  let early = false; tv.on = (m) => { if (m.t === 'view' && m.v.id === 'aaaaaaaaaaa') { assert.equal(m.v.timer, undefined); setTimeout(() => { early = !!g.tvView?.timer; tv.send({ t: 'roll', id: 'aaaaaaaaaaa' }); }, 300); } if (m.t === 'view' && m.v.id === 'bbbbbbbbbbb') tv.send({ t: 'dud', id: 'bbbbbbbbbbb' }); };
+  const clock = tv.until((m) => m.t === 'rt' && m.k === 'timer'), t0 = Date.now(), v = view('aaaaaaaaaaa');
+  assert.equal(await g.cue(v, 5000), true); assert.ok(Date.now() - t0 >= 280 && !early); assert.ok((await clock).timer.left > 4500); assert.ok(v.timer);
+  const t1 = Date.now(); assert.equal(await g.cue(view('bbbbbbbbbbb'), 5000), false); assert.ok(Date.now() - t1 < 2000);
+  assert.equal(await g.cue(view('bbbbbbbbbbb'), 5000), false); assert.equal(await g.ask({ ms: 5000, tv: view('bbbbbbbbbbb'), pad: { type: 'number' }, check: () => ({ v: 1 }) }), null);
+});

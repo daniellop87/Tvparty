@@ -161,6 +161,7 @@ class Room {
   message(conn, m) {
     const p = conn.player;
     if (m.t === 'dud' && conn.tv) { if (typeof m.id === 'string' && this.dud.size < 500) this.dud.add(m.id.slice(0, 200)); return; }
+    if (m.t === 'roll' && conn.tv) { if (typeof m.id === 'string') this.rolling = m.id.slice(0, 200); return; } // el vídeo ya suena
     if (m.t === 'audio' && conn.tv) { this.audible = true; for (const p of this.players) this.host.learn(p); if (this.phase === 'lobby' && !this.players.length) this.host.say('hello'); return; }
     if (m.t === 'in' && p) return this.stage?.input(p, m.v, m.a);
     if (m.t === 'throw' && p) return this.throwAt(p, m);

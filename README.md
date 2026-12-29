@@ -316,7 +316,9 @@ Con Docker: `docker compose run --rm tvparty npm run audio`. Si se corta, al rep
 - **Archivos** `.mp3`, `.m4a`, `.ogg` o `.wav` llamados como la respuesta (`Queen - Bohemian Rhapsody.mp3`). Con cuatro o más, «¿Qué canción es?», «La intro» y «Canción estropeada» los usan. Suena solo un fragmento.
 - **YouTube y SoundCloud** para «Karaoke», «¿De qué año es?» y los siete juegos con videoclip: pega el enlace en el móvil de quien manda, en «YouTube y SoundCloud», o en Ajustes. Suenan en su reproductor oficial y hace falta internet. Algunos no permiten ponerse fuera de su web; el juego avisa al añadirlos o en la tele.
 
-Los dos piden que su reproductor se vea, con el título, así que no sirven para adivinar la canción. Spotify, Deezer y Apple Music restringen o prohíben los juegos con su música, por eso no están. Nada de esa carpeta se sube a Git.
+- **En los demás juegos de Música**: con ocho vídeos o más, «¿Qué canción es?», «La intro» y «Canción estropeada» mezclan videoclips (seis opciones, y gana quien la caza antes) con canciones de oído, y «Tararea» usa también vuestros títulos. El reloj no empieza hasta que el vídeo suena, y el que no se deja ver se cambia por otro.
+
+Los dos piden que su reproductor se vea, con el título, así que con ellos no se puede adivinar a ciegas: se juega a la rapidez. Spotify, Deezer y Apple Music restringen o prohíben los juegos con su música, por eso no están. Nada de esa carpeta se sube a Git.
 
 ## Apps
 

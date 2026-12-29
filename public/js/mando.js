@@ -207,14 +207,14 @@
   // ---------- YouTube y SoundCloud ----------
   var clipBox = null;
   function openClips() {
-    closeTray(); clipBox = h('ul.vids'); var err = h('p.near'), url = h('input', { type: 'url', placeholder: 'Pega el enlace', 'aria-label': 'Enlace de YouTube o SoundCloud', autocomplete: 'off' }), title = h('input', { placeholder: 'Título (si no, el original)', 'aria-label': 'Título', maxLength: 80, autocomplete: 'off' }), year = h('input', { placeholder: 'Año', 'aria-label': 'Año', inputMode: 'numeric', maxLength: 4, autocomplete: 'off' }), b = h('button.main', null, 'Añadir');
+    closeTray(); clipBox = h('div'); var err = h('p.near'), url = h('input', { type: 'url', placeholder: 'Pega el enlace', 'aria-label': 'Enlace de YouTube o SoundCloud', autocomplete: 'off' }), title = h('input', { placeholder: 'Título (si no, el original)', 'aria-label': 'Título', maxLength: 80, autocomplete: 'off' }), year = h('input', { placeholder: 'Año', 'aria-label': 'Año', inputMode: 'numeric', maxLength: 4, autocomplete: 'off' }), b = h('button.main', null, 'Añadir');
     var form = h('form.vform', { onsubmit: function (e) { e.preventDefault(); if (!url.value.trim()) return url.focus(); b.disabled = true; err.textContent = 'Buscando…'; link.send({ t: 'clips', op: 'add', url: url.value, title: title.value, year: year.value }); } }, url, title, year, err, b);
     clipBox.done = function (m) { var asked = b.disabled; b.disabled = false; err.textContent = m.error || (asked ? 'Añadido' : ''); if (asked && !m.error) { url.value = title.value = year.value = ''; } };
     tray = h('div.tray', { onclick: function (e) { if (e.target === tray) closeTray(); } }, h('div.box.tall', null, h('h2', null, 'YouTube y SoundCloud'), form, clipBox)); document.body.appendChild(tray); link.send({ t: 'clips' });
   }
   function drawClips(m) {
     if (!tray || !clipBox || !tray.contains(clipBox)) return; clipBox.done(m);
-    fill(clipBox, m.list.length ? m.list.map(function (c) { return h('li', null, h('span', null, c.title, c.year ? h('small', null, c.year) : null), h('button', { 'aria-label': 'Quitar ' + c.title, onclick: function () { link.send({ t: 'clips', op: 'del', id: c.id }); } }, 'Quitar')); }) : h('li', null, h('span', null, 'Aún no hay ninguno')));
+    fill(clipBox, m.list.length ? TP.sift(m.list, function (c) { return h('li', null, h('span', null, c.title, c.year ? h('small', null, c.year) : null), h('button', { 'aria-label': 'Quitar ' + c.title, onclick: function () { link.send({ t: 'clips', op: 'del', id: c.id }); } }, 'Quitar')); }, 'vids') : h('p.help', null, 'Aún no hay ninguno'));
   }
   function shake2() { pad.classList.remove('jolted'); void pad.offsetWidth; pad.classList.add('jolted'); }
   function show(e, ms) { document.body.appendChild(e); setTimeout(function () { if (e.parentNode) e.parentNode.removeChild(e); }, ms); return e; }

@@ -81,7 +81,7 @@ export function admin({ settings, speaker, news }) {
       // Otra web no puede mandar esta cabecera sin permiso: evita que actúe en nombre de quien tiene la sesión.
       if (req.method !== 'GET' && !req.headers['x-tvparty']) throw new Bad('Petición no válida.', 403);
       if (where === 'cancion' && req.method === 'PUT') { if (!settings.valid(cookie(req))) throw new Bad('Entra otra vez.', 401); return reply(200, await upload(req, q)); }
-      let m = {}; if (req.method === 'POST') { try { m = JSON.parse((await body(req, 65536)).toString() || '{}') || {}; } catch (e) { throw e instanceof Bad ? e : new Bad('Petición no válida.'); } }
+      let m = {}; if (req.method === 'POST') { try { m = JSON.parse((await body(req, 524288)).toString() || '{}') || {}; } catch (e) { throw e instanceof Bad ? e : new Bad('Petición no válida.'); } }
       if (req.method === 'POST' && where === 'entrar') {
         if (settings.brake.on) throw new Bad('Demasiados intentos. Espera cinco minutos.', 429);
         settings.load();

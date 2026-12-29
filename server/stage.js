@@ -1,5 +1,7 @@
 import { randomInt } from 'node:crypto';
 import { pack } from './pack.js';
+/** El vídeo que lleva una pantalla, si lleva alguno. */
+const filmOf = (v) => v?.track?.id || ((v?.type === 'clip' || v?.type === 'karaoke') && v.id) || null;
 import { share } from './items.js';
 import { interlude } from './interlude.js';
 import { GUIDE } from './content/guide.js';
@@ -143,10 +145,23 @@ export class Stage {
   }
 
   /**
+   * Pone una pantalla con vídeo y no echa a andar el reloj hasta que suena de verdad: la carga o un anuncio no le quitan tiempo a nadie.
+   * Devuelve false si el vídeo no se deja ver; si solo tarda, sigue sin esperar más. Sin vídeo, es lo mismo que `tv`.
+   */
+  async cue(view, ms, input) {
+    const id = filmOf(view), room = this.room; if (!id || !room.tv) { this.tv(view, ms); return true; }
+    if (room.dud.has(id)) return false;
+    room.rolling = null; this.tv(view); await this.wait(12000, { hz: 10, input, tick: () => room.rolling === id || room.dud.has(id) }); if (room.dud.has(id)) return false;
+    if (ms) { view.timer = room.timer(ms); this.tvRt({ k: 'timer', timer: pack({ timer: view.timer }).timer }); } return true;
+  }
+
+  /**
    * Pregunta a los móviles y espera a que contesten todos los conectados, o al tiempo límite.
-   * `check(p, v)` devuelve { v } si vale o { error } para rechazarla.
+   * `check(p, v)` devuelve { v } si vale o { error } para rechazarla. Con un vídeo que falla devuelve null: no hay nada que preguntar.
    */
   async ask({ ms, tv, pad, who = this.active, check, onAnswer, others, sent = '¡Enviado!' }) {
+    const film = filmOf(tv);
+    if (film) { this.pads({ type: 'wait', title: 'Atención a la tele', sub: 'Está a punto de sonar' }); tv.need = who.map((p) => p.id); tv.done = []; if (!(await this.cue(tv, ms))) return null; }
     const got = new Map();
     const a = ++this.askSeq;
     const t0 = Date.now();
@@ -155,7 +170,7 @@ export class Stage {
       if (who.includes(p)) this.pad(p, { ...(typeof pad === 'function' ? pad(p) : pad), ask: a }, ms);
       else this.pad(p, others ? { ...others } : { type: 'wait', title: 'Mira la tele' });
     }
-    if (tv) { tv.need = who.map((p) => p.id); tv.done = []; this.tv(tv, ms); }
+    if (tv && !(film && this.room.tv)) { tv.need = who.map((p) => p.id); tv.done = []; this.tv(tv, ms); }
     const full = () => {
       const left = who.filter((p) => p.connected && !got.has(p.id));
       if (!left.length && (got.size || who.every((p) => p.gone))) this.cur?.end();

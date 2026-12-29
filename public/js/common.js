@@ -123,5 +123,12 @@
   function crosses(poly, a, b) { var n = 0, m = 0; poly.forEach(function (p) { var q = (p[0] - a[0]) * (b[1] - a[1]) - (p[1] - a[1]) * (b[0] - a[0]); if (q > 0) n++; else m++; }); return n > 0 && m > 0; }
   var POWERS = { ice: 'Hielo', ink: 'Tinta', spin: 'Del revés', steal: 'Ladrón', mirror: 'Espejo', turbo: 'Turbo' };
   var MARKS = ['#FF5D5D', '#4C9BFF', '#FFC91F', '#2FBF71'];
-  window.TP = { h: h, fill: fill, add: add, store: store, Link: Link, toast: toast, countdown: countdown, MARKS: MARKS, TEAM: ['#FFC02E', '#15151F'], TEAMS: ['Sol', 'Luna'], soup: soup, ring: ring, dial: dial, POWERS: POWERS, svg: s, food: food, crosses: crosses };
+  /** Lista larga con buscador: enseña las 60 primeras que casan. Recuerda lo escrito aunque se vuelva a pintar. */
+  var sought = '';
+  function sift(list, row, cls) {
+    var plain = function (s) { return String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); }, ul = h('ul.' + cls), note = h('p.help.siftn'), box = h('input', { type: 'search', placeholder: 'Buscar entre ' + list.length, 'aria-label': 'Buscar una canción', autocomplete: 'off', oninput: function () { sought = box.value; draw(); } });
+    function draw() { var q = plain(sought.trim()), l = q ? list.filter(function (c) { return plain(c.title + ' ' + (c.year || '')).indexOf(q) >= 0; }) : list; fill(ul, l.slice(0, 60).map(row)); note.textContent = !l.length ? 'Ninguna coincide.' : l.length > 60 ? 'Se ven 60 de ' + l.length + '. Busca para dar con las demás.' : ''; }
+    if (list.length < 20) sought = ''; box.value = sought; draw(); return h('div.sift', null, list.length < 20 ? null : box, ul, note);
+  }
+  window.TP = { sift: sift, h: h, fill: fill, add: add, store: store, Link: Link, toast: toast, countdown: countdown, MARKS: MARKS, TEAM: ['#FFC02E', '#15151F'], TEAMS: ['Sol', 'Luna'], soup: soup, ring: ring, dial: dial, POWERS: POWERS, svg: s, food: food, crosses: crosses };
 })();

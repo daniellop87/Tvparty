@@ -42,7 +42,7 @@
       else if (m.t === 'hello') { info = m; pin = null; told = false; TP.store.set('tv', m.token); tell(); }
       else if (m.t === 'room') { var was = room; room = m; TP.TEAMS = m.names || ['Sol', 'Luna']; onRoom(was); }
       else if (m.t === 'view') show(m.v);
-      else if (m.t === 'rt') { if (m.k === 'done') { done = m.ids; SFX.play('done'); drawBars(); if (current && current.done) current.done(done); } else if (current && current.rt) current.rt(m); }
+      else if (m.t === 'rt') { if (m.k === 'done') { done = m.ids; SFX.play('done'); drawBars(); if (current && current.done) current.done(done); } else if (m.k === 'timer') { if (view && top.querySelector('.clock')) { view.timer = m.timer; tick(view, top.querySelector('.clock'), top.querySelector('.line i')); } } else if (current && current.rt) current.rt(m); }
       else if (m.t === 'throw') toss(m);
       else if (m.t === 'item') item(m);
       else if (m.t === 'cheer') showoff(m.id);
@@ -164,7 +164,7 @@
   }
   /** «Gana el equipo Sol», «Ganan las chicas» o «Ganan Ana y Leo». */
   function wins(t) { var n = TP.TEAMS[t]; return n === ['Sol', 'Luna'][t] ? 'Gana el equipo ' + n : 'Ganan ' + (n === 'Chicas' ? 'las chicas' : n === 'Chicos' ? 'los chicos' : n); }
-  window.TV = { wins: wins, dud: function (id) { link.send({ t: 'dud', id: id }); }, P: P, game: game, flood: flood,
+  window.TV = { wins: wins, dud: function (id) { link.send({ t: 'dud', id: id }); }, roll: function (id) { link.send({ t: 'roll', id: id }); }, P: P, game: game, flood: flood,
     accent: function () { return view && info ? game(view.game).color : '#FFC91F'; },
     /** El asiento de alguien en la fila de abajo o, si no está, donde se le vea. */
     seat: function (id) { return bars.querySelector('[data-p="' + id + '"]') || spot(id); } };
@@ -185,23 +185,27 @@
   }
   function clear() { if (current && current.stop) current.stop(); current = null; if (stopTimer) stopTimer(); stopTimer = null; }
 
+  /** El reloj: con vídeo no arranca hasta que suena. */
+  function tick(v, clock, bar) {
+    if (stopTimer) stopTimer(); stopTimer = TP.countdown(v.timer, function (f, s, changed) {
+      bar.style.transform = 'scaleX(' + f + ')'; clock.textContent = s;
+      top.className = s <= 5 ? 'hurry' : ''; app.classList.toggle('alarm', s <= 5 && s > 0);
+      if (changed && s === 10 && v.timer) SFX.hurry(1.12);
+      if (changed && s <= 5 && s > 0) SFX.play('tick');
+    });
+  }
   var shownType = '';
   function show(v) {
     clear(); view = v; need = v.need || []; done = v.done || []; risen = {};
     var g = game(v.game), clock = null, bar = null;
     app.className = 'play t-' + v.type + (v.type === 'intro' && v.page === 2 ? ' points' + (room.opts.host && room.opts.sound ? ' told' : '') : ''); app.style.setProperty('--a', g.color); app.style.setProperty('--p', '#ECEEF2');
     flood(null);
-    if (v.timer) { bar = h('i'); clock = h('b.clock'); }
+    bar = v.timer || v.track || v.type === 'clip' || v.type === 'karaoke' ? h('i') : null; if (bar) clock = h('b.clock');
     fill(top, h('div.line', null, bar), v.type === 'between' ? h('b.gname.next', null, 'Después: ' + g.name) : ART.icon(g.id), v.type === 'between' ? null : h('b.gname', null, g.name), v.round ? rounds(v.round) : null, h('span.space'), clock, h('span.mini', null, info.code));
     fill(scene);
     if (v.type !== shownType) { scene.classList.remove('enter'); void scene.offsetWidth; scene.classList.add('enter'); shownType = v.type; }
     current = (SCENES[v.type] || SCENES.big)(v, scene) || {};
-    if (v.timer) stopTimer = TP.countdown(v.timer, function (f, s, changed) {
-      bar.style.transform = 'scaleX(' + f + ')'; clock.textContent = s;
-      top.className = s <= 5 ? 'hurry' : ''; app.classList.toggle('alarm', s <= 5 && s > 0);
-      if (changed && s === 10 && v.timer) SFX.hurry(1.12);
-      if (changed && s <= 5 && s > 0) SFX.play('tick');
-    }); else top.className = '';
+    top.className = ''; if (v.timer) tick(v, clock, bar);
     drawBars(); sound(v);
     // Quien acierta lo celebra y quien falla pone cara larga.
     if (v.reveal && v.reveal.picks && v.reveal.correct && v.reveal.correct.length) Object.keys(v.reveal.picks).forEach(function (o) { v.reveal.picks[o].forEach(function (id) { ART.feel(id, v.reveal.correct.indexOf(isNaN(o) ? o : v.reveal.correct.indexOf(+o) >= 0 ? +o : o) >= 0 ? 'happy' : 'sad', 3200); }); });

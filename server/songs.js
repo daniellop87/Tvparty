@@ -8,7 +8,7 @@ import { hash } from './audio.js';
 
 export const SONGS_DIR = process.env.SONGS_DIR || path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'canciones');
 export const TYPES = { '.mp3': 'audio/mpeg', '.m4a': 'audio/mp4', '.ogg': 'audio/ogg', '.wav': 'audio/wav' };
-const files = new Map();
+const files = new Map(), MAX = 2000;
 
 /** El nombre del archivo es la respuesta; la dirección que ve la tele no la revela. */
 export function mine(dir = SONGS_DIR) {
@@ -46,7 +46,7 @@ export async function addClip({ url, title, year }, { dir = SONGS_DIR, base } = 
   // La app de SoundCloud comparte enlaces cortos: se pregunta adónde llevan, sin seguirlos a otro sitio.
   if (/^https:\/\/on\.soundcloud\.com\/\w+\/?$/.test(String(url).trim())) try { url = (await fetch(url.trim(), { redirect: 'manual', signal: AbortSignal.timeout(6000) })).headers.get('location') || url; } catch { /* sin conexión */ }
   const id = anyId(url); if (!id) return { error: 'Eso no parece un enlace a una canción de YouTube o SoundCloud.' };
-  const now = clips(dir); if (now.some((c) => c.id === id)) return { error: 'Eso ya está en la lista.' }; if (now.length >= 300) return { error: 'La lista está llena.' };
+  const now = clips(dir); if (now.some((c) => c.id === id)) return { error: 'Eso ya está en la lista.' }; if (now.length >= MAX) return { error: 'La lista está llena.' };
   const seen = await lookup(id, base); if (seen.error) return seen;
   const tidy = (x) => String(x ?? '').replace(/[|\p{C}]/gu, ' ').replace(/\s+/g, ' ').trim(), name = (tidy(title) || tidy(seen.title).replace(/\s*[([][^)\]]*(official|oficial|video|vídeo|lyric|letra|audio|remaster|hd|4k)[^)\]]*[)\]]/gi, '')).slice(0, 80).trim();
   if (!name) return { error: 'Escribe tú el título: no contestan.' };
@@ -59,7 +59,7 @@ export function addList(text, dir = SONGS_DIR) {
   const old = clips(dir), has = new Set(old.map((c) => c.id)), good = [];
   for (const l of String(text ?? '').replace(/[^\P{C}\n]/gu, ' ').split('\n')) { const c = clip(l); if (c && !has.has(c.id)) { has.add(c.id); good.push(l.trim()); } }
   if (!good.length) return { error: 'No hay ninguna línea nueva que se entienda. Son así: enlace | título | año' };
-  if (old.length + good.length > 300) return { error: 'Como mucho caben 300 en la lista.' };
+  if (old.length + good.length > MAX) return { error: `Como mucho caben ${MAX} en la lista.` };
   try { fs.mkdirSync(dir, { recursive: true }); fs.appendFileSync(path.join(dir, LIST), `${read(dir).at(-1) ? '\n' : ''}${good.join('\n')}\n`); } catch { return { error: 'No se puede escribir en la carpeta canciones.' }; }
   return { added: good.length };
 }
