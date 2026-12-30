@@ -179,7 +179,7 @@ class Room {
     if (this.phase === 'lobby' && !p.met) { p.met = true; this.host.join(p); }
     conn.send({ t: 'joined', id: p.id, token: p.token, code: this.code, games: this.catalog, closet: CLOSET, next: !!m.next && p.key === m.next });
     this.sync(); this.wardrobe(p);
-    const shop = this.hub.shop; if (shop?.on) { const x = [m.pass, p.prof.pass].map((c) => c && shop.find(c)).find((c) => c && !shop.trouble(c)); if (x) { p.pass = x.code; if (p.key && p.prof.pass !== x.code) { p.prof.pass = x.code; this.hub.profiles.code(p.key, p.prof); } if (x.from && !shop.live(this.pass)) this.unlock(x); conn.send({ t: 'pass', mine: shop.brief(x) }); } }
+    const shop = this.hub.shop; if (shop?.on) { const x = [m.pass, p.prof.pass].map((c) => c && shop.find(c)).find((c) => c && !shop.trouble(c)); if (!x) { const old = [m.pass, p.prof.pass].map((c) => c && shop.find(c)).find((c) => shop.credit(c)); if (old) conn.send({ t: 'pass', mine: shop.brief(old) }); } if (x) { p.pass = x.code; if (p.key && p.prof.pass !== x.code) { p.prof.pass = x.code; this.hub.profiles.code(p.key, p.prof); } if (x.from && !shop.live(this.pass)) this.unlock(x); conn.send({ t: 'pass', mine: shop.brief(x) }); } }
     this.bag(p); if (p.view) conn.send({ t: 'view', v: pack(p.view) });
     this.stage?.presence();
   }
@@ -282,7 +282,7 @@ class Room {
     if (!to || to === p || !THROWS.includes(m.k) || !this.arm(p, now)) return;
     this.tv?.send({ t: 'throw', from: p.id, to: to.id, k: m.k });
     to.conn?.send({ t: 'splat', from: p.name, by: p.id, k: m.k });
-    const a = this.stage?.stats.get(p.id), b = this.stage?.stats.get(to.id); if (a && b) { a.thrown++; b.hit++; }
+    const a = this.stage?.stats.get(p.id), b = this.stage?.stats.get(to.id); if (a && b) { a.thrown++; b.hit++; (b.mud ||= {})[m.k] = (b.mud[m.k] || 0) + 1; }
     this.host.thrown(p, to);
   }
 
@@ -409,9 +409,12 @@ class Room {
       champions: champion ? this.here.map((p) => ({ id: p.id, stars: Math.max(0, p.stars - (mar.base.get(p.id) || 0)) })).sort((a, b) => b.stars - a.stars) : null,
     };
     if (mar && !champion) this.tvView.timer = this.timer(sides ? 26000 : 20000);
+    // Lo justo para que cada móvil pueda dibujar la foto del final.
+    const mud = (id) => Object.entries(stage.stats.get(id)?.mud || {}).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([k]) => k);
+    const photo = ranking[0] && { game: stage.def.id, name: stage.def.name, list: ranking.map((r) => ({ id: r.id, score: r.score, place: r.place, mud: mud(r.id) })), medals: stage.medals.map(({ id, title, why, art }) => ({ id, title, why, art })) };
     for (const p of this.here) {
       const r = ranking.find((x) => x.id === p.id);
-      p.view = { type: 'final', place: r?.place, score: r?.score, stars: r?.stars, next: !!mar && !champion, crew: sides && !two ? (({ name, win }) => ({ name, win, tie: !sides.some((x) => x.win) }))(sides.find((x) => x.ids.includes(p.id)) || {}) : undefined, night: table && this.games > 1 ? { place: table.rows.find((x) => x.id === p.id)?.place, stars: p.stars, n: this.games } : undefined };
+      p.view = { type: 'final', photo, place: r?.place, score: r?.score, stars: r?.stars, next: !!mar && !champion, crew: sides && !two ? (({ name, win }) => ({ name, win, tie: !sides.some((x) => x.win) }))(sides.find((x) => x.ids.includes(p.id)) || {}) : undefined, night: table && this.games > 1 ? { place: table.rows.find((x) => x.id === p.id)?.place, stars: p.stars, n: this.games } : undefined };
       p.conn?.send({ t: 'view', v: pack(p.view) });
     }
     if (champion) this.marathon = null;

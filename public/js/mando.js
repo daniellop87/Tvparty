@@ -26,7 +26,7 @@
       else if (m.t === 'closet') onCloset(m);
       else if (m.t === 'claim') claimed(m);
       else if (m.t === 'pass') passed(m);
-      else if (m.t === 'ticket') { ticket = m.id; var wb = tray && tray.querySelector('.topay'); if (wb) wb.href = '/planes#t=' + ticket; }
+      else if (m.t === 'ticket') { ticket = m.id; var wb = tray && tray.querySelector('.topay'); if (wb) wb.href = '/planes#t=' + ticket + (wb.getAttribute('data-up') ? '&m=' + wb.getAttribute('data-up') : ''); }
       else if (m.t === 'games') games = m.games;
       else if (m.t === 'lock') { var lg = games.filter(function (g) { return g.id === m.game; })[0]; if (lg) offer(lg); }
       else if (m.t === 'me') identity(m);
@@ -156,9 +156,17 @@
   /** Una línea en el vestíbulo: el pase sin estrenar, el que está en marcha o, para quien manda, cómo conseguirlo. */
   function passCard() {
     var s = room.shop; if (!s) return null; var ready = mypass && !mypass.until && !mypass.bad;
-    if (s.pass) return h('p.passon', null, ART.icon('crown'), s.pass + ' puesto. Quedan ' + left(s.until));
+    if (s.pass) return [h('p.passon', null, ART.icon('crown'), s.pass + ' puesto. Quedan ' + left(s.until)), s.pass === 'Pase Fiesta' ? upCard() : null];
     if (ready) return h('button.dressb.keep', { onclick: useIt }, ART.icon('crown'), h('span', null, h('b', null, 'Estrenar tu ' + mypass.name), h('small', null, 'Abre todos los juegos durante ' + mypass.time)));
+    if (upCard()) return upCard();
     return boss() ? h('button.dressb', { onclick: function () { offer(null); } }, ART.icon('crown'), h('span', null, h('b', null, 'Abre los ' + games.length + ' juegos'), h('small', null, 'Con un pase, para todo el salón'))) : null;
+  }
+  /** Solo a quien pagó la fiesta: el año, descontando lo que ya puso. */
+  function upCard() { var u = mypass && mypass.up; return u && u.last > Date.now() ? h('button.dressb.keep', { onclick: goUp }, ART.icon('spark'), h('span', null, h('b', null, 'Todo el año por ' + u.price), h('small', null, 'Te descontamos los ' + u.off + ' de tu fiesta'))) : null; }
+  function goUp() {
+    var u = mypass.up; ticket = null; link.send({ t: 'ticket' });
+    sheet('ident', [h('h2', null, 'Que no se acabe la fiesta'), h('p.lead', null, 'Sofarra Casa abre todos los juegos durante un año, con los de cada época. Cuesta ' + u.full + ' y ya has pagado ' + u.off + ': te queda en ' + u.price + '.'), h('p', null, 'Es un pago, no se renueva solo. Puedes decidirlo hasta el ' + new Date(u.last).toLocaleDateString('es', { day: 'numeric', month: 'long' }) + '.'),
+      h('a.main.topay', { href: '/planes#m=' + mypass.code, 'data-up': mypass.code, target: '_blank', rel: 'noopener' }, 'Tener todo el año por ' + u.price), h('button.alt', { onclick: shut }, 'Ahora no')]);
   }
   function useIt() { sheet('ident', [h('h2', null, 'Estrenar ' + mypass.name), h('p', null, 'Desde ahora y durante ' + mypass.time + ', todos los juegos abiertos en esta tele para todo el mundo. El tiempo no se puede parar.'), h('button.main', { onclick: function () { link.send({ t: 'pass', code: mypass.code, go: true }); } }, 'Estrenarlo ahora'), h('button.alt', { onclick: shut }, 'Luego')]); }
   function offer(g) {
@@ -359,7 +367,20 @@
     var v = view, next = v.next && room.marathon;
     var cw = v.crew, crewLine = cw && h('p.crewl' + (cw.win ? '.win' : ''), null, cw.tie ? 'Empate entre bandos' : cw.win ? 'Y gana tu ' + (room.opts.mode === 'pairs' ? 'pareja' : 'bando') : 'Esta vez no gana tu ' + (room.opts.mode === 'pairs' ? 'pareja' : 'bando'));
     fill(pad, h('div.wait', null, star(v.place === 1 ? 'happy' : 'smile'), h('h1', null, v.place ? (v.place === 1 ? (v.score ? 'Has ganado' : 'Empate a cero') : v.place + '.º puesto') : 'Partida terminada'), v.place ? h('p', null, v.score + ' puntos, +' + v.stars + (v.stars === 1 ? ' estrella' : ' estrellas')) : null, crewLine, v.night ? h('p.night', null, 'En la noche vas ' + v.night.place + '.º con ' + v.night.stars + (v.night.stars === 1 ? ' estrella' : ' estrellas')) : null,
-      boss() ? h('div.after', null, h('button.main', { onclick: function () { cmd(next ? 'skip' : 'again'); } }, next ? 'Siguiente juego' : 'Otra, otra'), next ? null : more(), h('button.alt', { onclick: function () { cmd('lobby'); } }, next ? 'Dejar el maratón' : 'Ver todos los juegos')) : h('p', null, next ? 'El siguiente juego empieza enseguida.' : 'Esperando el siguiente juego')), closetCard(), strip());
+      boss() ? h('div.after', null, h('button.main', { onclick: function () { cmd(next ? 'skip' : 'again'); } }, next ? 'Siguiente juego' : 'Otra, otra'), next ? null : more(), h('button.alt', { onclick: function () { cmd('lobby'); } }, next ? 'Dejar el maratón' : 'Ver todos los juegos')) : h('p', null, next ? 'El siguiente juego empieza enseguida.' : 'Esperando el siguiente juego')), v.photo ? h('button.dressb', { onclick: function () { snap(v.photo); }, style: { '--p': '#FFC91F', '--a': '#15151F' } }, ART.icon('champions'), h('span', null, h('b', null, 'La foto del podio'), h('small', null, 'Para mandarla a quien no vino'))) : null, closetCard(), strip());
+  }
+
+  // ---------- la foto del podio ----------
+  function snap(photo, bare) {
+    var pic = h('div.snap', null, h('p', null, 'Revelando…')), who = {}; photo.list.forEach(function (r) { who[r.id] = find(r.id); });
+    var app = /TVPartyMando/.test(navigator.userAgent), row = h('div.snapb');
+    sheet('photo', [h('h2', null, 'La foto del podio'), pic, h('button.opt' + (bare ? '' : '.on'), { role: 'switch', 'aria-checked': !bare, onclick: function () { snap(photo, !bare); } }, h('span', null, h('b', null, 'Con los nombres'), 'Quítalos si la vas a publicar'), h('i.sw')), row, h('button.alt', { onclick: shut }, 'Cerrar')]); var mineBox = tray;
+    PHOTO.make(photo, who, { bare: bare, host: location.host }).then(function (blob) {
+      if (tray !== mineBox) return; var url = URL.createObjectURL(blob), file = null; try { file = new File([blob], 'sofarra.png', { type: 'image/png' }); } catch (e) { /* navegador antiguo */ }
+      var rd = new FileReader(); rd.onload = function () { fill(pic, h('img', { src: rd.result, alt: 'El podio de ' + photo.name })); }; rd.readAsDataURL(blob);
+      var can = file && navigator.canShare && navigator.canShare({ files: [file] });
+      fill(row, can ? h('button.main', { onclick: function () { navigator.share({ files: [file] }).catch(function () {}); } }, 'Compartir') : app ? h('p', null, 'Haz una captura de pantalla para guardarla.') : h('a.main', { href: url, download: 'sofarra.png' }, 'Guardar la foto'));
+    }).catch(function () { if (tray === mineBox) fill(pic, h('p', null, 'No ha salido. Prueba otra vez.')); });
   }
 
   // ---------- vestíbulo ----------

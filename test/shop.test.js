@@ -22,6 +22,7 @@ function stripe() {
       const f = Object.fromEntries(new URLSearchParams(b)), u = req.url, out = (c, m) => res.writeHead(c, { 'content-type': 'application/json' }).end(JSON.stringify(m)); S.calls.push({ m: req.method, u, f, h: req.headers });
       if (req.headers.authorization !== 'Bearer sk_test_abcdefghijkl') return out(401, { error: { type: 'auth' } });
       if (u === '/v1/webhook_endpoints') return out(200, { id: 'we_1', secret: 'whsec_x' });
+      if (/\/expire$/.test(u)) { const s = S.sessions[u.split('/').at(-2)]; if (s.payment_status === 'paid') return out(400, { error: { code: 'complete' } }); s.status = 'expired'; return out(200, s); }
       if (u === '/v1/refunds') return S.fail ? out(500, { error: { code: 'x' } }) : out(200, { id: 're_1' });
       if (req.method === 'POST') { const id = `cs_test_${Object.keys(S.sessions).length + 1}`; S.sessions[id] = { id, url: `https://pago.ejemplo/${id}`, payment_status: 'unpaid', status: 'open', currency: 'eur', amount_total: +f['line_items[0][price_data][unit_amount]'], metadata: { pase: f['metadata[pase]'] }, payment_intent: `pi_${id}`, customer_details: { email: 'Quien@Compra.es' } }; return out(200, S.sessions[id]); }
       const s = S.sessions[u.split('/').pop()]; return s ? out(200, s) : out(200, { data: [] });
@@ -117,5 +118,23 @@ test('Haz Piña solo se anuncia con dirección, y los enlaces cuentan sin saber 
     const r = await get('/ir/hazpina?de=locales'); assert.equal(r.status, 302); assert.equal(r.headers.get('location'), 'https://pina.ejemplo/?utm_source=sofarra&utm_medium=web&utm_campaign=locales'); assert.equal(r.headers.get('set-cookie'), null); assert.match((await get('/ir/hazpina?de=%0d%0aX')).headers.get('location'), /campaign=web$/);
     await html('/?de=hazpina'); assert.equal(m.shop.report.sum.pina, 2); assert.equal(m.shop.report.sum.depina, 1); assert.match(await html('/temporada'), /Ahora, hasta el/);
     const tv = await new Client(m.port).open({ t: 'tv' }), code = (await tv.until((x) => x.t === 'hello')).code; let last; for (let i = 0; i < 11; i++) { const c = await new Client(m.port).open(), w = c.until((x) => x.t === 'joined' || x.t === 'err'); c.send({ t: 'join', code, name: `J${i}`, avatar: 0 }); last = await w; } assert.equal(last.code, 'full'); assert.equal(last.big, '/ir/hazpina?de=sala');
+  } finally { await m.close(); }
+});
+
+test('del Pase Fiesta al año: se descuenta una vez, a tiempo, y sin trampas con las devoluciones', async () => {
+  const m = await mount(); try {
+    const start = async (x) => { const { url } = await m.post('pagar', { agree: true, ...x }); return url?.split('/').pop(); }, pay = (id) => { m.S.sessions[id].payment_status = 'paid'; return m.shop.settle(id); };
+    const f = await pay(await start({ plan: 'fiesta' })), up = () => m.post('mejora', { code: f.code });
+    assert.match((await up()).error, /estrénalo/); m.shop.start(f); const q = await up(); assert.deepEqual([q.cents, q.price, q.off], [2500, '25 €', '4,99 €']); assert.equal(m.shop.brief(f).up.cents, 2500);
+    assert.equal((await m.post('pagar', { plan: 'local', agree: true, from: f.code })).status, 400);
+    // dos pagos a la vez: el primero se cierra
+    const a = await start({ plan: 'casa', from: f.code }), b = await start({ plan: 'casa', from: f.code }); assert.equal(m.S.sessions[a].status, 'expired'); assert.equal(m.S.sessions[b].amount_total, 2500);
+    const casa = await pay(b); assert.equal(casa.cents, 2500); assert.match((await up()).error, /ya se descontó/); assert.equal(m.shop.report.sum.up, 1);
+    // con el año comprado, la fiesta no se devuelve por separado; al devolver el año, vuelve a contar
+    await assert.rejects(m.shop.withdraw({ code: f.code, email: 'quien@compra.es', go: true }), /Desiste primero/); assert.equal((await m.shop.withdraw({ code: casa.code, email: 'quien@compra.es', go: true })).back, '25 €'); assert.equal((await up()).cents, 2500);
+    // devolver la fiesta con un pago a medias lo cierra antes
+    const c = await start({ plan: 'casa', from: f.code }); await m.shop.withdraw({ code: f.code, email: 'quien@compra.es', go: true }); assert.equal(m.S.sessions[c].status, 'expired'); assert.match((await up()).error, /devolvió/);
+    const g = await pay(await start({ plan: 'fiesta' })); m.shop.start(g); m.clock.t += (2 + 13) * 864e5; assert.ok(m.shop.credit(g)); m.clock.t += 2 * 864e5; assert.equal(m.shop.credit(g), null);
+    const free = m.shop.gift('fiesta'); m.shop.start(free); assert.equal(m.shop.credit(free), null);
   } finally { await m.close(); }
 });

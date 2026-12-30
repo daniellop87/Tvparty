@@ -19,19 +19,36 @@
   all('#chips button', function (b) { b.addEventListener('click', function () { var t = b.getAttribute('data-tag'); all('#chips button', function (x) { x.setAttribute('aria-pressed', x === b); }); all('section.tag', function (s) { s.hidden = !!t && s.getAttribute('data-tag') !== t; }); }); });
 
   // ---------- comprar ----------
-  var tick = /[#&]t=([0-9a-f]{24})/.exec(location.hash); try { if (tick) { sessionStorage.setItem('ticket', tick[1]); history.replaceState(null, '', location.pathname); } } catch (e) { /* sin almacenamiento */ }
+  var HASH = location.hash, tick = /[#&]t=([0-9a-f]{24})/.exec(HASH); try { if (tick) { sessionStorage.setItem('ticket', tick[1]); history.replaceState(null, '', location.pathname); } } catch (e) { /* sin almacenamiento */ }
   var kept = null; try { kept = sessionStorage.getItem('ticket'); } catch (e) { /* sin almacenamiento */ } if (kept) { var play = $('.bar .btn'); play.href = '/jugar'; play.textContent = 'Volver a la partida'; } // viene del mando
-  var pay = $('#pay'), plan = null;
-  all('[data-buy]', function (b) { b.addEventListener('click', function () {
-    plan = b.getAttribute('data-buy'); var card = b.parentNode; $('#payname').textContent = plan === 'local' || plan === 'local12' ? 'Sofarra Local, ' + card.querySelector('h3').textContent.toLowerCase() : card.querySelector('h3').textContent; $('#paysum').textContent = card.querySelector('.price').textContent + '. IVA incluido y sin renovación.';
+  var pay = $('#pay'), plan = null, from = null;
+  function terms() {
     fill($('#agreet'), 'Acepto las ', h('a', { href: '/legal/condiciones', target: '_blank' }, 'condiciones'), plan === 'fiesta' ? ' y quiero poder estrenarlo desde hoy. Sé que tengo 14 días para desistir, que si ya lo he estrenado pagaré la parte usada y que, gastadas las 48 horas, ya no podré.' : ' y quiero poder usarlo desde hoy. Sé que tengo 14 días para desistir y recuperar lo pagado.');
-    $('#agree').checked = false; $('#paybad').textContent = ''; if (pay.showModal) pay.showModal(); else pay.setAttribute('open', '');
+    $('#agree').checked = false; $('#paybad').textContent = '';
+  }
+  function open() { if (pay.showModal) pay.showModal(); else pay.setAttribute('open', ''); }
+  all('[data-buy]', function (b) { b.addEventListener('click', function () {
+    plan = b.getAttribute('data-buy'); from = null; var card = b.parentNode; $('#payname').textContent = plan === 'local' || plan === 'local12' ? 'Sofarra Local, ' + card.querySelector('h3').textContent.toLowerCase() : card.querySelector('h3').textContent; $('#paysum').textContent = card.querySelector('.price').textContent + '. IVA incluido y sin renovación.';
+    terms(); open();
   }); });
   if (pay) $('#paygo').addEventListener('click', function () {
     var b = this, bad = $('#paybad'), t = null; if (!$('#agree').checked) { bad.textContent = 'Marca la casilla para seguir.'; return; } try { t = sessionStorage.getItem('ticket'); } catch (e) { /* sin almacenamiento */ }
-    b.disabled = true; bad.textContent = ''; post('pagar', { plan: plan, agree: true, ticket: t }).then(function (m) { location.href = m.url; }).catch(function (e) { b.disabled = false; bad.textContent = e.message; });
+    b.disabled = true; bad.textContent = ''; post('pagar', { plan: plan, agree: true, ticket: t, from: from }).then(function (m) { location.href = m.url; }).catch(function (e) { b.disabled = false; bad.textContent = e.message; });
   });
   window.addEventListener('pageshow', function () { if (pay) $('#paygo').disabled = false; });
+
+  // Del Pase Fiesta al año, descontando lo pagado.
+  var up = $('#up'); if (up) {
+    up.addEventListener('submit', function (e) {
+      e.preventDefault(); var b = up.querySelector('button'), bad = up.querySelector('.bad'); b.disabled = true; bad.textContent = '';
+      post('mejora', { code: $('#upcode').value }).then(function (c) {
+        up.hidden = true; $('#updone').hidden = false; fill($('#updone'), h('p.price', null, h('s', null, c.full), ' ', h('b', null, c.price)), h('p', null, 'Sofarra Casa durante un año. Ya hemos quitado los ' + c.off + ' de tu fiesta. Puedes decidirlo hasta el ' + new Date(c.last).toLocaleDateString('es', { day: 'numeric', month: 'long' }) + '.'), h('button.btn', { onclick: function () {
+          plan = 'casa'; from = c.code; $('#payname').textContent = 'Sofarra Casa'; $('#paysum').textContent = c.price + ', un pago, un año. IVA incluido y sin renovación. Descontado tu Pase Fiesta.'; terms(); open();
+        } }, 'Comprar por ' + c.price));
+      }).catch(function (x) { b.disabled = false; bad.textContent = x.message; });
+    });
+    var mine = /[#&]m=(PASE-[\w-]{14})/.exec(HASH); if (mine) { $('#upcode').value = mine[1]; $('#mejora').scrollIntoView(); up.querySelector('button').click(); }
+  }
 
   // ---------- gracias ----------
   var thanks = $('#thanks'), tries = 0; if (thanks) look();

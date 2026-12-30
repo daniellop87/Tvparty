@@ -6,7 +6,7 @@ import path from 'node:path';
 import { createHmac, randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
 import { GAMES, byId } from './games/index.js';
 
-const HOUR = 36e5, DAY = 24 * HOUR, API = '2026-12-16.endive', SIGNS = '2346789BCDFGHJKMNPQRTVWXZ', KEEP = 30;
+const HOUR = 36e5, DAY = 24 * HOUR, API = '2026-12-16.endive', SIGNS = '2346789BCDFGHJKMNPQRTVWXZ', KEEP = 30, UP = 14 * DAY;
 export const PLANS = {
   fiesta: { name: 'Pase Fiesta', cents: 499, hours: 48, rooms: 1, time: '48 horas' },
   casa: { name: 'Sofarra Casa', cents: 2999, hours: 365 * 24, rooms: 2, time: 'un año' },
@@ -63,11 +63,26 @@ export class Shop {
   trouble(p) { if (!p) return 'Ese pase no existe. Míralo otra vez.'; if (p.state === 'back') return 'Ese pase se devolvió.'; if (p.from && p.until <= this.now()) return 'Ese pase ya se ha terminado.'; if (!p.from && this.now() - p.paid > 365 * DAY) return 'Ese pase ha caducado sin estrenarse.'; return ''; }
   /** El tiempo empieza a contar al estrenarlo, no al comprarlo: así se puede regalar. */
   start(p) { if (p.from) return; p.from = this.now(); p.until = p.from + PLANS[p.kind].hours * HOUR; this.save(); }
-  brief(p) { return p && { code: p.code, kind: p.kind, name: PLANS[p.kind].name, time: PLANS[p.kind].time, until: p.until || 0, bad: this.trouble(p) || undefined }; }
+  brief(p) { return p && { code: p.code, kind: p.kind, name: PLANS[p.kind].name, time: PLANS[p.kind].time, until: p.until || 0, up: this.on && this.credit(p) || undefined, bad: this.trouble(p) || undefined }; }
 
   mint(kind, x) { let code; do { const s = Array.from({ length: 12 }, () => SIGNS[randomInt(SIGNS.length)]).join(''); code = `PASE-${s.slice(0, 4)}-${s.slice(4, 8)}-${s.slice(8)}`; } while (this.passes.has(plain(code))); const p = { code, kind, made: this.now(), ...x }; this.passes.set(plain(code), p); return p; }
   /** Un pase regalado, para sorteos, prensa o quien haya tenido un problema. */
   gift(kind, note) { if (!this.plan(kind)) throw new Oops('Ese plan no existe.'); const p = this.mint(kind, { state: 'paid', paid: this.now(), gift: true, note: String(note || '').slice(0, 80) }); this.save(); return p; }
+
+  // ---------- del Pase Fiesta a Sofarra Casa ----------
+  /** Lo que costaría el año descontando lo que ya se pagó por la fiesta, o nada si no toca. Hay catorce días desde que se acaba. */
+  credit(p) {
+    if (p?.kind !== 'fiesta' || p.gift || p.state !== 'paid' || !p.from || p.up || this.now() > p.until + UP) return null;
+    const full = this.plan('casa').cents, cents = full - p.cents; return cents >= 100 && cents < full ? { cents, price: euros(cents), full: euros(full), off: euros(p.cents), last: p.until + UP } : null;
+  }
+  upgrade(code) {
+    const p = this.find(code); if (!p) throw new Oops('Ese pase no existe. Míralo otra vez.', 404); const c = this.credit(p); if (c) return { ...c, code: p.code };
+    throw new Oops(p.kind !== 'fiesta' ? 'Ese no es un Pase Fiesta.' : p.gift ? 'Ese pase fue un regalo nuestro: no hay nada que descontar.' : p.state === 'back' ? 'Ese pase se devolvió.' : p.up ? 'Ese pase ya se descontó en una compra.' : !p.from ? 'Primero estrénalo. Lo descuentas cuando quieras, hasta catorce días después de que acabe.' : this.now() > p.until + UP ? 'Han pasado más de catorce días desde que se acabó.' : 'Ahora mismo no se puede descontar.', 409);
+  }
+  /** Cierra los pagos a medias que descuentan este pase, para que no se descuente dos veces. */
+  async loose(code) { for (const w of [...this.passes.values()]) if (w.state === 'wait' && w.old === code) { if (w.session) { await this.stripe('POST', `/v1/checkout/sessions/${w.session}/expire`, {}).catch(() => {}); await this.settle(w.session); } if (w.state === 'wait' && this.passes.has(plain(w.code))) throw new Oops('Hay otro pago a medias con ese pase. Prueba en unos minutos.', 409); } }
+  /** Si se devuelve el año, el Pase Fiesta vuelve a contar por sí mismo. */
+  release(p) { const o = p.old && this.passes.get(plain(p.old)); if (o?.up === p.code) delete o.up; }
 
   // ---------- cobrar ----------
   async stripe(method, where, form, idem, key = this.conf.key) {
@@ -91,14 +106,15 @@ export class Shop {
   }
   /** Quien compra desde la partida: al pagar, el pase le llega solo a su móvil. */
   ticket(key) { for (const [k, t] of this.tickets) if (t.at < this.now() - 2 * HOUR) this.tickets.delete(k); if (this.tickets.size > 5000) this.tickets.clear(); const id = randomBytes(12).toString('hex'); this.tickets.set(id, { key, at: this.now() }); return id; }
-  async checkout({ plan, agree, ticket }) {
+  async checkout({ plan, agree, ticket, from }) {
     if (!this.on) throw new Oops('Todavía no se puede comprar. Ahora mismo todo es gratis.', 409); const pl = this.plan(plan); if (!pl) throw new Oops('Ese plan no existe.');
     if (agree !== true) throw new Oops('Marca la casilla para seguir.');
-    const p = this.mint(plan, { state: 'wait', cents: pl.cents, agree: new Date(this.now()).toISOString(), key: this.tickets.get(ticket)?.key }), base = this.settings.url, what = `${pl.name}. Tu pase: ${p.code}`;
+    if (from) { if (plan !== 'casa') throw new Oops('Ese descuento es para Sofarra Casa.'); const old = this.upgrade(from).code; await this.loose(old); const c = this.upgrade(old); Object.assign(pl, { cents: c.cents, old, off: c.off }); }
+    const p = this.mint(plan, { state: 'wait', cents: pl.cents, ...(pl.old && { old: pl.old }), agree: new Date(this.now()).toISOString(), key: this.tickets.get(ticket)?.key }), base = this.settings.url, what = `${pl.name}. Tu pase: ${p.code}`;
     try {
       const s = await this.stripe('POST', '/v1/checkout/sessions', {
         mode: 'payment', locale: 'es', success_url: `${base}/gracias?s={CHECKOUT_SESSION_ID}`, cancel_url: `${base}/planes`, client_reference_id: p.code, metadata: { pase: p.code },
-        line_items: [{ quantity: 1, price_data: { currency: 'eur', unit_amount: pl.cents, tax_behavior: 'inclusive', product_data: { name: pl.name, description: `Todos los juegos durante ${pl.time}. Pago único, sin renovación.` } } }],
+        line_items: [{ quantity: 1, price_data: { currency: 'eur', unit_amount: pl.cents, tax_behavior: 'inclusive', product_data: { name: pl.name, description: `Todos los juegos durante ${pl.time}. Pago único, sin renovación.${pl.off ? ` Descontados los ${pl.off} de tu Pase Fiesta.` : ''}` } } }],
         payment_intent_data: { description: what, metadata: { pase: p.code } }, invoice_creation: { enabled: true, invoice_data: { description: what } }, ...(pl.business && { tax_id_collection: { enabled: true }, billing_address_collection: 'required' }),
         custom_text: { submit: { message: `Pago único de ${euros(pl.cents)}, IVA incluido. No se renueva solo.` } },
       }, `pase-${p.code}`);
@@ -111,6 +127,7 @@ export class Shop {
     const s = await this.stripe('GET', `/v1/checkout/sessions/${encodeURIComponent(id)}`); if (p.state !== 'wait') return p; // mientras tanto ha podido llegar por otro lado
     if (s.payment_status === 'paid' && s.metadata?.pase === p.code && s.currency === 'eur' && s.amount_total >= p.cents) {
       Object.assign(p, { state: 'paid', paid: this.now(), cents: s.amount_total, email: String(s.customer_details?.email || '').toLowerCase(), intent: typeof s.payment_intent === 'string' ? s.payment_intent : s.payment_intent?.id });
+      const o = p.old && this.passes.get(plain(p.old)); if (o) { o.up = p.code; this.hit('up'); }
       this.hit('sale'); this.save(); this.told(p);
     } else if (s.status === 'expired') { this.passes.delete(plain(p.code)); this.save(); }
     return p;
@@ -122,20 +139,21 @@ export class Shop {
     if (!good || ![...head.matchAll(/v1=([0-9a-f]{64})/g)].some((m) => timingSafeEqual(Buffer.from(m[1], 'hex'), good))) throw new Oops('Firma no válida.');
     const e = JSON.parse(raw), o = e.data?.object || {};
     if (e.type.startsWith('checkout.session.')) await this.settle(o.id);
-    else if (e.type === 'charge.refunded' && o.refunded || e.type === 'charge.dispute.created') { const p = o.payment_intent && [...this.passes.values()].find((x) => x.intent === o.payment_intent); if (p && p.state === 'paid') { p.state = 'back'; p.backAt = this.now(); this.save(); } }
+    else if (e.type === 'charge.refunded' && o.refunded || e.type === 'charge.dispute.created') { const p = o.payment_intent && [...this.passes.values()].find((x) => x.intent === o.payment_intent); if (p && p.state === 'paid') { p.state = 'back'; p.backAt = this.now(); this.release(p); this.save(); } }
   }
 
   // ---------- desistir ----------
   /** Catorce días. El Pase Fiesta ya estrenado se devuelve en proporción a lo que queda, y gastado del todo ya no. */
   quote(p) {
-    if (p.gift) return { error: 'Ese pase fue un regalo: no hay nada que devolver.' }; if (p.state === 'back') return { error: 'Ese pase ya se ha devuelto.' }; if (this.now() - p.paid > 14 * DAY) return { error: 'Han pasado los catorce días para desistir.' };
+    if (p.gift) return { error: 'Ese pase fue un regalo: no hay nada que devolver.' }; if (p.state === 'back') return { error: 'Ese pase ya se ha devuelto.' }; if (p.up) return { error: `Ese pase se descontó al comprar Sofarra Casa. Desiste primero de Sofarra Casa, con el pase ${p.up}.` }; if (this.now() - p.paid > 14 * DAY) return { error: 'Han pasado los catorce días para desistir.' };
     if (p.kind !== 'fiesta' || !p.from) return { cents: p.cents }; const left = Math.max(0, p.until - this.now()) / (PLANS.fiesta.hours * HOUR); return left > 0 ? { cents: Math.ceil(p.cents * left) } : { error: 'Las 48 horas ya se han disfrutado enteras, así que no se puede desistir.' };
   }
   async withdraw({ code, email, go }) {
     const p = this.find(code); if (!p || !p.gift && (p.email || '') !== String(email || '').trim().toLowerCase()) throw new Oops('No encontramos una compra con ese pase y ese correo.', 404);
     const q = this.quote(p); if (q.error) throw new Oops(q.error, 409); if (!go) return { name: PLANS[p.kind].name, code: p.code, cents: q.cents, back: euros(q.cents) };
+    if (p.kind === 'fiesta') { await this.loose(p.code); const again = this.quote(p); if (again.error) throw new Oops(again.error, 409); }
     // Primero queda constancia, y luego el dinero: si Stripe falla, la petición no se pierde.
-    Object.assign(p, { state: 'back', backAt: this.now(), back: q.cents, owed: true }); this.save();
+    Object.assign(p, { state: 'back', backAt: this.now(), back: q.cents, owed: true }); this.release(p); this.save();
     await this.refund(p).catch(() => {}); return { done: true, name: PLANS[p.kind].name, code: p.code, back: euros(q.cents), at: new Date(p.backAt).toLocaleString('es', { timeZone: 'Europe/Madrid', dateStyle: 'long', timeStyle: 'medium' }), sent: !p.owed };
   }
   async refund(p) { try { await this.stripe('POST', '/v1/refunds', { payment_intent: p.intent, amount: p.back, reason: 'requested_by_customer' }, `vuelta-${p.code}`); } catch (e) { if (e.why !== 'charge_already_refunded') throw e; } delete p.owed; this.save(); }
