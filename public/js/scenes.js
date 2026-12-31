@@ -944,16 +944,16 @@
     var steps = v.steps, k = 0, wait = null, pips = steps && h('div.lens3', null, steps.map(function (x) { return h('span', null, x + ' s'); }));
     // La intro: suena un poco, calla y vuelve a empezar algo más larga.
     function go() { var on = k++; Array.prototype.forEach.call(pips.children, function (e, i) { e.className = i === on ? 'on' : i < on ? 'past' : ''; }); if (film) { if (on) film.play(v.track.at); wait = setTimeout(function () { film.pause(); if (k < steps.length) wait = setTimeout(go, 1500); }, steps[on] * 1000); return true; } disc.className = 'vinyl'; return SFX.sing(v.song, null, null, steps[on], function () { disc.className = 'vinyl still'; if (k < steps.length) wait = setTimeout(go, 1500); }); }
-    var disc = h('div.vinyl' + (v.mode ? '.m-' + v.mode : ''), null, h('div.disc', null, h('i')), h('b', null, r ? '' : '?'), eq), film = v.track && tube(Object.assign({ onplay: steps ? go : null }, v.track)), loud = film ? true : v.song ? steps ? go() : SFX.sing(v.song, v.mode) : true;
+    var disc = h('div.vinyl' + (v.mode ? '.m-' + v.mode : ''), null, h('div.disc', null, h('i')), h('b', null, r ? '' : '?'), eq), film = v.track && tube(Object.assign({ onplay: steps ? go : null, blind: !r }, v.track)), loud = film ? true : v.song ? steps ? go() : SFX.sing(v.song, v.mode) : true;
     function side(v) {
       var r = v.reveal, fast = r && v.fast && v.fast.length ? h('div.fast', null, v.fast.map(function (f, i) { return h('span', { style: { animationDelay: 0.3 + i * 0.25 + 's' } }, h('em', null, i + 1), who(f.id, 'happy'), h('b', null, '+' + f.bonus)); })) : null;
-      return h('div.zopts', null, h('p.kicker', null, r ? 'Era…' : v.mode ? MODES[v.mode] : '¿Qué canción es?'), v.options.map(function (o) { var ok = r && r.correct[0] === o.id, p = r && r.picks[o.id]; return h('div.opt' + (r ? ok ? '.ok' : '.off' : '.in'), null, h('em', { style: { backgroundColor: TP.MARKS[o.mark] } }, o.id), h('span.lab', null, o.label), p ? h('span.faces', null, p.map(function (id) { return who(id, ok ? 'happy' : 'sad'); })) : null); }), pips, fast, loud ? null : h('p.kicker', null, 'No hay sonido: pulsad OK en el mando de la tele'));
+      return h('div.zopts', null, h('p.kicker', null, r ? 'Era…' : v.mode ? MODES[v.mode] : '¿Qué canción es?', v.theme ? h('span.theme', null, v.theme) : null), v.options.map(function (o) { var ok = r && r.correct[0] === o.id, p = r && r.picks[o.id]; return h('div.opt' + (r ? ok ? '.ok' : '.off' : '.in'), null, h('em', { style: { backgroundColor: TP.MARKS[o.mark] } }, o.id), h('span.lab', null, o.label), p ? h('span.faces', null, p.map(function (id) { return who(id, ok ? 'happy' : 'sad'); })) : null); }), pips, fast, loud ? null : h('p.kicker', null, 'No hay sonido: pulsad OK en el mando de la tele'));
     }
     if (film) disc = film.el; else if (!v.song) disc.className = 'vinyl still';
     var col = side(v); fill(root, h('div.zoom' + (v.options.length > 4 ? '.six' : '') + (film ? '.reel' : ''), null, disc, col));
     return { stop: function () { clearInterval(t); clearTimeout(wait); SFX.stopSong(); if (film) film.stop(); },
       /** La respuesta sale al lado y el videoclip sigue: volver a cargarlo sería cortarlo. */
-      stay: film && function (n) { if (!n.reveal || !n.track || n.track.id !== v.track.id) return false; clearTimeout(wait); pips = null; var c = side(n); col.parentNode.replaceChild(c, col); col = c; if (steps) film.play(v.track.at); return true; } };
+      stay: film && function (n) { if (!n.reveal || !n.track || n.track.id !== v.track.id) return false; clearTimeout(wait); pips = null; if (film.unveil) film.unveil(); film.el.classList.remove('blind'); var c = side(n); col.parentNode.replaceChild(c, col); col = c; if (steps) film.play(v.track.at); return true; } };
   };
   // El reproductor de YouTube se maneja con mensajes, sin cargar su código en la página.
   // Hay uno para toda la noche: así, si una vez arranca (o alguien le da al play), ya no hay que volver a convencerlo.
@@ -970,15 +970,19 @@
     R.load = function (v, sound) {
       R.id = null; R.state = null; R.want = v.id; R.fresh = !R.up; if (R.up) { R.jot('carga ' + v.id); return R.cmd('loadVideoById', [{ videoId: v.id, startSeconds: v.at || 0 }]); }
       t0 = Date.now(); R.log = []; R.jot('abre ' + R.host.replace('https://www.', '') + ' ' + v.id); if (f) box.removeChild(f); clearInterval(knock);
-      f = h('iframe', { src: R.host + '/embed/' + v.id + '?enablejsapi=1&origin=' + encodeURIComponent(location.origin) + '&widget_referrer=' + encodeURIComponent(location.origin) + '&autoplay=1&playsinline=1&rel=0&start=' + (v.at || 0) + (sound ? '' : '&mute=1'), allow: 'autoplay; encrypted-media; fullscreen', referrerPolicy: 'strict-origin-when-cross-origin', title: 'YouTube' }); f.onload = function () { R.jot('página cargada'); };
+      f = h('iframe', { src: R.host + '/embed/' + v.id + '?enablejsapi=1&origin=' + encodeURIComponent(location.origin) + '&widget_referrer=' + encodeURIComponent(location.origin) + '&autoplay=1&playsinline=1&rel=0&controls=0&disablekb=1&fs=0&iv_load_policy=3&start=' + (v.at || 0) + (sound ? '' : '&mute=1'), allow: 'autoplay; encrypted-media; fullscreen', referrerPolicy: 'strict-origin-when-cross-origin', title: 'YouTube' }); f.onload = function () { R.jot('página cargada'); };
       box.insertBefore(f, note); knock = setInterval(function () { if (R.up) clearInterval(knock); else R.post({ event: 'listening' }); }, 300);
     };
+    /** Fuera subtítulos. No hay un ajuste para apagarlos, y su módulo puede cargarse tarde: se pide varias veces. */
+    R.bare = function () { [0, 700, 2000, 5000].forEach(function (ms) { setTimeout(function () { R.cmd('setOption', ['captions', 'track', {}]); R.cmd('unloadModule', ['captions']); R.cmd('unloadModule', ['cc']); }, ms); }); };
     /** La otra puerta de YouTube: hay redes y teles en las que solo funciona una de las dos. */
     R.swap = function () { R.host = HOSTS[HOSTS.indexOf(R.host) ? 0 : 1]; R.up = false; };
     R.keep = function () { try { localStorage.setItem('tv.yt', HOSTS.indexOf(R.host)); } catch (e) { /* modo privado */ } };
     /** Se queda encima del hueco que le deja cada pantalla: moverlo de sitio en la página lo haría recargar. */
     function follow() { raf = 0; if (!R.slot) return; var r = R.slot.getBoundingClientRect(); if (r.width > 40) { box.style.left = r.left + 'px'; box.style.top = r.top + 'px'; box.style.width = r.width + 'px'; box.style.height = r.height + 'px'; box.className = 'film0 on'; } raf = requestAnimationFrame(follow); }
     R.place = function (slot) { R.slot = slot; if (!raf) follow(); };
+    /** Mientras se adivina, el vídeo sale difuminado: en la imagen están quien canta y, a veces, el título. */
+    R.haze = function (on) { if (on) box.setAttribute('data-haze', ''); else box.removeAttribute('data-haze'); };
     R.leave = function (slot) { if (R.slot !== slot) return; R.slot = null; R.on = null; R.note(''); box.className = 'film0'; R.cmd('pauseVideo'); };
     /** Al cambiar de vídeo siguen llegando avisos del anterior. */
     function stale() { return R.id ? R.id !== R.want : !R.fresh; }
@@ -991,7 +995,7 @@
       if (i.videoData && i.videoData.video_id) R.id = i.videoData.video_id; if (stale()) return;
       // De cada rechazo llegan dos avisos: el número y, detrás, una palabra («auth»). Es el mismo fallo, no otro.
       if (i.videoData && i.videoData.errorCode) return oops(Number(i.videoData.errorCode) || 150);
-      if (typeof i.playerState === 'number' && i.playerState !== R.state) { R.state = i.playerState; R.jot('estado ' + R.state); } if (R.on) R.on('info', i);
+      if (typeof i.playerState === 'number' && i.playerState !== R.state) { R.state = i.playerState; R.jot('estado ' + R.state); if (R.state === 1) R.bare(); } if (R.on) R.on('info', i);
     });
     return R;
   }
@@ -1020,10 +1024,10 @@
     }
     function ok(e) { if (e.type === 'keydown' && e.keyCode !== 13) return; setTimeout(function () { if (!over) { tries = 0; sound(); if (want) R.cmd('playVideo'); } }, 150); }
     var duck = setInterval(function () { var t = SFX.talking(); if (t !== low) { low = t; if (ask && !mute) R.cmd('setVolume', [low ? 25 : 100]); } }, 200);
-    R.place(slot); R.note(''); start(); addEventListener('keydown', ok); addEventListener('click', ok);
-    return { el: el, going: function () { return going; }, over: function () { return over; }, log: function () { return R.log; }, pause: function () { want = false; R.cmd('pauseVideo'); }, play: function (at) { want = true; if (at != null) R.cmd('seekTo', [at, true]); R.cmd('playVideo'); }, mute: function (m) { mute = m; if (m) R.cmd('mute'); else { tries = 0; sound(); } }, stop: function () { if (!going && !over && Date.now() - born > 8000) TV.stuck(v.id, R.log); over = true; quiet(); clearInterval(duck); R.leave(slot); removeEventListener('keydown', ok); removeEventListener('click', ok); } };
+    R.haze(v.blind); R.place(slot); R.note(''); start(); addEventListener('keydown', ok); addEventListener('click', ok);
+    return { el: el, unveil: function () { R.haze(false); }, going: function () { return going; }, over: function () { return over; }, log: function () { return R.log; }, pause: function () { want = false; R.cmd('pauseVideo'); }, play: function (at) { want = true; if (at != null) R.cmd('seekTo', [at, true]); R.cmd('playVideo'); }, mute: function (m) { mute = m; if (m) R.cmd('mute'); else { tries = 0; sound(); } }, stop: function () { if (!going && !over && Date.now() - born > 8000) TV.stuck(v.id, R.log); over = true; quiet(); clearInterval(duck); R.leave(slot); removeEventListener('keydown', ok); removeEventListener('click', ok); } };
   }
-  /** El reproductor de SoundCloud, a la vista y con su autoría, como piden. */
+  /** El reproductor de SoundCloud, con su autoría, como piden. Lleva el título dentro: si es lo que hay que adivinar, se destapa con la respuesta. */
   function cloud(v) {
     var SC = 'https://w.soundcloud.com', going = false, over = false, sought = !v.at, note = h('p.tubeno'), want = true, mute = false;
     var f = h('iframe', { src: SC + '/player/?url=' + encodeURIComponent('https://soundcloud.com/' + v.id.slice(3)) + '&auto_play=' + !!(SFX.loud() && SFX.ready()) + '&visual=true&show_comments=false&hide_related=true', allow: 'autoplay; encrypted-media', title: v.title });
@@ -1039,7 +1043,7 @@
     function ok(e) { if (e.type === 'keydown' && e.keyCode !== 13) return; setTimeout(play, 150); }
     var slow = setTimeout(function () { if (!going && !over) say('No arranca sola: pulsad OK en el mando de la tele'); }, 8000);
     addEventListener('message', hear); addEventListener('keydown', ok); addEventListener('click', ok);
-    return { el: h('div.tube', null, f, note), pause: function () { want = false; cmd('pause'); }, play: function (at) { want = true; if (at != null) cmd('seekTo', at * 1000); play(); }, mute: function (m) { mute = m; cmd('setVolume', m || !SFX.loud() ? 0 : 100); }, stop: function () { clearTimeout(slow); removeEventListener('message', hear); removeEventListener('keydown', ok); removeEventListener('click', ok); } };
+    return { el: h('div.tube' + (v.blind ? '.blind' : ''), null, f, v.blind ? h('div.blinds', null, ART.icon('hits')) : null, note), pause: function () { want = false; cmd('pause'); }, play: function (at) { want = true; if (at != null) cmd('seekTo', at * 1000); play(); }, mute: function (m) { mute = m; cmd('setVolume', m || !SFX.loud() ? 0 : 100); }, stop: function () { clearTimeout(slow); removeEventListener('message', hear); removeEventListener('keydown', ok); removeEventListener('click', ok); } };
   }
   S.karaoke = function (v, root) {
     var n = h('strong', null, v.claps), clap = h('div.claps' + (v.id ? '.side' : '')), star = who(v.star, 'wow'), film = v.id && tube(v);

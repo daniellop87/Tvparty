@@ -44,3 +44,11 @@ test('en la sala se quita y se pone el ambiente, y siempre manda el calendario',
     c.send({ t: 'cmd', c: 'opts', season: 'halloween' }); assert.equal((await put('auto')).season.id, seasonOf());
   } finally { await s.close(); }
 });
+
+test('la música se elige por época, país y estilo', async () => {
+  const { STOCK } = await import('../server/songs.js'), { count, suits, tagsOf, tidy } = await import('../server/content/themes.js'), { films } = await import('../server/games/music.js');
+  assert.deepEqual([...tagsOf({ title: 'Hijo de la luna, de Mecano', year: 1986 })].sort(), ['80', 'es']); assert.ok(tagsOf({ title: 'Karol G - Provenza', year: 2022 }).has('co')); assert.ok(tagsOf({ title: 'La mía', marks: 'mayores, Rock, España' }).has('es')); assert.deepEqual(tidy(['es', 'x', 'es', 3]), ['es']); assert.deepEqual(tidy('es'), []);
+  for (const t of count(STOCK, []).tags) assert.ok(t.n >= 12, `${t.name}: ${t.n}`);
+  const g = (songs) => ({ kids: false, room: { dud: new Set(), opts: { songs, sound: 2 } } }), all = films(g(), () => true).length, some = films(g(['es', '80', 'mx']), () => true); assert.ok(some.length >= 12 && some.length < all); assert.ok(some.every((s) => s.year >= 1980 && s.year < 1990));
+  assert.ok(films(g(['es', '80']), () => true, 'era').some((s) => s.year > 2000)); assert.equal(films(g(['it', 'rap']), () => true).length, all, 'sin bastantes, de todo'); assert.ok(suits({ title: 'x' }, []));
+});

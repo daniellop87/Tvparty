@@ -2,18 +2,23 @@ import { MELODIES, HUM, HUM_KIDS, HITS } from '../content/music.js';
 import { RECORDINGS } from '../content/recordings.js';
 import { mine, clips, cloudList } from '../songs.js';
 import { shuffle, sample, int, down } from '../stage.js';
+import { ENOUGH, named, suits } from '../content/themes.js';
 import { guessing } from './wordplay.js';
 
 /** ¿Falla este vídeo en esta casa? */
 export const broken = (g, s) => !!s.id && (g.room.dud.has(s.id) || down(g.room, s.id));
 /** La lista de serie y la vuestra, sin los vídeos que hayan fallado en esta casa. */
-export const films = (g, ok) => {
+const every = (g, ok) => {
   const from = g.room.hub?.settings?.data.source || 'yt', good = (v) => ok(v) && !broken(g, v), yt = (v) => !v.id.startsWith('sc:'); if (from === 'no') return [];
   const l = clips().filter((v) => good(v) && (from !== 'sc' || !yt(v))), sc = () => cloudList().filter(good);
   if (from === 'sc') { const c = [...l, ...sc()]; return c.length >= 8 ? c : clips().filter(good); }
   if (l.some(yt)) { const old = g.room.hub?.settings?.data.refused, k = old ? l.filter((v) => !(Date.now() - old[v.id] < 12096e5)) : l; return k.length >= 40 ? k : l; } // las que YouTube no ha dejado poner estos días
   return [...l, ...sc()]; // sin YouTube, lo mismo pero de SoundCloud
 };
+/** Lo mismo, solo de lo que se ha elegido en el móvil. `skip` pasa por alto la época, en los juegos que van de años. Si con eso no hay para una partida, se toca de todo. */
+export const films = (g, ok, skip) => { const l = every(g, ok), t = g.room.opts.songs; if (!t?.length) return l; const k = l.filter((v) => suits(v, t, skip)); return k.length >= ENOUGH ? k : l; };
+/** ¿Se está tocando solo lo elegido? Entonces no se cuela nada de otro sitio. */
+export const picky = (g) => !!g.room.opts.songs?.length && loud(g) && films(g, forAll(g)).some((v) => suits(v, g.room.opts.songs, 'era'));
 export const loud = (g) => !!(g.room.audible && g.room.opts.sound > 0);
 const forAll = (g) => (v) => !g.kids || v.kids !== false;
 /**
@@ -58,7 +63,7 @@ const s0 = (song, steps) => (steps ? 0 : song.at ?? int(12, 45) / 100); // las d
 async function watch(g, song, pool, mode, steps) {
   const near = (s) => Math.abs((s.year || 1990) - (song.year || 1990)); // las otras cinco son de su época: si no, se adivina por descarte
   const opts = shuffle([song, ...shuffle(pool.filter((s) => s.title !== song.title)).slice(0, 60).sort((a, b) => near(a) - near(b)).slice(0, 5)]).map((s, i) => ({ id: 'ABCDEF'[i], mark: i % 4, label: s.title })), right = opts.find((o) => o.label === song.title).id;
-  const v = { type: 'listen', track: { id: song.id, at: steps ? 0 : song.at || 40, title: song.title, rate: { fast: 1.75, slow: 0.5 }[mode] }, options: opts, mode, steps: steps?.map((x) => x + 2) }, got = await g.ask({ ms: 24000, tv: v, pad: { type: 'choice', title: '¿Qué canción es?', options: opts }, check: (p, x) => opts.some((o) => o.id === x) && { v: x } }); if (!got) return false;
+  const v = { type: 'listen', track: { id: song.id, at: steps ? 0 : song.at || 40, title: song.title, rate: { fast: 1.75, slow: 0.5 }[mode] }, options: opts, mode, steps: steps?.map((x) => x + 2), theme: suits(song, g.room.opts.songs) && named(g.room.opts.songs) || undefined }, got = await g.ask({ ms: 24000, tv: v, pad: { type: 'choice', title: '¿Qué canción es?', options: opts }, check: (p, x) => opts.some((o) => o.id === x) && { v: x } }); if (!got) return false;
   const picks = {}; for (const [id, a] of got) (picks[a.v] ||= []).push(id); const fast = steps ? [...got].filter(([, a]) => a.v === right).sort((a, b) => a[1].t - b[1].t).slice(0, 3).map(([id], i) => ({ id, bonus: BONUS[i] })) : [];
   g.race(got, (id, a) => a.v === right, { plus: (p) => fast.find((f) => f.id === p.id)?.bonus || 0 }); if (fast.length && g.active.length > 1) g.room.host.say('quick', { a: by(g, fast[0].id).name });
   await g.show({ type: 'listen', track: v.track, options: opts, name: song.title, fast, reveal: { correct: [right], picks } }, 7000, (p) => { const a = got.get(p.id), ok = a?.v === right; return { type: 'wait', title: ok ? `+${g.gains.get(p.id) || 0}` : a ? 'No era esa' : 'Sin respuesta', sub: song.title, ok, bad: !ok }; });
@@ -82,7 +87,7 @@ async function listen(g, song, pool, mode, steps) {
 const real = new Set(RECORDINGS.map((s) => s.title)), BUILTIN = MELODIES.filter((s) => !real.has(s.title)), KNOWN = BUILTIN.filter((s) => !/\(/.test(s.title));
 /** Juega `n` rondas con videoclips. Las melodías solo salen si YouTube no va; vuestros archivos, si hay cuatro o más, se cuelan en una de cada tres. */
 async function rounds(g, n, play) {
-  const reels = loud(g) ? films(g, (v) => !v.sing && forAll(g)(v)) : [], tape = reels.length < 8 ? [] : fresh(g, reels, n + 6), notes = tunes(g, n), files = mine(), extra = tape.length && files.length > 3 ? g.deal('propias', files, Math.floor(n / 3)) : [];
+  const reels = loud(g) ? films(g, (v) => !v.sing && forAll(g)(v)) : [], tape = reels.length < 8 ? [] : fresh(g, reels, n + 6), notes = tunes(g, n), files = picky(g) ? [] : mine(), extra = tape.length && files.length > 3 ? g.deal('propias', files, Math.floor(n / 3)) : [];
   for (let r = 0; r < n;) {
     while (tape.length && broken(g, tape[0])) tape.shift();
     if (!tape.length && reels.length >= 8) { const more = films(g, (v) => !v.sing && forAll(g)(v)); if (more.length >= 8) tape.push(...fresh(g, more, 6)); } // se han gastado en vídeos que no se dejaban: a por más
@@ -144,7 +149,7 @@ export const hits = {
   pitch: 'Un éxito, un año. Gana quien más se acerque.',
   how: ['La tele pone una canción con su videoclip.', 'Escúchala bien: la época se nota.', 'Escribe en el móvil de qué año crees que es.'],
   async run(g) {
-    await ready(g); const n = g.len(4, 7, 10), reels = () => (loud(g) ? films(g, (v) => v.year && !v.sing).map((c) => ({ ...c, at: c.at || 40 })) : []), old = dated(g), spare = shuffle(old), seen = g.room.years ||= new Set(), bag = []; let r = 0;
+    await ready(g); const n = g.len(4, 7, 10), reels = () => (loud(g) ? films(g, (v) => v.year && !v.sing, 'era').map((c) => ({ ...c, at: c.at || 40 })) : []), old = dated(g), spare = shuffle(old), seen = g.room.years ||= new Set(), bag = []; let r = 0;
     const next = () => {
       const l = reels(); while (bag.length && broken(g, bag[0])) bag.shift(); if (l.length < n) return spare.find((c) => !seen.has(c.title)) || spare[r % spare.length];
       if (!bag.length) { let left = l.filter((c) => !seen.has(c.title)); if (left.length < n) { seen.clear(); left = l; } bag.push(...shuffle(left).slice(0, n)); } return bag.shift();

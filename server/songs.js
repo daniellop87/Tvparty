@@ -29,9 +29,9 @@ const LIST = 'youtube.txt', read = (dir) => { try { return fs.readFileSync(path.
 function clip(line) {
   if (line.trim()[0] === '#') return null;
   const [url, title, year, at, marks = ''] = line.split('|').map((x) => x.trim()), id = anyId(url), y = parseInt(year, 10);
-  return id && title ? { id, title: title.slice(0, 80), year: y > 1900 && y < 2100 ? y : null, at: Math.max(0, parseInt(at, 10) || 0), ...(/mayores/i.test(marks) && { kids: false }), ...(/cantar/i.test(marks) && { sing: true }) } : null;
+  return id && title ? { id, title: title.slice(0, 80), year: y > 1900 && y < 2100 ? y : null, at: Math.max(0, parseInt(at, 10) || 0), ...(/mayores/i.test(marks) && { kids: false }), ...(/cantar/i.test(marks) && { sing: true }), ...(marks.split(',').some((x) => x.trim() && !/^(mayores|cantar)$/i.test(x.trim())) && { marks }) } : null;
 }
-/** Líneas «enlace | título | año | segundo | marcas»; todo menos enlace y título es opcional. Marcas: «mayores», no sale con peques; «cantar», solo en Karaoke. Las que no se entienden se saltan. */
+/** Líneas «enlace | título | año | segundo | marcas»; todo menos enlace y título es opcional. Marcas, separadas por comas: «mayores», no sale con peques; «cantar», solo en Karaoke; y las de estilo o país de content/themes.js. Las que no se entienden se saltan. */
 export const own = (dir = SONGS_DIR) => read(dir).map(clip).filter(Boolean);
 /** La lista de serie. Lo que se quite de ella se apunta en el youtube.txt de casa como «- enlace», y «-*» la apaga entera: así sobrevive a las actualizaciones. */
 export const STOCK = fs.readFileSync(new URL('./content/videos.txt', import.meta.url), 'utf8').split(/\r?\n/).map(clip).filter(Boolean);

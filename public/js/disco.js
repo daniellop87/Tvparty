@@ -21,7 +21,7 @@
 
   // ---------- Bingo musical ----------
   S.bingo = function (v, root) {
-    var d = deck(v.track), ids = Object.keys(v.cards), minis = {}, solo = !d.el;
+    var d = deck(v.track && v.track.id && !v.open && !v.era ? Object.assign({ blind: true }, v.track) : v.track), ids = Object.keys(v.cards), minis = {}, solo = !d.el;
     function mini(id) {
       var c = v.cards[id], left = c.split('0').length - 1, cells = c.split('').map(function (x) { return h('i' + (x === '1' ? '.on' : ''), { style: { backgroundColor: x === '1' ? P(id).color : '' } }); }), tag = h('small'), e = h('div.bcard' + (v.win === id ? '.win' : '') + (v.who && v.who.indexOf(id) >= 0 ? '.has' : ''), null, who(id, v.win === id ? 'love' : ''), h('div.bdots', null, cells), h('b', null, P(id).name), tag);
       function note(n) { tag.textContent = v.win === id ? '¡Bingo!' : v.line === id && n > 2 ? 'Línea' : n === 1 ? '¡Le falta una!' : 9 - n + ' de 9'; e.classList.toggle('near', n === 1); } note(left);

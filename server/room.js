@@ -14,6 +14,7 @@ import { MODES, fits, groups, lineup, verdict } from './modes.js';
 import { Stage, Abort, shuffle } from './stage.js';
 import { pack } from './pack.js';
 import { EVER, KINDS } from './shop.js';
+import { count, named, tidy } from './content/themes.js';
 import { SEASONS, back, day, open, seasonOf } from './season.js';
 import { CLOSET, FREE, Profiles, isKey, opened, outfit } from './closet.js';
 
@@ -382,6 +383,7 @@ class Room {
         if ((m.season === 'auto' || m.season === 'off') && this.phase === 'lobby' && m.season !== this.opts.season) { this.opts.season = m.season; if (this.browse === 'season') this.browse = null; this.greet(); }
         if (typeof m.extra === 'boolean') this.opts.extra = m.extra;
         this.sync(); break;
+      case 'songs': if (this.phase === 'lobby') { if (m.set) { this.opts.songs = tidy(m.set); this.opts.tune = named(this.opts.songs) || undefined; this.sync(); } conn?.send({ t: 'songs', ...count(clips().filter((c) => !c.sing && (!this.opts.kids || c.kids !== false)), this.opts.songs || []) }); } break;
       case 'start': if (this.phase === 'lobby') this.start(this.selected, conn); break;
       case 'marathon':
         if (this.phase === 'lobby') { this.marathon = { left: 5, total: 5, base: new Map(this.here.map((p) => [p.id, p.stars])) }; this.nextMarathon(conn); }

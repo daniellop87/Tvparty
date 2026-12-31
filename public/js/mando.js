@@ -36,6 +36,7 @@
       else if (m.t === 'hex') hexed(m);
       else if (m.t === 'toast') { TP.toast(m.m, m.ms); }
       else if (m.t === 'clips') drawClips(m);
+      else if (m.t === 'songs') drawSongs(m);
       else if (m.t === 'err') { if (m.code === 'room' || m.code === 'token') { session = null; TP.store.set('session', null); } joined = false; home(); TP.toast(m.m); if (m.big) bigger(m.big); }
       else if (m.t === 'left') { leave(); }
       else if (m.t === 'replaced') { link.stop(); clear(); fill(top); fill(pad, h('div.wait', null, h('h1', null, 'Has entrado desde otro sitio'), h('p', null, 'Tu partida sigue en el otro móvil o en otra pestaña. Recarga para volver aquí.'))); }
@@ -286,6 +287,19 @@
       h('div.aim', null, room.players.filter(function (p) { return !p.gone && p.id !== session.id; }).map(function (p) { var face = ART.who(p, 'wow'); return h('button', { onclick: function () { var t = Date.now(); if (t - thrown < 480) return; thrown = t; link.send({ t: 'throw', to: p.id, k: k }); buzz(25); var b = face.getBoundingClientRect(), up = ART.icon(k, 'launch'); up.style.left = b.left + b.width / 2 - 38 + 'px'; up.style.top = b.top - 20 + 'px'; show(up, 620); ART.react(p.id, k);  face.classList.remove('shake'); void face.offsetWidth; face.classList.add('shake'); } }, face, h('b', null, p.name)); })), h('button.main', { onclick: closeTray }, 'Ya está bien')));
     document.body.appendChild(tray);
   }
+  // ---------- qué música suena ----------
+  var songBox = null, DRAWERS = [['era', 'Época'], ['pais', 'País'], ['estilo', 'Estilo']];
+  function openSongs() { songBox = h('div'); sheet('songs', [h('h2', null, '¿Qué música suena?'), h('p.lead', null, 'Vale para todos los juegos de Música. Puedes marcar varias cosas.'), songBox]); cmd('songs'); }
+  function drawSongs(m) {
+    if (!tray || !songBox || !tray.contains(songBox)) return; var on = m.tags.filter(function (t) { return t.on; }), few = on.length && m.n < 12;
+    function set(l) { cmd('songs', { set: l }); buzz(15); }
+    fill(songBox, DRAWERS.map(function (d) { return h('div', null, h('h3', null, d[1]), h('div.pills', { role: 'group', 'aria-label': d[1] }, m.tags.filter(function (t) { return t.g === d[0]; }).map(function (t) {
+      return h('button' + (t.on ? '.on' : ''), { 'aria-pressed': t.on, disabled: !t.on && !t.n, onclick: function () { set(t.on ? on.filter(function (x) { return x !== t; }).map(function (x) { return x.id; }) : on.concat(t).map(function (x) { return x.id; })); } }, t.name, h('small', null, t.n)); }))); }),
+      h('p.near' + (few ? '' : '.fine'), { role: 'status' }, few ? 'Solo hay ' + m.n + (m.n === 1 ? ' canción' : ' canciones') + ' así: con tan pocas sonará de todo. Quita alguna marca.' : on.length ? m.n + ' canciones' : 'Suena de todo: ' + m.n + ' canciones'),
+      h('button.main', { onclick: shut }, 'Listo'), on.length ? h('button.alt', { onclick: function () { set([]); } }, 'Que suene de todo') : null);
+  }
+  function songCard() { return h('button.modeb', { onclick: openSongs }, ART.icon('song'), h('span', null, h('small', null, 'Qué música suena'), h('b', null, room.opts.tune || 'De todo')), h('i.go')); }
+
   // ---------- YouTube y SoundCloud ----------
   var clipBox = null;
   function openClips() {
@@ -442,7 +456,7 @@
   }
   function aisle(n) {
     var c = cat === 'season' ? ['season', room.season ? room.season.name : 'De temporada', room.season ? room.season.say : ''] : CATS.filter(function (x) { return x[0] === cat; })[0], l = within(cat).slice().sort(function (a, b) { return (n < a.min) - (n < b.min); });
-    return h('div.boss', null, h('div.head.in', null, h('button.cog', { 'aria-label': 'Volver', onclick: function () { visit(null); } }, ART.icon('left')), h('div', null, h('h1', null, c[1]), h('p', null, c[2]))), h('div.entries', null, l.map(function (g) { return entry(g, n); })));
+    return h('div.boss', null, h('div.head.in', null, h('button.cog', { 'aria-label': 'Volver', onclick: function () { visit(null); } }, ART.icon('left')), h('div', null, h('h1', null, c[1]), h('p', null, c[2]))), cat === 'Música' ? songCard() : null, h('div.entries', null, l.map(function (g) { return entry(g, n); })));
   }
   function sheet(cls, kids) { closeTray(); tray = h('div.tray', { onclick: function (e) { if (e.target === tray) shut(); } }, h('div.box.tall.' + cls, null, kids)); document.body.appendChild(tray); }
   function shut() { setup = null; closeTray(); }
@@ -451,7 +465,7 @@
     cmd('select', { game: g.id }); var few = g.min - crowd(), done = (room.played || []).indexOf(g.id) >= 0; setup = null;
     sheet('info', [h('div.cover', { style: { '--c': g.color } }, ART.icon(g.id), h('div', null, h('small', null, g.tag + (g.max === 2 ? '. Solo para dos' : g.min > 1 ? '. Desde ' + g.min + ' personas' : '. Para cualquiera') + (done ? '. Ya jugado' : '')), h('h2', null, g.name))),
       h('p.lead', null, g.pitch), h('ol', null, g.how.map(function (t, i) { return h('li', null, h('b', null, i + 1), h('span', null, t)); })),
-      h('button.main', { disabled: few > 0, onclick: function () { shut(); cmd('start'); } }, few > 0 ? (few === 1 ? 'Falta una persona' : 'Faltan ' + few + ' personas') : 'Jugar'), h('button.alt', { onclick: luck ? surprise : shut }, luck ? 'Otro' : 'Ver más juegos')]);
+      g.tag === 'Música' && g.id !== 'pulse' && g.id !== 'hum' ? songCard() : null, h('button.main', { disabled: few > 0, onclick: function () { shut(); cmd('start'); } }, few > 0 ? (few === 1 ? 'Falta una persona' : 'Faltan ' + few + ' personas') : 'Jugar'), h('button.alt', { onclick: luck ? surprise : shut }, luck ? 'Otro' : 'Ver más juegos')]);
   }
   /** Uno al azar que se pueda jugar ya y, si es posible, que no haya salido. */
   function surprise() {
@@ -463,7 +477,7 @@
     var seg = function (label, key, l) { return h('div', null, h('h3', null, label), h('div.seg', { role: 'group', 'aria-label': label }, l.map(function (t, i) { return h('button' + (o[key] === i ? '.on' : ''), { 'aria-pressed': o[key] === i, onclick: function () { var x = {}; x[key] = i; cmd('opts', x); } }, t); }))); };
     var sw = function (key, name, what) { return h('button.opt' + (o[key] ? '.on' : ''), { role: 'switch', 'aria-checked': !!o[key], onclick: function () { var x = {}; x[key] = !o[key]; cmd('opts', x); } }, h('span', null, h('b', null, name), what), h('i.sw')); };
     var again = !!(setup && tray); var kids = [h('h2', null, 'Ajustes de la partida'), seg('Duración', 'len', ['Corta', 'Normal', 'Larga']), seg('Sonido de la tele', 'sound', ['Nada', 'Sin música', 'Todo']),
-      h('div', null, sw('kids', 'Modo peques', 'Más fácil y más tranquilo'), sw('host', 'Presentador', 'Comenta la partida y os pica por vuestro nombre'), sw('items', 'Jugarretas', 'Robos, hielo y tinta para quien puntúa mucho o va por detrás'), sw('extra', 'Rondas sorpresa', 'Entre juegos: regalar, robar o jugarse las estrellas'), h('button.opt' + (o.season === 'off' ? '' : '.on'), { role: 'switch', 'aria-checked': o.season !== 'off', onclick: function () { if (cat === 'season') { cat = null; homeAt = 0; } cmd('opts', { season: o.season === 'off' ? 'auto' : 'off' }); } }, h('span', null, h('b', null, 'Ambiente de temporada'), 'La tele se decora según la época del año'), h('i.sw')), h('button.opt', { onclick: function () { setup = null; openClips(); } }, h('span', null, h('b', null, 'YouTube y SoundCloud'), 'Ya hay más de mil canciones. Añade las tuyas'), h('i.go'))),
+      h('div', null, sw('kids', 'Modo peques', 'Más fácil y más tranquilo'), sw('host', 'Presentador', 'Comenta la partida y os pica por vuestro nombre'), sw('items', 'Jugarretas', 'Robos, hielo y tinta para quien puntúa mucho o va por detrás'), sw('extra', 'Rondas sorpresa', 'Entre juegos: regalar, robar o jugarse las estrellas'), h('button.opt' + (o.season === 'off' ? '' : '.on'), { role: 'switch', 'aria-checked': o.season !== 'off', onclick: function () { if (cat === 'season') { cat = null; homeAt = 0; } cmd('opts', { season: o.season === 'off' ? 'auto' : 'off' }); } }, h('span', null, h('b', null, 'Ambiente de temporada'), 'La tele se decora según la época del año'), h('i.sw')), h('button.opt', { onclick: function () { setup = null; openSongs(); } }, h('span', null, h('b', null, 'Qué música suena'), o.tune || 'De todo. Elige época, país o estilo'), h('i.go')), h('button.opt', { onclick: function () { setup = null; openClips(); } }, h('span', null, h('b', null, 'YouTube y SoundCloud'), 'Ya hay más de mil canciones. Añade las tuyas'), h('i.go'))),
       others.length ? h('div', null, h('h3', null, 'Jugadores'), others.map(function (p) { return h('div.kick', null, ART.who(p, p.on ? 'idle' : 'sleep'), h('span', null, p.name + (p.on ? '' : ', sin conexión')), h('button', { 'aria-label': 'Quitar a ' + p.name, onclick: function () { cmd('kick', { id: p.id }); } }, 'Quitar')); }), h('button.alt', { onclick: function () { cmd('reset'); } }, 'Poner las estrellas a cero')) : null, h('button.main', { onclick: shut }, 'Listo')];
     if (again) fill(tray.firstChild, kids); else sheet('setup', kids); setup = true; tray.firstChild.scrollTop = at;
   }
