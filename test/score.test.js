@@ -16,3 +16,12 @@ test('subir música en cualquier formato que suene en la tele, y ponerla', async
   for (const x of ['m4a', 'aac', 'ogg', 'oga', 'opus', 'flac', 'wav', 'webm']) { const y = await put(`x.${x}`, b); assert.equal(y.saved, `x.${x}`); assert.match((await fetch(at + y.ambient.find((z) => z.name === `x.${x}`).url)).headers.get('content-type'), /^audio\//); } assert.match((await put('x.wma', b)).error, /MP3/); assert.ok((await put('../../fuera.mp3', b)).saved); assert.ok(!fs.existsSync(path.join(dir, 'fuera.mp3')));
   const tv = await new Client(port).open({ t: 'tv' }); await tv.until((x) => x.t === 'hello'); const got = tv.until((x) => x.t === 'score'); await fetch(`${at}/api/ajustes/ambiente`, { method: 'POST', headers, body: JSON.stringify({ place: 'g:sumo', list: ['f:Mi canción.MP3'], vol: 0.5 }) }); assert.deepEqual((await got).score['g:sumo'], { l: [{ u: f.url }], v: 0.5 }); tv.close();
 });
+
+test('cada versión de la web tiene su dirección: ninguna caché puede enseñar la vieja', async (t) => {
+  const s = createServer({}); await new Promise((ok) => { s.server.listen(0, ok); }); const at = `http://127.0.0.1:${s.server.address().port}`; t.after(() => { s.server.close(); s.server.closeAllConnections(); });
+  for (const p of ['/', '/tv', '/jugar', '/admin', '/descargar', '/planes']) {
+    const html = await (await fetch(at + p)).text(), l = [...html.matchAll(/(?:src|href)="(\/(?:js|css)\/[^"]+)"/g)].map((m) => m[1]); assert.ok(l.length > 1, p);
+    for (const u of new Set(l)) { assert.match(u, /\?v=[0-9a-f]{8}$/); const r = await fetch(at + u); assert.equal(r.status, 200); assert.match(r.headers.get('cache-control'), /immutable/); await r.arrayBuffer(); }
+  }
+  for (const u of ['/js/tv.js', '/js/tv.js?v=00000000']) assert.equal((await fetch(at + u)).headers.get('cache-control'), 'no-cache');
+});

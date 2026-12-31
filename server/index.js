@@ -57,6 +57,17 @@ function qrCells(url) {
   return { size, cells: Array.from(data, (v) => (v ? 1 : 0)).join('') };
 }
 
+/** La huella de un archivo de la web; se vuelve a calcular si cambia. */
+const prints = new Map();
+function print(file) {
+  try { const { mtimeMs, size } = fs.statSync(file), at = `${mtimeMs}|${size}`, old = prints.get(file); if (old?.at === at) return old.v; const v = sha(file); prints.set(file, { at, v }); return v; } catch { return null; }
+}
+/**
+ * Cada JS y CSS lleva su huella en la dirección. Cloudflare los guarda cuatro horas aunque se le diga que no, y manda
+ * a los navegadores hacer lo mismo: sin esto, al actualizar se seguía viendo lo de antes.
+ */
+const dated = (html) => html.replace(/((?:src|href)=")(\/(?:js|css)\/[\w.-]+\.(?:js|css))"/g, (all, a, url) => { const v = print(path.join(PUBLIC, url)); return v ? `${a}${url}?v=${v}"` : all; });
+
 /** Con esto Android sabe que los enlaces de este sitio son de la app del mando. La huella es la de su firma. */
 const LINKS = JSON.stringify([{ relation: ['delegate_permission/common.handle_all_urls'], target: { namespace: 'android_app', package_name: 'casa.tvparty.mando', sha256_cert_fingerprints: ['3443ec6d295f1c5b6d109167a2cdf13a2b50a002f065219409b45d87ad34e1ca'.toUpperCase().match(/../g).join(':')] } }]);
 
@@ -121,7 +132,7 @@ export function createServer({ speed = 1, voice = null, settings = null, news = 
     const at = route(req, shop.on), sheet = ['GET', 'HEAD'].includes(req.method) && web(at === '/' ? at : at.replace(/\/$/, ''), baseUrl(req, server.address()?.port, settings?.url));
     if (sheet) {
       if (!sheet.type && req.method === 'GET' && !/bot|crawl|spider|preview/i.test(req.headers['user-agent'] || 'bot')) { shop.hit('visit'); arrival(shop, req, at, String(req.headers['x-forwarded-host'] || req.headers.host || '').split(':')[0].replace(/^www\./, '')); if (/[?&]de=hazpina\b/.test(req.url)) shop.hit('depina'); }
-      res.writeHead(200, { 'content-type': sheet.type || MIME['.html'], 'cache-control': 'no-cache', 'x-content-type-options': 'nosniff', 'referrer-policy': 'strict-origin-when-cross-origin', 'content-security-policy': "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'", ...(at === '/' && { vary: 'user-agent' }) }); return res.end(req.method === 'HEAD' ? undefined : sheet.html);
+      res.writeHead(200, { 'content-type': sheet.type || MIME['.html'], 'cache-control': 'no-cache', 'x-content-type-options': 'nosniff', 'referrer-policy': 'strict-origin-when-cross-origin', 'content-security-policy': "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'", ...(at === '/' && { vary: 'user-agent' }) }); return res.end(req.method === 'HEAD' ? undefined : sheet.type ? sheet.html : dated(sheet.html));
     }
     if (route(req) === '/.well-known/assetlinks.json') { res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'public, max-age=3600' }).end(LINKS); return; }
     if (route(req) === '/salud') { res.writeHead(200, { 'content-type': 'text/plain' }).end('ok'); return; }
@@ -135,9 +146,11 @@ export function createServer({ speed = 1, voice = null, settings = null, news = 
     fs.readFile(file, (err, data) => {
       if (!err && file.endsWith('.apk')) data = stamp(data, baseUrl(req, server.address()?.port, settings?.url));
       if (err) { res.writeHead(404, { 'content-type': MIME['.txt'] }).end('No encontrado'); return; }
+      if (file.endsWith('.html')) data = dated(String(data));
+      const v = /[?&]v=([0-9a-f]{8})(?:&|$)/.exec(req.url)?.[1], kept = v && v === print(file);
       res.writeHead(200, {
         'content-type': MIME[path.extname(file)] || 'application/octet-stream',
-        'cache-control': file.endsWith('.woff2') ? 'public, max-age=604800' : 'no-cache',
+        'cache-control': kept ? 'public, max-age=31536000, immutable' : file.endsWith('.woff2') ? 'public, max-age=604800' : 'no-cache',
         'x-content-type-options': 'nosniff', ...(file.endsWith('.apk') && { 'content-disposition': `attachment; filename="${path.basename(file)}"` }),
         'content-security-policy': "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'self' ws: wss:; frame-src https://www.youtube.com https://www.youtube-nocookie.com https://w.soundcloud.com",
       });
