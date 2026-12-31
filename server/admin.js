@@ -26,7 +26,7 @@ const cookie = (req) => /(?:^|;\s*)ajustes=([0-9a-f]{64})/.exec(req.headers.cook
 /** Nombre de archivo sin rutas ni sorpresas. */
 function safe(name) {
   const n = path.basename(String(name).replace(/[\\/]/g, ' ')).replace(/[\p{C}<>:"|?*]/gu, '').replace(/^\.+/, '').trim(), ext = path.extname(n).toLowerCase();
-  if (!TYPES[ext] || !n.slice(0, -ext.length).trim() || n.length > 150) throw new Bad('Solo valen canciones en MP3, M4A, OGG o WAV.'); return n;
+  if (!TYPES[ext] || !n.slice(0, -ext.length).trim() || n.length > 150) throw new Bad('Ese formato no suena en las teles. Valen MP3, M4A, AAC, OGG, OPUS, FLAC, WAV y WEBM.'); return n;
 }
 const songs = () => { try { return fs.readdirSync(SONGS_DIR).filter((n) => n[0] !== '.' && TYPES[path.extname(n).toLowerCase()]).sort((a, b) => a.localeCompare(b, 'es')); } catch { return []; } };
 
@@ -59,6 +59,8 @@ export function admin({ settings, speaker, news, shop, blog, hub }) {
   const copy = () => { const { pass: a, code, sessions, elevenKey, acts, agents, cloud: c, shop: s = {}, ...rest } = settings.data, { key, hook, hookId, on, ...sale } = s; return JSON.stringify({ sofarra: 1, at: new Date().toISOString(), settings: { ...rest, shop: sale }, blog: blog.own, passes: [...shop.passes.values()], days: shop.days }); };
   setTimeout(keep, 6e4).unref(); setInterval(keep, 36e5).unref();
   /** Lo que pide atención: gravedad, qué pasa y en qué sección se arregla. */
+  /** La carpeta puede no existir todavía: entonces cuenta la de encima. */
+  const writable = () => { let d = FOLDER; while (!fs.existsSync(d) && path.dirname(d) !== d) d = path.dirname(d); try { fs.accessSync(d, fs.constants.W_OK); return true; } catch { return false; } };
   const pending = () => {
     const l = [], n = news?.()?.status || { state: 'off' }, d = disk(), v = speaker?.status || {}, owed = [...shop.passes.values()].filter((p) => p.owed).length, soon = shop.sold.filter((p) => shop.live(p) && !p.gift && p.kind !== 'fiesta' && p.until - Date.now() < 30 * 864e5).length;
     if (owed) l.push(['bad', owed === 1 ? 'Hay una devolución que Stripe no hizo.' : `Hay ${owed} devoluciones que Stripe no hizo.`, 'ventas']);
@@ -66,6 +68,7 @@ export function admin({ settings, speaker, news, shop, blog, hub }) {
     if (n.state === 'error') l.push(['bad', `La actualización ha fallado: ${n.error}`, 'sistema']); if (n.state === 'wait') l.push(['wait', 'Hay una versión nueva esperando a que nadie juegue.', 'sistema']);
     if (v.state === 'error' || v.state === 'key') l.push(['bad', `El presentador no tiene voz: ${v.error || 'falta la clave de ElevenLabs'}.`, 'presentador']);
     if (d && d.free < 5e8) l.push(['bad', `Queda poco disco: ${Math.round(d.free / 1e6)} MB.`, 'sistema']);
+    if (!writable()) l.push(['bad', 'No se pueden subir canciones: el servidor no puede escribir en su carpeta.', 'ambiente']);
     if (!shop.locks) l.push(['wait', 'Cualquiera puede jugar a todos los juegos. Activa los de pago cuando quieras.', 'juegos']);
     if (!shop.conf.on) l.push(['off', shop.missing.length ? `La venta está cerrada. Falta ${shop.missing.join(', ')}.` : 'La venta está cerrada, pero ya está todo listo para abrirla.', 'planes']); else if (!shop.on) l.push(['bad', `La venta no funciona: falta ${shop.missing.join(', ')}.`, 'planes']); else if (shop.test) l.push(['wait', 'La venta está en pruebas: Stripe no cobra de verdad.', 'planes']);
     if (soon) l.push(['wait', soon === 1 ? 'Un pase de pago se acaba antes de 30 días.' : `${soon} pases de pago se acaban antes de 30 días.`, 'ventas']);
@@ -211,7 +214,7 @@ export function admin({ settings, speaker, news, shop, blog, hub }) {
       if (fs.statSync(tmp).size > BIG) { fs.unlinkSync(tmp); throw new Bad('Como mucho, 40 MB por canción.', 413); }
       if (q.get('fin')) fs.renameSync(tmp, path.join(DIR, name));
     } catch (e) { if (e instanceof Bad) throw e; throw new Bad(`No se puede escribir en la carpeta de canciones (${e.code || e.message}).`, 500); }
-    return q.get('fin') ? all() : {};
+    return q.get('fin') ? { ...all(), saved: name } : {};
   }
 
   /** Hace una acción y la apunta, con quién la pidió si no ha sido desde el panel. */

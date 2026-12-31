@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { hash } from './audio.js';
 
 export const SONGS_DIR = process.env.SONGS_DIR || path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'canciones');
-export const TYPES = { '.mp3': 'audio/mpeg', '.m4a': 'audio/mp4', '.ogg': 'audio/ogg', '.wav': 'audio/wav' };
+export const TYPES = { '.mp3': 'audio/mpeg', '.m4a': 'audio/mp4', '.ogg': 'audio/ogg', '.wav': 'audio/wav', '.flac': 'audio/flac', '.aac': 'audio/aac', '.opus': 'audio/ogg', '.oga': 'audio/ogg', '.webm': 'audio/webm' };
 const files = new Map(), MAX = 2000;
 
 export const expose = (id, file) => files.set(id, file);

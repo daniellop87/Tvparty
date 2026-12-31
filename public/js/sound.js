@@ -217,6 +217,8 @@
     music: function (n, a) { if (want !== n) { want = n; alt = a || null; hurry = 1; calm = false; } tune(); },
     /** Respiro: calla la melodía y los golpes, y deja bajo y acordes. La canción sigue contando por debajo. */
     calm: function (x) { if (calm !== !!x) { calm = !!x; if (tape) level(); } },
+    /** Volumen de la canción subida que está sonando. */
+    volume: function (v) { if (alt) { alt.v = v; level(); } },
     hurry: function (x) { if (hurry !== x) { hurry = x; if (tape) tape.playbackRate = x; } },
     sing: sing, beats: beats, stopSong: stopSong, speak: speak, hush: hush, flush: function () { line = []; }, talking: function () { return talking; },
     playing: function () { return tape ? 'tape:' + tape.id : song; },

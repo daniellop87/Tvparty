@@ -101,18 +101,18 @@
   }
 
   // ---------- canciones ----------
-  function send(files, bar, btn, where) {
-    var list = Array.prototype.slice.call(files), total = list.reduce(function (n, f) { return n + f.size; }, 0), done = 0, bad = [], last = null, SIZE = 512 * 1024;
+  function send(files, bar, btn, where, after) {
+    var list = Array.prototype.slice.call(files), total = list.reduce(function (n, f) { return n + f.size; }, 0), done = 0, bad = [], names = [], last = null, SIZE = 512 * 1024;
     if (!list.length) return; btn.disabled = true; bar.style.width = '0'; bar.parentNode.hidden = false;
     function piece(f, at, id) {
       var end = Math.min(f.size, at + SIZE), fin = end === f.size;
-      return api('PUT', '/cancion?nombre=' + encodeURIComponent(f.name) + '&id=' + id + '&desde=' + at + (fin ? '&fin=1' : '') + (where ? '&en=' + where : ''), f.slice(at, end), true).then(function (m) { done += end - at; bar.style.width = done / total * 100 + '%'; if (fin) last = m; else return piece(f, end, id); });
+      return api('PUT', '/cancion?nombre=' + encodeURIComponent(f.name) + '&id=' + id + '&desde=' + at + (fin ? '&fin=1' : '') + (where ? '&en=' + where : ''), f.slice(at, end), true).then(function (m) { done += end - at; bar.style.width = done / total * 100 + '%'; if (fin) { last = m; names.push(m.saved); } else return piece(f, end, id); });
     }
-    list.reduce(function (p, f) { return p.then(function () { return piece(f, 0, Math.random().toString(36).slice(2, 12) + Date.now().toString(36)).catch(function (e) { bad.push(f.name + ': ' + e.message); }); }); }, Promise.resolve()).then(function () { btn.disabled = false; if (last) { S = last; } if (S) draw(); TP.toast(bad.length ? bad[0] : list.length === 1 ? 'Canción subida' : list.length + ' canciones subidas'); });
+    list.reduce(function (p, f) { return p.then(function () { return piece(f, 0, Math.random().toString(36).slice(2, 12) + Date.now().toString(36)).catch(function (e) { bad.push(f.name + ': ' + e.message); }); }); }, Promise.resolve()).then(function () { btn.disabled = false; if (last) { S = last; } if (S) draw(); if (after && names.length) after(names, bad.length > 0); TP.toast(bad.length ? bad[0] : list.length === 1 ? 'Canción subida' : list.length + ' canciones subidas'); });
   }
   var peek = false, stock = null;
   function music() {
-    var bar = h('i'), pick = h('input', { type: 'file', accept: '.mp3,.m4a,.ogg,.wav', multiple: true, hidden: true, onchange: function () { send(pick.files, bar, add); } }), add = h('button.main', { type: 'button', onclick: function () { pick.click(); } }, 'Subir canciones');
+    var bar = h('i'), pick = h('input', { type: 'file', accept: 'audio/*,.mp3,.m4a,.aac,.ogg,.oga,.opus,.flac,.wav,.webm', multiple: true, hidden: true, onchange: function () { send(pick.files, bar, add); } }), add = h('button.main', { type: 'button', onclick: function () { pick.click(); } }, 'Subir canciones');
     var link = field({ id: 'yt', placeholder: 'Enlace de YouTube o SoundCloud' }), year = field({ id: 'yy', inputMode: 'numeric', maxLength: 4, placeholder: 'Año', style: { maxWidth: '110px' } }), n = S.songs.length, many = h('textarea', { id: 'many', rows: 4, spellcheck: false, placeholder: 'https://youtu.be/… | Título | 1985' });
     var file = h('input', { type: 'file', accept: '.txt,text/plain', hidden: true, onchange: function () { var f = file.files[0]; if (!f) return; if (f.size > 4e5) return TP.toast('Ese archivo es demasiado grande para ser una lista.'); var rd = new FileReader(); rd.onload = function () { many.value = rd.result; TP.toast('Lista cargada: pulsa «Añadir la lista»'); }; rd.readAsText(f); } });
     function drop(what, path) { return h('button', { type: 'button', 'aria-label': 'Quitar ' + what, onclick: function (e) { var b = e.currentTarget; if (b.textContent !== '¿Seguro?') { b.textContent = '¿Seguro?'; setTimeout(function () { b.textContent = 'Quitar'; }, 3000); return; } run(b, function () { return api('DELETE', path); }, 'Quitada'); } }, 'Quitar'); }
@@ -152,28 +152,54 @@
   }
 
   // ---------- canciones de fondo ----------
-  var hearing = null, sample = new Audio(), openAt = null; sample.onended = function () { hearing = null; if (at === 'ambiente') draw(); };
-  function listen(x) { var same = hearing === x; hearing = same ? null : x; sample.pause(); SFX.unlock(); SFX.music(null); if (!same) { if (x[0] === 't') SFX.music(x.slice(2)); else { var f = S.ambient.filter(function (a) { return 'f:' + a.name === x; })[0]; sample.src = f.url; sample.volume = 0.6; sample.play().catch(function () { hearing = null; TP.toast('Ese archivo no se puede escuchar aquí'); draw(); }); } } draw(); }
-  function hush() { if (hearing) { hearing = null; sample.pause(); SFX.music(null); } }
+  // Se oye con el mismo motor que la tele: la misma canción y al mismo volumen.
+  var on = null, openAt = null, turn = 0, STYLE = { funk: 'funk', disco: 'disco', bossa: 'bossa nova', swing: 'swing', chip: 'consola antigua', western: 'del Oeste', spanish: 'española', surf: 'surf', dembow: 'dembow', march: 'de marcha', spy: 'de espías', calypso: 'calipso', samba: 'samba', synth: 'sintetizador', lofi: 'tranquila', toy: 'caja de música', ska: 'ska', circus: 'de circo' };
+  function label(x) { if (x[0] === 'g') { var g = S.games.filter(function (y) { return y.id === x.slice(2); })[0]; return 'La de ' + (g ? g.name : x.slice(2)); } return x[0] === 't' ? S.house[x.slice(2)] || x : x.slice(2).replace(/\.\w+$/, ''); }
+  function songGames() { return S.games.filter(function (g) { return S.deaf.indexOf(g.id) < 0 && !g.off; }); }
+  /** Lo que suena de verdad en un momento: [canciones, cómo se dice, volumen]. Sin tocar, lo mismo que elige la tele. */
+  function heard(place) {
+    var c = S.score[place], G = S.score.games, id = place.slice(2), game = place[0] === 'g' && place[1] === ':', each = function () { return songGames().map(function (g) { return S.score['g:' + g.id] ? null : 'g:' + g.id; }).filter(Boolean); };
+    if (c) return c.off ? [[], 'En silencio', 1] : [c.list, c.list.map(label).join(', '), c.vol || 1];
+    if (game) return G ? G.off ? [[], 'En silencio, como «Todos los juegos»', 1] : [G.list, 'La de «Todos los juegos»: ' + G.list.map(label).join(', '), G.vol || 1] : [['g:' + id], 'La suya' + (STYLE[TUNES.cast[id]] ? ', ' + STYLE[TUNES.cast[id]] : ''), 1];
+    if (place === 'lobby') return [['t:lobby3', 't:lobby', 't:lobby2'], 'Se turnan ' + ['lobby', 'lobby2', 'lobby3'].map(function (k) { return '«' + S.house[k] + '»'; }).join(', '), 1];
+    if (place === 'games') return [each(), 'Cada juego, la suya', 1];
+    if (place === 'intro' || place === 'board') return G ? G.off ? [[], 'En silencio, como «Todos los juegos»', 1] : [G.list, 'La del juego: ' + G.list.map(label).join(', '), G.vol || 1] : [each(), place === 'intro' ? 'La del juego que se explica' : 'La del juego, sin la melodía', 1];
+    return [['t:' + place], S.house[place], 1];
+  }
+  /** Suena la canción `i` de la lista. `key` dice qué botón la ha puesto. */
+  function play(key, list, i, vol, where, soft) {
+    i = (i + list.length) % list.length; var x = list[i], f = x[0] === 'f' && S.ambient.filter(function (a) { return 'f:' + a.name === x; })[0]; SFX.unlock(); SFX.calm(false);
+    on = { key: key, list: list, i: i, vol: vol, where: where, soft: soft };
+    if (x[0] !== 'f') { SFX.music(null); SFX.music(x.slice(2)); } else if (!f) { hush(); return TP.toast('Ese archivo ya no está'); } else SFX.music('oir' + ++turn, { u: f.url, v: vol, next: function () { if (list.length > 1) play(key, list, i + 1, vol, where, soft); else hush(); draw(); }, fail: function () { hush(); TP.toast('Ese archivo no se puede escuchar aquí'); draw(); } });
+    if (soft) SFX.calm(true); draw();
+  }
+  function hush() { if (on) { on = null; SFX.calm(false); SFX.music(null); } }
+  function toggle(key, list, vol, where, soft, mix) { if (on && on.key === key) { hush(); draw(); } else play(key, list, mix ? Math.floor(Math.random() * list.length) : 0, vol, where, soft); }
+  /** Lo que está sonando, siempre a la vista. */
+  function deck() { return on ? h('div.deck', { role: 'status' }, h('i.eq', { 'aria-hidden': 'true' }, h('u'), h('u'), h('u')), h('div', null, h('b', null, label(on.list[on.i])), on.where ? h('small', null, on.where + (on.list.length > 1 ? ', ' + (on.i + 1) + ' de ' + on.list.length : '')) : null), on.list.length > 1 ? h('button', { type: 'button', onclick: function () { play(on.key, on.list, on.i + 1, on.vol, on.where, on.soft); } }, 'Siguiente') : null, h('button', { type: 'button', onclick: function () { hush(); draw(); } }, 'Parar')) : null; }
   function ambiente() {
-    var bar = h('i'), pick = h('input', { type: 'file', accept: '.mp3,.m4a,.ogg,.wav', multiple: true, hidden: true, onchange: function () { send(pick.files, bar, add, 'ambiente'); } }), add = h('button.main', { type: 'button', onclick: function () { pick.click(); } }, 'Subir canciones');
-    function label(x) { return x[0] === 't' ? S.house[x.slice(2)] || x : x.slice(2).replace(/\.\w+$/, ''); }
-    function ear(x) { return h('button', { type: 'button', 'aria-label': (hearing === x ? 'Parar ' : 'Escuchar ') + label(x), onclick: function () { listen(x); } }, hearing === x ? 'Parar' : 'Escuchar'); }
-    function put(place, m, b, ok) { run(b, function () { return api('POST', '/ambiente', Object.assign({ place: place }, m)); }, ok); }
+    var bar = h('i'), pick = h('input', { type: 'file', accept: 'audio/*,.mp3,.m4a,.aac,.ogg,.oga,.opus,.flac,.wav,.webm', multiple: true, hidden: true, onchange: function () { send(pick.files, bar, add, 'ambiente'); } }), add = h('button.main', { type: 'button', onclick: function () { pick.click(); } }, 'Subir canciones');
+    function ear(x, vol) { var k = 'x:' + x, p = on && on.key === k; return h('button' + (p ? '.main' : ''), { type: 'button', 'aria-label': (p ? 'Parar ' : 'Escuchar ') + label(x), onclick: function () { toggle(k, [x], vol || 1); } }, p ? 'Parar' : 'Escuchar'); }
+    function put(place, m, b, ok) { if (on && on.key === 'p:' + place && !('vol' in m && String(m.list) === String(on.list))) hush(); run(b, function () { return api('POST', '/ambiente', Object.assign({ place: place }, m)); }, ok); }
+    /** Sube y, sin más pasos, deja puesto lo subido en ese momento junto a lo tuyo que ya hubiera. */
+    function uploader(text, place, l, v) {
+      var bar2 = h('i'), f = h('input', { type: 'file', accept: 'audio/*,.mp3,.m4a,.aac,.ogg,.oga,.opus,.flac,.wav,.webm', multiple: true, hidden: true, onchange: function () { send(f.files, bar2, go, 'ambiente', function (names, some) { var n = l.filter(function (x) { return x[0] === 'f'; }); names.forEach(function (x) { if (n.indexOf('f:' + x) < 0) n.push('f:' + x); }); put(place, { list: n, vol: v }, go, some ? '' : 'Subida y puesta'); }); } }), go = h('button.main', { type: 'button', onclick: function () { f.click(); } }, text);
+      return h('div', null, f, go, h('div.up', { hidden: true }, bar2));
+    }
     /** Un momento: qué suena ahora y, abierto, la lista para marcar una o varias. */
     function row(place, name, help) {
-      var c = S.score[place], l = c && c.list || [], v = c && c.vol || 1, open = openAt === place, now = !c ? 'La de siempre' : c.off ? 'En silencio' : l.map(label).join(', ');
-      var all = Object.keys(S.house).map(function (k) { return 't:' + k; }), mine = S.ambient.map(function (f) { return 'f:' + f.name; }), tick = function (x) { return h('li', null, h('label.check', null, h('input', { type: 'checkbox', checked: l.indexOf(x) >= 0, onchange: function (e) { var n = l.filter(function (y) { return y !== x; }); if (e.target.checked) n.push(x); put(place, { list: n, vol: v }, e.target); } }), h('span', null, label(x))), ear(x)); };
-      return h('div.amb' + (open ? '.open' : ''), null, h('div.rowb', null, h('div', null, h('b', null, name), help ? h('p', null, help) : null, h('p.help', null, now)), h('button', { type: 'button', 'aria-expanded': String(open), onclick: function () { openAt = open ? null : place; draw(); } }, open ? 'Cerrar' : 'Cambiar')),
+      var c = S.score[place], l = c && c.list || [], v = c && c.vol || 1, open = openAt === place, H = heard(place), key = 'p:' + place, live = on && on.key === key;
+      var all = Object.keys(S.house).map(function (k) { return 't:' + k; }), mine = S.ambient.map(function (f) { return 'f:' + f.name; }), tick = function (x) { return h('li', null, h('label.check', null, h('input', { type: 'checkbox', checked: l.indexOf(x) >= 0, onchange: function (e) { var n = l.filter(function (y) { return y !== x; }); if (e.target.checked) n.push(x); put(place, { list: n, vol: v }, e.target); } }), h('span', null, label(x))), ear(x, v)); };
+      return h('div.amb' + (open ? '.open' : ''), null, h('div.rowb', null, h('div', null, h('b', null, name), help ? h('p', null, help) : null, h('p.help', null, H[1])), H[0].length ? h('button' + (live ? '.main' : ''), { type: 'button', 'aria-label': (live ? 'Parar ' : 'Escuchar ') + name, onclick: function () { toggle(key, H[0], H[2], name, place === 'board', H[0].length > 9); } }, live ? 'Parar' : 'Escuchar') : null, h('button', { type: 'button', 'aria-expanded': String(open), onclick: function () { openAt = open ? null : place; draw(); } }, open ? 'Cerrar' : 'Cambiar')),
         open ? h('div.ambx', null, h('div.row.wrap', null, h('button' + (!c ? '.main' : ''), { type: 'button', onclick: function (e) { put(place, {}, e.currentTarget, 'Vuelve la de siempre'); } }, 'La de siempre'), h('button' + (c && c.off ? '.main' : ''), { type: 'button', onclick: function (e) { put(place, { off: true }, e.currentTarget, 'Sin música'); } }, 'En silencio')),
-          h('h3', null, 'Tus canciones'), mine.length ? h('ul.list', null, mine.map(tick)) : h('p.help', null, 'Sube alguna arriba y aparecerá aquí.'), h('h3', null, 'De la casa'), h('ul.list', null, all.map(tick)), h('p.help', null, 'Si marcas varias, se van turnando.'),
-          l.some(function (x) { return x[0] === 'f'; }) ? [h('label', { htmlFor: 'vol' }, 'Volumen de las tuyas'), h('input', { id: 'vol', type: 'range', min: 0.2, max: 1.5, step: 0.1, value: v, onchange: function (e) { put(place, { list: l, vol: Number(e.target.value) }, e.target, 'Guardado'); } })] : null) : null);
+          h('h3', null, 'Tus canciones'), uploader('Subir mi música y ponerla aquí', place, l, v), mine.length ? h('ul.list', null, mine.map(tick)) : h('p.help', null, 'Todavía no has subido ninguna.'), h('h3', null, 'De la casa'), h('ul.list', null, all.map(tick)), h('p.help', null, 'Si marcas varias, se van turnando.'),
+          l.some(function (x) { return x[0] === 'f'; }) ? [h('label', { htmlFor: 'vol' }, 'Volumen de las tuyas'), h('input', { id: 'vol', type: 'range', min: 0.2, max: 1.5, step: 0.1, value: v, oninput: function (e) { if (on) SFX.volume(Number(e.target.value)); }, onchange: function (e) { put(place, { list: l, vol: Number(e.target.value) }, e.target, 'Guardado'); } })] : null) : null);
     }
     var games = S.games.filter(function (g) { return S.deaf.indexOf(g.id) < 0; }).map(function (g) { return { title: g.name, id: g.id, on: S.score['g:' + g.id] ? 0 : 1 }; }).sort(function (a, b) { return a.on - b.on || a.title.localeCompare(b.title, 'es'); });
-    return [h('section', null, h('h2', null, 'Tus canciones'), h('p', null, 'Súbelas una vez y úsalas donde quieras. En MP3, M4A, OGG o WAV.'), pick, add, h('div.up', { hidden: true }, bar),
+    return [h('section', null, h('h2', null, 'Tus canciones'), h('p', null, 'Sube aquí tu música, o directamente en un momento con «Cambiar». En MP3, M4A, AAC, OGG, OPUS, FLAC, WAV o WEBM, hasta 40 MB cada una.'), pick, add, h('div.up', { hidden: true }, bar),
       S.ambient.length ? h('ul.list', null, S.ambient.map(function (f) { return h('li', null, h('span', null, f.name), h('div.row', null, ear('f:' + f.name), sure('Quitar', function (b) { hush(); run(b, function () { return api('DELETE', '/ambiente?nombre=' + encodeURIComponent(f.name)); }, 'Quitada'); }))); })) : h('p.help', null, 'Todavía no hay ninguna.'), h('p.help', null, 'Sofarra es un negocio: sube solo música que tengas permiso para usar.')),
-      h('section', null, h('h2', null, 'Qué suena en cada momento'), h('p', null, 'El cambio llega a las teles al instante.'), Object.keys(S.places).map(function (k) { return row(k, S.places[k][0], S.places[k][1]); })),
-      h('section', null, h('h2', null, 'Juego por juego'), h('p', null, 'Cada uno trae su canción. La que pongas aquí manda sobre la de «Todos los juegos».'), TP.sift(games, function (g) { return h('li.ambg', null, row('g:' + g.id, g.title)); }, 'list wide'), h('p.help', null, 'Faltan los de Música, «Las doce uvas» y los que van de contar o recordar: en esos hay que oír otra cosa.'))];
+      h('section', null, h('h2', null, 'Qué suena en cada momento'), h('p', null, 'Pulsa «Escuchar» para oír lo que suena ahora. Si lo cambias, llega a las teles al instante.'), Object.keys(S.places).map(function (k) { return row(k, S.places[k][0], S.places[k][1]); })),
+      h('section', null, h('h2', null, 'Juego por juego'), h('p', null, 'Cada uno trae su canción. La que pongas aquí manda sobre la de «Todos los juegos».'), TP.sift(games, function (g) { return h('li.ambg', null, row('g:' + g.id, g.title)); }, 'list wide', 200), h('p.help', null, 'Faltan los de Música, «Las doce uvas» y los que van de contar o recordar: en esos hay que oír otra cosa.')), deck()];
   }
 
   // ---------- piezas ----------
@@ -409,10 +435,10 @@
 
   var PAGES = [['resumen', 'Resumen', resumen], ['metricas', 'Métricas', metricas], ['salas', 'Salas', salas], ['ventas', 'Ventas', ventas], ['cuentas', 'Cuentas', cuentas], ['planes', 'Planes y precios', planes], ['web', 'Página web', web], ['pina', 'Haz Piña', hermana], ['blog', 'Blog', press], ['juegos', 'Juegos', juegos], ['contenido', 'Contenido', contenido], ['musica', 'Música', function () { return [reels(), music(), nube()]; }], ['ambiente', 'Canciones de fondo', ambiente], ['presentador', 'Presentador', speaker], ['agentes', 'Agentes y API', agentes], ['sistema', 'Sistema', sistema]];
   function draw() {
-    if (!S) return; clearTimeout(poll); var id = location.hash.slice(1), P = PAGES.filter(function (x) { return x[0] === id; })[0] || PAGES[0], same = at === P[0], y = same ? window.scrollY : 0, box = document.querySelector('.list.tall'), inner = same && box ? box.scrollTop : 0; at = P[0]; document.title = P[1] + ' · Sofarra'; document.body.className = 'dentro';
+    if (!S) return; clearTimeout(poll); var id = location.hash.slice(1), P = PAGES.filter(function (x) { return x[0] === id; })[0] || PAGES[0], same = at === P[0], y = same ? window.scrollY : 0, box = document.querySelector('.list.tall, .list.wide'), inner = same && box ? box.scrollTop : 0; at = P[0]; if (at !== 'ambiente') hush(); document.title = P[1] + ' · Sofarra'; document.body.className = 'dentro';
     fill(nav, h('a', { href: '/', target: '_blank' }, 'Ver la web'), h('a', { href: '/tv', target: '_blank' }, 'Abrir la tele'), h('a', { href: '#', onclick: function (e) { e.preventDefault(); api('POST', '/salir', {}).then(function () { S = null; enter(false); }); } }, 'Salir'));
     fill(page, h('nav.side', { 'aria-label': 'Secciones' }, PAGES.map(function (x) { return h('a' + (x === P ? '.on' : ''), { href: '#' + x[0], 'aria-current': x === P ? 'page' : null }, x[1], x[0] === 'salas' && S.rooms.length ? h('em', null, S.rooms.length) : x[0] === 'ventas' && S.shop.all.owed ? h('em', null, S.shop.all.owed) : null); })), h('div.desk', null, h('h1', null, P[1]), P[2]()));
-    var on = page.querySelector('.side .on'); if (on && on.scrollIntoView && innerWidth < 900) on.parentNode.scrollLeft = on.offsetLeft - 20; window.scrollTo(0, y); box = document.querySelector('.list.tall'); if (box && inner) box.scrollTop = inner; if (at === 'presentador') watch();
+    var on = page.querySelector('.side .on'); if (on && on.scrollIntoView && innerWidth < 900) on.parentNode.scrollLeft = on.offsetLeft - 20; window.scrollTo(0, y); box = document.querySelector('.list.tall, .list.wide'); if (box && inner) box.scrollTop = inner; if (at === 'presentador') watch();
   }
   addEventListener('hashchange', function () { TP.sought(''); draw(); if (at === 'resumen' || at === 'salas') api('GET', '').then(function (m) { S = m; draw(); }).catch(function () {}); });
   /** Las salas y el resumen se ponen al día solos si nadie está escribiendo ni leyendo un dato. */
