@@ -399,3 +399,16 @@ test('la música de fondo: cada momento, la suya, y lo que se borra deja de sona
   const conf = { lobby: { list: ['f:Mi fiesta.mp3', 't:gala'] }, final: { off: true } }, s = score(conf, dir); assert.match(s.lobby.l[0].u, /^\/canciones\/amb[\w-]+\.mp3$/); assert.deepEqual([s.lobby.l[1], s.final], [{ t: 'gala' }, { off: 1 }]);
   fs.unlinkSync(path.join(dir, 'Mi fiesta.mp3')); assert.deepEqual(score(conf, dir).lobby.l, [{ t: 'gala' }]); fs.rmSync(dir, { recursive: true });
 });
+
+test('aunque YouTube rechace muchas canciones, la partida sigue con vídeos; y sin YouTube, «¿De qué año es?» también suena', { timeout: 40000 }, async () => {
+  const { Stage } = await import('../server/stage.js'), { song, hits, films } = await import('../server/games/music.js'), { timeline } = await import('../server/games/disco.js'), { Settings } = await import('../server/settings.js'), fs = await import('node:fs'), os = await import('node:os'), path = await import('node:path'), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'no-'));
+  const play = async (def, answer, deaf = 0) => {
+    const { s, tv, ps } = await room(2), R = s.hub.rooms.values().next().value, seen = []; let n = 0; s.hub.settings = new Settings(path.join(dir, `${def.id}${deaf}.json`)); R.speed = 40; R.audible = true; R.opts.len = 2; R.opts.host = false; R.deaf = deaf;
+    tv.on = (m) => { const v = m.v, id = m.t === 'view' && (v.track?.id || v.type === 'clip' && v.id); if (m.t !== 'view') return; if (['listen', 'clip', 'timeline'].includes(v.type) && !v.reveal) seen.push(id ? 'video' : v.track?.song || v.song ? 'melodia' : 'nada'); if (id && !v.reveal) tv.send(answer(n++) ? { t: 'roll', id } : { t: 'dud', id, code: 150 }); };
+    for (const p of ps) p.play?.(40); const g = new Stage(R, def, R.opts); R.stage = g; await def.run(g).catch((e) => { if (!/abort/i.test(String(e))) throw e; }); return { seen, R, g, s };
+  };
+  try {
+    for (const def of [song, hits]) { const a = await play(def, (n) => n % 4 === 3); assert.ok(a.seen.length > 25 && a.seen.every((x) => x === 'video'), `${def.id}: ${a.seen}`); assert.equal(a.R.deaf, 0); const no = Object.keys(a.s.hub.settings.data.refused); assert.ok(no.length > 15); a.R.dud.clear(); assert.ok(!films(a.g, () => true).some((v) => no.includes(v.id))); }
+    for (const def of [hits, timeline]) { const b = await play(def, () => false, Date.now() + 1e6); assert.ok(b.seen.length > 5 && b.seen.every((x) => x === 'melodia'), `${def.id}: ${b.seen}`); }
+  } finally { fs.rmSync(dir, { recursive: true }); }
+});

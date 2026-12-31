@@ -968,7 +968,7 @@
     R.post = function (m) { m.id = 'tv'; m.channel = 'widget'; if (f && f.contentWindow) try { f.contentWindow.postMessage(JSON.stringify(m), R.host); } catch (e) { /* aún no ha cargado */ } };
     R.cmd = function (fn, args) { R.post({ event: 'command', func: fn, args: args || [] }); };
     R.load = function (v, sound) {
-      R.id = null; R.state = null; R.want = v.id; if (R.up) { R.jot('carga ' + v.id); return R.cmd('loadVideoById', [{ videoId: v.id, startSeconds: v.at || 0 }]); }
+      R.id = null; R.state = null; R.want = v.id; R.fresh = !R.up; if (R.up) { R.jot('carga ' + v.id); return R.cmd('loadVideoById', [{ videoId: v.id, startSeconds: v.at || 0 }]); }
       t0 = Date.now(); R.log = []; R.jot('abre ' + R.host.replace('https://www.', '') + ' ' + v.id); if (f) box.removeChild(f); clearInterval(knock);
       f = h('iframe', { src: R.host + '/embed/' + v.id + '?enablejsapi=1&origin=' + encodeURIComponent(location.origin) + '&widget_referrer=' + encodeURIComponent(location.origin) + '&autoplay=1&playsinline=1&rel=0&start=' + (v.at || 0) + (sound ? '' : '&mute=1'), allow: 'autoplay; encrypted-media; fullscreen', referrerPolicy: 'strict-origin-when-cross-origin', title: 'YouTube' }); f.onload = function () { R.jot('página cargada'); };
       box.insertBefore(f, note); knock = setInterval(function () { if (R.up) clearInterval(knock); else R.post({ event: 'listening' }); }, 300);
@@ -980,13 +980,17 @@
     function follow() { raf = 0; if (!R.slot) return; var r = R.slot.getBoundingClientRect(); if (r.width > 40) { box.style.left = r.left + 'px'; box.style.top = r.top + 'px'; box.style.width = r.width + 'px'; box.style.height = r.height + 'px'; box.className = 'film0 on'; } raf = requestAnimationFrame(follow); }
     R.place = function (slot) { R.slot = slot; if (!raf) follow(); };
     R.leave = function (slot) { if (R.slot !== slot) return; R.slot = null; R.on = null; R.note(''); box.className = 'film0'; R.cmd('pauseVideo'); };
+    /** Al cambiar de vídeo siguen llegando avisos del anterior. */
+    function stale() { return R.id ? R.id !== R.want : !R.fresh; }
+    function oops(n) { R.jot('error ' + n); if (R.on) R.on('error', n); }
     addEventListener('message', function (e) {
       if (!f || e.source !== f.contentWindow || HOSTS.indexOf(e.origin) < 0) return; var m; try { m = JSON.parse(e.data); } catch (x) { return; }
       if (!R.up) { R.up = true; R.jot('contesta'); R.cmd('addEventListener', ['onError']); R.cmd('addEventListener', ['onStateChange']); if (R.on) R.on('up'); }
-      if (m.event === 'onError') { R.jot('error ' + m.info); if (R.on) R.on('error', m.info); return; }
+      if (m.event === 'onError') { if (!stale()) oops(m.info); return; } // no dice de qué vídeo es: solo cuenta si ya ha anunciado el nuestro
       var i = m.event === 'infoDelivery' || m.event === 'initialDelivery' ? m.info : m.event === 'onStateChange' && typeof m.info === 'number' ? { playerState: m.info } : null; if (!i) return;
-      if (i.videoData && i.videoData.video_id) R.id = i.videoData.video_id; if (R.id && R.id !== R.want) return; // aún habla del vídeo de antes
-      if (i.videoData && i.videoData.errorCode) { R.jot('error ' + i.videoData.errorCode); if (R.on) R.on('error', i.videoData.errorCode); return; }
+      if (i.videoData && i.videoData.video_id) R.id = i.videoData.video_id; if (stale()) return;
+      // De cada rechazo llegan dos avisos: el número y, detrás, una palabra («auth»). Es el mismo fallo, no otro.
+      if (i.videoData && i.videoData.errorCode) return oops(Number(i.videoData.errorCode) || 150);
       if (typeof i.playerState === 'number' && i.playerState !== R.state) { R.state = i.playerState; R.jot('estado ' + R.state); } if (R.on) R.on('info', i);
     });
     return R;
@@ -1007,9 +1011,10 @@
     }
     function start() { R.on = hear; R.load(v, SFX.ready() && ask && !mute); wait(); }
     function hear(k, i) {
+      if (over) return;
       if (k === 'up') { sound(); return; }
-      if (k === 'error') { if (going) return; if ([2, 100, 101, 150].indexOf(i) < 0 && !swaps++) { R.swap(); return start(); } return dead(FAIL[i], i); } // si se queja de la página y no del vídeo, se prueba por la otra puerta
-      if (i.playerState === 1 && !going) { going = true; quiet(); R.keep(); R.note(''); TV.roll(v.id, R.log); sound(); R.cmd('setPlaybackRate', [v.rate || 1]); if (!want) R.cmd('pauseVideo'); if (v.onplay) v.onplay(); }
+      if (k === 'error') { if (going) return; if ([2, 100, 101, 150].indexOf(i) < 0 && !R.proved && !swaps++) { R.swap(); return start(); } return dead(FAIL[i], i); } // si se queja de la página y no del vídeo, se prueba por la otra puerta
+      if (i.playerState === 1 && !going) { going = true; quiet(); R.proved = true; R.keep(); R.note(''); TV.roll(v.id, R.log); sound(); R.cmd('setPlaybackRate', [v.rate || 1]); if (!want) R.cmd('pauseVideo'); if (v.onplay) v.onplay(); }
       if (going && i.muted === false) R.note('');
       if (i.muted && going && ask && !mute) { if (SFX.ready() && tries++ < 3) sound(); else R.note('El vídeo está sin sonido: pulsad OK en el mando de la tele'); }
     }
@@ -1043,7 +1048,7 @@
   };
   S.clip = function (v, root) {
     var q = h('div.cap2', null, h('p.kicker', null, v.kicker || '¿De qué año es?'), h('h1', null, v.title), v.artist ? h('p', null, v.artist) : null);
-    if (!v.id) return fill(root, h('div.clip.bare', null, ART.icon('hits'), q));
+    if (!v.id) { fill(root, h('div.clip.bare', null, ART.icon('hits'), q)); return v.song && SFX.sing(v.song) ? { stop: function () { SFX.stopSong(); } } : null; }
     var film = tube(v); fill(root, h('div.clip', null, film.el, q)); return film;
   };
   S.pulse = function (v, root) {

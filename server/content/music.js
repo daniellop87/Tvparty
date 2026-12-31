@@ -43,7 +43,9 @@ export function parse(text) {
     return [m[1] ? STEP[m[1]] + (m[2] ? 1 : 0) + 12 * (+m[3] + 1) : null, m[4] ? +m[4] : 1];
   });
 }
-export const MELODIES = RAW.map(([title, bpm, n]) => ({ title, bpm, notes: parse(n) }));
+/** Año de estreno o publicación, de las que se sabe con seguridad. */
+const YEARS = { 'Himno de la alegría': 1824, 'Jingle Bells': 1857, 'Noche de paz': 1818, 'La marcha nupcial (Wagner)': 1850, 'Pequeña serenata nocturna (Mozart)': 1787, 'La Quinta de Beethoven': 1808, '¡Oh! Susana': 1848, 'La primavera (Vivaldi)': 1725, 'El cancán (Offenbach)': 1858, 'Guillermo Tell (Rossini)': 1829, 'El Danubio azul (Strauss)': 1867, 'La donna è mobile (Verdi)': 1851, 'La marsellesa': 1792, 'Toreador (Carmen, de Bizet)': 1875, 'El lago de los cisnes (Chaikovski)': 1877, 'En la gruta del rey de la montaña (Grieg)': 1876, 'Canción de cuna (Brahms)': 1868 };
+export const MELODIES = RAW.map(([title, bpm, n]) => ({ title, bpm, notes: parse(n), year: YEARS[title] }));
 
 /** Canciones para tararear: solo títulos, la música la ponéis vosotros. */
 export const HUM = ['Despacito', 'Macarena', 'Bohemian Rhapsody', 'We Will Rock You', 'Thriller', 'Billie Jean', 'Dancing Queen', 'Mamma Mia', 'Waka Waka', 'Gangnam Style', 'Bailando', 'La flaca', 'Libre (Nino Bravo)', 'Eva María', 'Mediterráneo', 'Hijo de la luna', 'La chica de ayer', 'Corazón partío', 'Aserejé', 'Rosas (La Oreja de Van Gogh)', 'La camisa negra', 'Vivir mi vida', 'Malamente', 'Livin’ la vida loca', 'La Bamba', 'Yesterday', 'Hey Jude', 'Imagine', 'Seven Nation Army', 'Eye of the Tiger', 'Smoke on the Water', 'Take On Me', 'The Final Countdown', 'Y.M.C.A.', 'I Will Survive', 'Shape of You', 'Rolling in the Deep', 'Poker Face', 'Titanic (My Heart Will Go On)', 'La guerra de las galaxias', 'Indiana Jones', 'Misión imposible', 'La pantera rosa', 'Juego de tronos', 'Los Simpson', 'Superman', 'Harry Potter', 'Piratas del Caribe', 'Paquito el chocolatero', 'Que viva España', 'La Tarara', 'Asturias, patria querida', 'Clavelitos', 'Cielito lindo', 'La cucaracha', 'Marcha nupcial', 'Cumpleaños feliz', 'Para Elisa', 'El himno de la Champions', 'Super Mario'];
