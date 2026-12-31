@@ -189,3 +189,8 @@ test('se graba todo de una tirada, se cuenta el consumo y el tono distingue grab
     assert.equal(mk({ tone: { stability: 0.35, style: 0.5 } }).file('a'), v.file('a')); assert.notEqual(mk({ tone: { stability: 0.8, style: 0.5 } }).file('a'), v.file('a')); assert.equal(mk({ tone: { stability: 0.8 } }).left(l).length, 3);
   } finally { await f.close(); fs.rmSync(d, { recursive: true, force: true }); }
 });
+
+test('lo que ocupa grabarlo todo, por secciones', async () => {
+  const { Speaker } = await import('../server/speaker.js'), v = new Speaker({ voice: 'no' }), l = v.sizes; assert.ok(l.length >= 6);
+  for (const [id, n, c] of l) { assert.equal(n, v.script[id].length); assert.equal(c, v.script[id].join('').length); assert.ok(c > n); }
+});

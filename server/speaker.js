@@ -59,6 +59,8 @@ export class Speaker {
     const l = { preguntas: take(QUESTIONS), soluciones: take(SOLUTIONS), juegos: take(GAMES.flatMap((g) => [title(g), `${title(g)} | ${g.pitch}`])), reglas: take(GAMES.flatMap(lesson)), comentarios: take(FIXED), nombres: take(bits()), otras: take(script()) };
     return (this.lines = Object.fromEntries(['juegos', 'comentarios', 'nombres', 'reglas', 'preguntas', 'soluciones', 'otras'].filter((k) => l[k].length).map((k) => [k, l[k]])));
   }
+  /** Lo que ocupa cada bloque entero: [id, frases, caracteres]. No hace falta clave para saberlo. */
+  get sizes() { return Object.entries(this.script).map(([id, l]) => [id, l.length, l.reduce((n, t) => n + t.length, 0)]); }
   /** Las frases de un bloque, y si están grabadas. */
   async texts(id) { const v = this.eleven, l = v && this.script[id]; if (!l) return []; await v.who(); const no = new Set(v.left(l)); return l.map((t) => [t, no.has(t) ? 0 : 1]); }
   async plan() {
