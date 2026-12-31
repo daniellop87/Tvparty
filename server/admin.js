@@ -1,7 +1,13 @@
-// La parte del servidor de /ajustes. Todo pide sesión salvo entrar.
+// La parte del servidor de /admin (y /ajustes, que es la misma). Todo pide sesión salvo entrar.
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
-import { OWNER, Oops, PLANS } from './shop.js';
+import { AUDIO_DIR } from './audio.js';
+import { faults } from './faults.js';
+import { GAMES } from './games/index.js';
+import { DECKS, TEXTS, cards, lines, texts } from './own.js';
+import { CLIPS, OWNER, Oops, PLANS } from './shop.js';
+import { mark } from './site.js';
 import { SONGS_DIR, TYPES, addClip, addList, dropClip, own, setStock, stock } from './songs.js';
 
 const CHUNK = 768 * 1024, BIG = 40 * 1024 * 1024; // por trozos: muchos proxys no dejan pasar más de 1 MB
@@ -19,11 +25,32 @@ function safe(name) {
 }
 const songs = () => { try { return fs.readdirSync(SONGS_DIR).filter((n) => n[0] !== '.' && TYPES[path.extname(n).toLowerCase()]).sort((a, b) => a.localeCompare(b, 'es')); } catch { return []; } };
 
-export function admin({ settings, speaker, news, shop, blog }) {
+/** Lo que se apunta en la actividad. */
+const DID = { 'POST tienda': 'Cambios en la venta', 'POST regalo': 'Pase regalado', 'POST devolver': 'Devolución reintentada', 'POST pase': 'Pase cambiado', 'POST articulo': 'Artículo guardado', 'DELETE articulo': 'Artículo quitado', 'POST textos': 'Textos de la web', 'POST juegos': 'Juegos', 'POST cartas': 'Contenido propio', 'POST sala': 'Salas', 'POST actualizar': 'Buscar actualización', 'POST forzar': 'Actualización forzada', 'POST volver': 'Vuelta a la versión anterior', 'POST reiniciar': 'Reinicio', 'POST restaurar': 'Copia restaurada', 'POST clave': 'Contraseña cambiada', 'POST lista': 'Lista de canciones', 'POST video': 'Canción añadida', 'POST videos': 'Canciones añadidas', 'DELETE video': 'Canción quitada', 'DELETE cancion': 'Archivo de música quitado', 'GET copia': 'Copia descargada', 'GET ventas': 'Ventas descargadas', 'POST ': 'Ajustes' };
+const started = Date.now();
+
+export function admin({ settings, speaker, news, shop, blog, hub }) {
+  const games = () => { const off = settings.data.games?.off || []; return GAMES.map((g) => ({ id: g.id, name: g.name, tag: g.tag, season: !!g.season, clip: CLIPS.has(g.id), off: off.includes(g.id), free: shop.free.has(g.id) })); };
+  const words = () => Object.fromEntries(Object.entries(DECKS).map(([k, [name, sample, help]]) => { const b = settings.data.words?.[k]; return [k, { name, sample, help, only: !!b?.only, n: b?.list.length || 0, text: lines(b?.list) }]; }));
+  const disk = () => { try { const s = fs.statfsSync(AUDIO_DIR); return { free: s.bavail * s.bsize, total: s.blocks * s.bsize }; } catch { return null; } };
+  const box = () => ({ up: Math.round((Date.now() - started) / 1000), node: process.version, memory: process.memoryUsage().rss, ram: os.totalmem(), disk: disk(), faults: faults.slice(0, 20), acts: settings.data.acts || [] });
+  const note = (what) => { try { settings.save({ acts: [{ at: Date.now(), what }, ...(settings.data.acts || [])].slice(0, 80) }); } catch (e) { console.error('Actividad:', e.message); } };
+  const setGames = (m) => {
+    const ok = (l) => [...new Set((Array.isArray(l) ? l : []).filter((id) => GAMES.some((g) => g.id === id)))], off = ok(m.off), free = ok(m.free).filter((id) => !CLIPS.has(id)), left = GAMES.filter((g) => !g.season && !off.includes(g.id));
+    if (left.length < 10 || !left.some((g) => g.min === 1)) throw new Bad('Deja puestos al menos diez juegos de todo el año.'); settings.save({ games: { off, free } }); hub?.regames();
+  };
+  const setCards = (key, text, only) => {
+    if (!Object.hasOwn(DECKS, key)) throw new Bad('Esa lista no existe.'); const list = cards(key, text), all = { ...settings.data.words }; if (list.length) all[key] = { list, only: !!only }; else delete all[key]; settings.save({ words: Object.keys(all).length ? all : undefined });
+    for (const r of hub?.rooms.values() || []) for (const k of ['', ':k']) r.decks.delete(`${key}@mias${k}`);
+  };
+  const pass = (code) => { const p = shop.find(code); if (!p) throw new Bad('Ese pase no existe.', 404); return p; };
+  const later = (f) => { setTimeout(f, 400).unref(); }; // primero contesta y luego se reinicia
+  const updates = () => { const u = news?.(); if (!u) throw new Bad('Aquí no se actualiza sola: se hace a mano en el servidor.'); return u; };
+
   const all = () => ({
-    voice: settings.voice, status: speaker.status, hasKey: !!settings.key, keyFromEnv: !settings.data.elevenKey && !!settings.key, elevenVoice: settings.elevenVoice, limit: settings.limit, whole: settings.whole,
+    voice: settings.voice, status: speaker?.status || { state: 'off' }, hasKey: !!settings.key, keyFromEnv: !settings.data.elevenKey && !!settings.key, elevenVoice: settings.elevenVoice, limit: settings.limit, whole: settings.whole,
     pin: settings.pin, url: settings.data.url || '', songs: songs(), clips: own(), stock: { ...stock(), list: undefined }, news: news?.()?.status || { state: 'off' },
-    shop: shop?.report, posts: blog?.all,
+    shop: shop?.report, posts: blog?.every, games: games(), words: words(), site: { ...settings.data.site }, texts: TEXTS, rooms: hub?.live || [], box: box(),
   });
   const voices = async (call = speaker.call()) => { try { const r = await (await call('/v2/voices?page_size=100')).json(); return (r.voices || []).map((v) => ({ id: v.voice_id, name: v.name, lang: v.labels?.language || '' })); } catch (e) { throw new Bad(e.message, 502); } };
 
@@ -48,6 +75,10 @@ export function admin({ settings, speaker, news, shop, blog }) {
     },
     /** Mirar ahora si hay versión nueva. Si la hay y nadie juega, se pone en segundo plano. */
     'POST actualizar': async () => { const u = news?.(); if (!u) throw new Bad('Aquí no se actualiza sola.'); await Promise.race([u.check(), new Promise((r) => { setTimeout(r, 4000).unref(); })]); return all(); },
+    /** Ahora mismo, aunque haya gente jugando. */
+    'POST forzar': async () => { const u = updates(); await Promise.race([u.force(), new Promise((r) => { setTimeout(r, 4000).unref(); })]); return all(); },
+    'POST volver': () => { const u = updates(); if (u.prev === null) throw new Bad('No hay ninguna versión anterior.'); later(() => { if (u.back()) u.swap(); }); return { again: true }; },
+    'POST reiniciar': () => { const u = updates(); later(() => u.swap()); return { again: true }; },
     async 'POST probar'(m) {
       const file = await Promise.race([speaker.sample(String(m.voice), LINES[(m.n | 0) % LINES.length]), new Promise((r) => { setTimeout(r, 20000, null).unref(); })]);
       if (!file) throw new Bad(speaker.status.error || 'Esa voz todavía no está lista.', 503); return { url: `/audio/${file}` };
@@ -67,6 +98,37 @@ export function admin({ settings, speaker, news, shop, blog }) {
     },
     'POST regalo': (m) => { shop.gift(m.kind, m.note); return all(); },
     'POST devolver': async (m) => { const p = shop.find(m.code); if (!p?.owed) throw new Bad('Esa devolución ya está hecha.'); await shop.refund(p); return all(); },
+    async 'POST pase'(m) {
+      const p = pass(m.code); if (m.do === 'devolver') await shop.giveBack(p, m.cents === undefined ? undefined : Math.round(Number(m.cents))); else if (m.do === 'anular') shop.cancel(p); else if (m.do === 'recuperar') shop.revive(p); else if (m.do === 'alargar') shop.extend(p, Number(m.days)); else throw new Bad('No existe.');
+      hub?.regames(); return all();
+    },
+    'GET ventas': () => ({ file: `sofarra-ventas-${shop.today()}.csv`, type: 'text/csv; charset=utf-8', text: shop.csv }),
+    // ---------- web, juegos y contenido ----------
+    'POST textos': (m) => { const v = texts(m); settings.save({ site: Object.keys(v).length ? v : undefined }); return all(); },
+    'POST juegos': (m) => { setGames(m); return all(); },
+    'POST cartas': (m) => { setCards(m.key, m.text, m.only); return all(); },
+    'POST vista': (m) => ({ html: mark(String(m.text || '').slice(0, 40000)) }),
+    // ---------- salas ----------
+    'GET salas': () => ({ rooms: hub?.live || [], box: box() }),
+    'POST sala'(m) {
+      const t = String(m.text || '').replace(/[\p{C}]/gu, '').trim().slice(0, 140), l = m.code ? [hub?.rooms.get(String(m.code))].filter(Boolean) : [...hub?.rooms.values() || []]; if (m.code && !l.length) throw new Bad('Esa sala ya no está abierta.', 404);
+      if (m.do === 'cerrar' && m.code) hub.shut(l[0]); else if (m.do === 'aviso') { if (!t) throw new Bad('Escribe el mensaje.'); for (const r of l) r.everyone({ t: 'toast', m: t, ms: 9000 }); } else throw new Bad('No existe.'); return all();
+    },
+    // ---------- copia ----------
+    /** Sin contraseña ni claves: esas se vuelven a poner a mano. */
+    'GET copia'() {
+      const { pass: a, code, sessions, elevenKey, acts, shop: s = {}, ...rest } = settings.data, { key, hook, hookId, on, ...sale } = s;
+      return { file: `sofarra-copia-${shop.today()}.json`, type: 'application/json; charset=utf-8', text: JSON.stringify({ sofarra: 1, at: new Date().toISOString(), settings: { ...rest, shop: sale }, blog: blog.own, passes: [...shop.passes.values()], days: shop.days }) };
+    },
+    /** Repone textos, contenido, juegos, precios y blog. De los pases, solo añade los que falten. */
+    'POST restaurar'(m) {
+      if (m.sofarra !== 1 || typeof m.settings !== 'object') throw new Bad('Ese archivo no es una copia de Sofarra.'); const s = m.settings || {}, text = Object.entries(s.words || {}).filter(([k, b]) => Object.hasOwn(DECKS, k) && Array.isArray(b?.list)).map(([k, b]) => [k, lines(b.list.filter(Array.isArray)), b.only]), site = texts(s.site); for (const [k, t] of text) cards(k, t);
+      const plan = Object.fromEntries(Object.keys(PLANS).filter((k) => Number.isInteger(s.shop?.prices?.[k]) && s.shop.prices[k] >= 100 && s.shop.prices[k] <= 200000).map((k) => [k, s.shop.prices[k]])), own = Object.fromEntries(OWNER.map((k) => [k, String(s.shop?.owner?.[k] || shop.owner[k] || '').slice(0, 200)]));
+      if (s.games) setGames(s.games); for (const x of text) setCards(...x); settings.save({ site: Object.keys(site).length ? site : undefined, shop: { ...shop.conf, owner: own, ...(Object.keys(plan).length && { prices: { ...shop.conf.prices, ...plan } }) } });
+      for (const p of Array.isArray(m.blog) ? m.blog : []) if (p && typeof p.slug === 'string') { if (p.gone) blog.drop(p.slug); else blog.put(p); }
+      let n = 0; for (const p of Array.isArray(m.passes) ? m.passes : []) if (p && /^PASE(-[A-Z0-9]{4}){3}$/.test(p.code) && Object.hasOwn(PLANS, p.kind) && ['paid', 'back'].includes(p.state) && Number.isFinite(p.paid) && !shop.find(p.code)) { shop.passes.set(p.code.replace(/-/g, ''), p); n++; } if (n) shop.save();
+      return all();
+    },
     'POST articulo': (m) => { blog.put(m); return all(); },
     'DELETE articulo': (m, q) => { blog.drop(q.get('slug')); return all(); },
     'POST video': async (m) => { const r = await addClip(m); if (r.error) throw new Bad(r.error); return all(); },
@@ -98,7 +160,7 @@ export function admin({ settings, speaker, news, shop, blog }) {
       // Otra web no puede mandar esta cabecera sin permiso: evita que actúe en nombre de quien tiene la sesión.
       if (req.method !== 'GET' && !req.headers['x-tvparty']) throw new Bad('Petición no válida.', 403);
       if (where === 'cancion' && req.method === 'PUT') { if (!settings.valid(cookie(req))) throw new Bad('Entra otra vez.', 401); return reply(200, await upload(req, q)); }
-      let m = {}; if (req.method === 'POST') { try { m = JSON.parse((await body(req, 524288)).toString() || '{}') || {}; } catch (e) { throw e instanceof Bad ? e : new Bad('Petición no válida.'); } }
+      let m = {}; if (req.method === 'POST') { try { m = JSON.parse((await body(req, where === 'restaurar' && settings.valid(cookie(req)) ? 32 * 1048576 : 524288)).toString() || '{}') || {}; } catch (e) { throw e instanceof Bad ? e : new Bad('Petición no válida.'); } }
       if (req.method === 'POST' && where === 'entrar') {
         if (settings.brake.on) throw new Bad('Demasiados intentos. Espera cinco minutos.', 429);
         settings.load();
@@ -110,7 +172,9 @@ export function admin({ settings, speaker, news, shop, blog }) {
       if (req.method === 'POST' && where === 'salir') { settings.close(cookie(req)); return reply(200, {}, put('', 0)); }
       const f = act[`${req.method} ${where}`]; if (!f) throw new Bad('No existe.', 404);
       if (where === 'clave' && settings.brake.on) throw new Bad('Demasiados intentos. Espera cinco minutos.', 429);
-      const out = await f(m, q); if (out.enter) return reply(200, {}, put(settings.open(), 2592000)); reply(200, out);
+      const out = await f(m, q), k = `${req.method} ${where}`; if (DID[k]) { const x = where === 'pase' ? `${m.do} ${m.code}` : where === 'sala' ? `${m.do} ${m.code || 'todas'}` : where === 'articulo' ? m.title || q.get('slug') : where === 'cartas' ? DECKS[m.key][0] : where === 'regalo' ? m.note : where === 'tienda' ? Object.keys(m).map((y) => ({ on: m.on ? 'abierta' : 'cerrada', prices: 'precios', owner: 'titular', key: 'clave de Stripe', pina: 'Haz Piña' })[y]).filter(Boolean).join(', ') : ''; note(DID[k] + (x ? `: ${String(x).slice(0, 100)}` : '')); }
+      if (out.file) return res.writeHead(200, { 'content-type': out.type, 'content-disposition': `attachment; filename="${out.file}"`, 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' }).end(out.text);
+      if (out.box) out.box.acts = settings.data.acts || []; if (out.enter) return reply(200, {}, put(settings.open(), 2592000)); reply(200, out);
     } catch (e) { const known = e instanceof Bad || e instanceof Oops; if (!known) console.error('Ajustes:', e.message); reply(known ? e.status : 500, { error: known ? e.message : 'Algo ha fallado en el servidor.' }); }
   };
 }

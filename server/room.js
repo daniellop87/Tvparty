@@ -113,6 +113,14 @@ export class Hub {
 
   closed(conn) { conn.room?.detach(conn); }
 
+  // ---------- administración ----------
+  /** Los juegos retirados desde Administración. */
+  get off() { return this.settings?.data.games?.off || []; }
+  /** Han cambiado los juegos: lo ven también las salas abiertas. */
+  regames() { for (const r of this.rooms.values()) { const m = { t: 'games', games: r.catalog }; r.everyone(m); r.sync(); } }
+  get live() { return [...this.rooms.values()].map((r) => ({ code: r.code, since: r.born, tv: !!r.tv, game: r.stage ? r.stage.def.name : '', games: r.games || 0, pass: this.shop?.live(r.pass) ? PLANS[r.pass.kind].name : '', players: r.here.map((p) => ({ name: p.name, on: !!p.connected })) })).sort((a, b) => b.since - a.since); }
+  shut(room) { this.rooms.delete(room.code); for (const t of ['auto', 'swap', 'swap2']) clearTimeout(room[t]); room.everyone({ t: 'toast', m: 'Esta sala se ha cerrado.' }); const l = [room.tv, ...room.players.map((p) => p.conn)]; room.stage?.abort(); for (const c of l) c?.close(); }
+
   sweep() {
     for (const room of this.rooms.values()) {
       if (room.tv || room.players.some((p) => p.connected)) room.emptyAt = 0;
@@ -130,18 +138,19 @@ class Room {
     this.phase = 'lobby'; this.selected = 'boggle'; // se puede jugar sin compañía
     this.opts = { len: 1, kids: false, sound: 2, host: true, items: true, extra: true, mode: 'free', season: 'auto' }; // sonido: 0 nada, 1 sin música, 2 todo
     this.stage = null; this.tvView = null; this.decks = new Map(); this.marathon = null; this.played = [];
-    this.emptyAt = 0; this.seq = 0; this.king = null; this.lineup = null; this.names = null; this.tally = new Map(); // puntos de la noche por bando o por pareja
+    this.born = Date.now(); this.emptyAt = 0; this.seq = 0; this.king = null; this.lineup = null; this.names = null; this.tally = new Map(); // puntos de la noche por bando o por pareja
     this.host = new Host(this, hub.voice); this.audible = false;
   }
 
+  everyone(m) { this.tv?.send(m); for (const p of this.here) p.conn?.send(m); }
   get here() { return this.players.filter((p) => !p.gone); }
   /** La época que se vive en esta sala: la del calendario, otra elegida a mano o ninguna. */
   get season() { const s = this.opts.season; return s === 'off' ? null : seasonOf(); }
   /** Lo que se puede jugar hoy: los de temporada solo salen en sus fechas. */
-  get list() { return this.hub.always ? GAMES : GAMES.filter((g) => open(g)); }
+  get list() { const off = this.hub.off; return GAMES.filter((g) => (this.hub.always || open(g)) && !off.includes(g.id)); }
   get catalog() { const l = new Set(this.list.map((g) => g.id)); return CATALOG.filter((g) => l.has(g.id)); }
   /** Lo que pega ahora: primero lo propio y luego lo de siempre que le va. */
-  get feast() { const id = this.season; return id ? [...SEASONAL[id] || [], ...SEASONS[id].like] : []; }
+  get feast() { const id = this.season; return id ? [...SEASONAL[id] || [], ...SEASONS[id].like].filter((x) => !this.hub.off.includes(x)) : []; }
   get vip() { return this.here.find((p) => p.connected) || null; }
 
   // ---------- conexiones ----------
@@ -359,7 +368,7 @@ class Room {
   // ---------- partida ----------
   start(id, conn) {
     const def = byId[id];
-    if (!this.list.includes(def)) { this.marathon = null; this.sync(); return conn?.send({ t: 'toast', m: `${def.name} es de temporada: vuelve el ${day(back(def))}.` }); }
+    if (!this.list.includes(def)) { this.marathon = null; this.sync(); return conn?.send({ t: 'toast', m: !def.season || open(def) ? `${def.name} no está disponible ahora.` : `${def.name} es de temporada: vuelve el ${day(back(def))}.` }); }
     const n = this.here.filter((p) => p.connected).length, shut = this.gate(id);
     if (shut) { this.marathon = null; this.sync(); conn?.send({ t: 'toast', m: shut === 'clip' ? `${def.name} usa videoclips y no está en Sofarra Local.` : `${def.name} se abre con un pase. Lo saca quien manda, desde su móvil.` }); if (shut === 'lock') this.vip?.conn?.send({ t: 'lock', game: id }); return; }
     if (n < def.min) { this.marathon = null; return conn?.send({ t: 'toast', m: `Para jugar a ${def.name} hacen falta al menos ${def.min}.` }); }
@@ -372,7 +381,7 @@ class Room {
     this.phase = 'game';
     this.selected = id;
     this.played = [...this.played.filter((g) => g !== id), id].slice(-30);
-    this.hub.shop?.hit('game');
+    this.hub.shop?.hit('game'); this.hub.shop?.hit(`g_${id}`);
     const stage = this.stage = new Stage(this, def, { ...this.opts });
     for (const p of this.here) if (!p.connected) p.view = { type: 'wait', title: 'Partida en marcha', sub: 'Entrarás en el próximo juego.' };
     this.sync();

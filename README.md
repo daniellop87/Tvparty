@@ -36,7 +36,7 @@ No hay que instalar nada más: lo hace la propia aplicación, con Docker o sin �
 - Cada cinco minutos mira en GitHub la última versión de la rama principal que haya pasado **todas las pruebas**. Una a medias o con fallos no llega.
 - La baja, comprueba que arranca y se cambia cuando no hay nadie jugando. Las pantallas abiertas se recargan solas.
 - Si la nueva no arranca, se queda la de antes. Si se cae nada más ponerse, vuelve la anterior.
-- En `/ajustes` se ve la versión puesta y hay un botón para buscar en el momento.
+- En `/admin`, sección Sistema, se ve la versión puesta. Desde ahí se busca al momento, se fuerza aunque haya gente jugando, se vuelve a la anterior o se reinicia.
 
 Las versiones bajadas se guardan en `AUDIO_DIR/.versiones`, así que esa carpeta tiene que admitir escritura; lo instalado a mano no se toca. Si se instala otra versión a mano, manda esa. `ACTUALIZAR=no` lo apaga. Con systemd, `scripts/instalar.sh` instala una versión en `/opt/tvparty` y vuelve a la anterior si no arranca. En una carpeta con `.git` viene apagado, para no estorbar a quien programa; `ACTUALIZAR=si` lo enciende.
 
@@ -306,7 +306,7 @@ Cada juego tiene su propia canción (130, en 18 estilos: del oeste en los duelos
 
 La portada, los planes, una página por juego, el blog y los textos legales salen de `server/site.js`. En los móviles, la dirección a secas abre el mando mientras la venta está cerrada, y la portada cuando está abierta.
 
-**De entrada la venta está cerrada y todos los juegos son gratis.** Se abre en Ajustes → Negocio, con los datos de quien vende, la dirección pública con https y la clave secreta de Stripe. El aviso de pagos se configura solo.
+**De entrada la venta está cerrada y todos los juegos son gratis.** se abre en Administración → Planes y precios, con los datos de quien vende, la dirección pública con https y la clave secreta de Stripe. El aviso de pagos se configura solo.
 
 | Plan | Precio de serie | Qué abre |
 | --- | --- | --- |
@@ -319,7 +319,7 @@ La portada, los planes, una página por juego, el blog y los textos legales sale
 - Paga una persona y se abre para toda la sala. El tiempo cuenta desde que se estrena el pase, y este viaja con el perfil.
 - **Los juegos con videoclips no se cobran nunca** ni se anuncian como ventaja de pago: YouTube no deja cobrar por lo que da gratis. En `server/shop.js`, `CLIPS` los mantiene fuera.
 - **Del Pase Fiesta al año.** Lo pagado por la fiesta se descuenta de Sofarra Casa, una vez y hasta catorce días después de que se acabe. Sale en el móvil de quien puso el pase y en `/planes`.
-- **Haz Piña.** En Ajustes → Negocio se escribe la dirección de la aplicación hermana, para grupos de más de diez. Entonces sale en la portada (pie), Planes, Locales, Ayuda y a quien se queda fuera de una sala llena. Los enlaces pasan por `/ir/hazpina`, que cuenta las visitas sin cookies. Sin dirección no aparece en ningún sitio.
+- **Haz Piña.** En Administración → Planes y precios se escribe la dirección de la aplicación hermana, para grupos de más de diez. Entonces sale en la portada (pie), Planes, Locales, Ayuda y a quien se queda fuera de una sala llena. Los enlaces pasan por `/ir/hazpina`, que cuenta las visitas sin cookies. Sin dirección no aparece en ningún sitio.
 - `/desistir` devuelve el dinero en los catorce días siguientes, sin que nadie tenga que intervenir. El Pase Fiesta ya estrenado, en proporción.
 - Las ventas se guardan en `.tienda.json`, en `AUDIO_DIR`, con copia diaria en `.copias` (treinta días). Los artículos propios, en `.blog.json`.
 - El tope de salas a la vez se cambia con `MAX_SALAS` (300).
@@ -381,9 +381,18 @@ Hacen lo mismo que el navegador, con más comodidad. El servidor tiene que segui
 
 La clave de firma no está en el repositorio: guárdala aparte, porque sin ella una versión nueva no se instala encima de la anterior. Para que GitHub firme al compilar, añade los secretos `FIRMA` (el `.p12` en base64) y `FIRMA_CLAVE` (su contraseña). La clave que hubo aquí hasta diciembre de 2026 ya no se usa: quien tenga una app de entonces debe desinstalarla antes de poner la nueva.
 
-## Ajustes desde la web
+## Panel de administración
 
-En `/ajustes` (también en la portada y en el menú del móvil) se cambia todo sin tocar archivos ni reiniciar: la voz del presentador, con botón para escucharla; la clave, la voz y el tope de ElevenLabs; un PIN para que solo vosotros abráis salas; la dirección del QR; las canciones y los vídeos.
+Todo se lleva desde `/admin` (o `/ajustes`, que es lo mismo), sin tocar archivos ni reiniciar:
+
+- **Resumen**: quién juega ahora, visitas, partidas y ventas de 30 días, y lo que está pendiente.
+- **Salas**: las abiertas, cerrar una, mandar un mensaje a todas las teles, el PIN y la dirección del QR.
+- **Ventas**: buscar un pase, alargarlo, devolverlo, anularlo o regalarlo. Se descarga todo en CSV.
+- **Planes y precios**: abrir y cerrar la venta, Stripe, los datos de quien vende y Haz Piña.
+- **Página web** y **Blog**: textos, aviso, preguntas frecuentes, título en Google, artículos y borradores.
+- **Juegos** y **Contenido**: qué juegos hay y cuáles son gratis, y vuestras preguntas, frases y palabras.
+- **Música** y **Presentador**: canciones, videoclips y voces.
+- **Sistema**: actualizaciones, memoria y disco, últimos fallos, copia de seguridad, contraseña y actividad.
 
 La primera vez pide un código que sale en el registro del servidor al arrancar (`journalctl -u tvparty` o `docker logs tvparty`) y deja elegir contraseña. Si se olvida, `npm run clave` da un código nuevo. Se guarda todo en `.ajustes.json`, dentro de la carpeta de audio, y manda sobre las variables de abajo.
 

@@ -21,8 +21,15 @@ export class Updater {
   }
   start() { const go = () => { this.timer = setTimeout(async () => { await this.check(); go(); }, this.state === 'wait' ? Math.min(30000, this.every) : this.every); this.timer.unref(); }; this.first = setTimeout(() => { this.check(); }, Math.min(20000, this.every)); this.first.unref(); go(); return this; }
   stop() { clearTimeout(this.timer); clearTimeout(this.first); }
-  get status() { return { state: this.state, error: this.error, sha: this.sha.slice(0, 7), at: this.at }; }
+  get status() { return { state: this.state, error: this.error, sha: this.sha.slice(0, 7), at: this.at, prev: this.prev === null ? null : this.prev.slice(0, 7) }; }
   check() { return this.busy ||= this.look().catch((e) => { this.state = 'error'; if (this.error !== e.message) this.log(`Actualización: ${e.message}`); this.error = e.message; }).finally(() => { this.busy = null; }); }
+
+  /** Sin esperar a que acaben de jugar: lo pide quien manda. */
+  async force() { this.now = true; try { await this.busy; await this.check(); } finally { this.now = false; } }
+  get free() { return this.now || this.idle(); }
+  /** La que había antes, o la que se instaló a mano. La de ahora se aparta para que no vuelva sola. */
+  get prev() { if (!this.sha) return null; const p = read(this.dir).prev; return p && p !== this.sha && fs.existsSync(path.join(this.dir, p, 'server', 'index.js')) ? p : ''; }
+  back() { const prev = this.prev; if (prev === null) return false; const s = read(this.dir); write(this.dir, { ...s, sha: prev || undefined, prev: undefined, bad: [...(s.bad || []), this.sha].slice(-20) }); this.log('Vuelta a la versión anterior.'); return true; }
 
   async json(p) {
     const r = await fetch(this.api + p, { headers: { accept: 'application/vnd.github+json', 'user-agent': 'tvparty' }, signal: AbortSignal.timeout(20000) });
@@ -37,10 +44,10 @@ export class Updater {
   async look() {
     const sha = await this.latest(); this.at = Date.now();
     if (!sha || sha === this.sha || read(this.dir).bad?.includes(sha)) { this.state = 'ok'; this.error = ''; return; }
-    if (!this.idle()) { if (this.state !== 'wait') this.log(`Hay versión nueva (${sha.slice(0, 7)}). Se pondrá cuando acabéis.`); this.state = 'wait'; this.error = ''; return; }
+    if (!this.free) { if (this.state !== 'wait') this.log(`Hay versión nueva (${sha.slice(0, 7)}). Se pondrá cuando acabéis.`); this.state = 'wait'; this.error = ''; return; }
     this.state = 'get'; this.error = '';
     if (!fs.existsSync(path.join(this.dir, sha, 'server', 'index.js'))) await this.fetch(sha);
-    if (!this.idle()) { this.state = 'wait'; return; } // alguien ha entrado mientras tanto
+    if (!this.free) { this.state = 'wait'; return; } // alguien ha entrado mientras tanto
     const s = read(this.dir); write(this.dir, { ...s, sha, prev: this.sha || undefined }); this.clean([sha, this.sha]);
     this.log(`Cambiando a la versión ${sha.slice(0, 7)}.`); this.swap();
   }

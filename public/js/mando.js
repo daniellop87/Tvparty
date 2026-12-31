@@ -32,7 +32,7 @@
       else if (m.t === 'me') identity(m);
       else if (m.t === 'hit') struck(m);
       else if (m.t === 'hex') hexed(m);
-      else if (m.t === 'toast') { TP.toast(m.m); }
+      else if (m.t === 'toast') { TP.toast(m.m, m.ms); }
       else if (m.t === 'clips') drawClips(m);
       else if (m.t === 'err') { if (m.code === 'room' || m.code === 'token') { session = null; TP.store.set('session', null); } joined = false; home(); TP.toast(m.m); if (m.big) bigger(m.big); }
       else if (m.t === 'left') { leave(); }

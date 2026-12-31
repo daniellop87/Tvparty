@@ -20,6 +20,7 @@ import { Blog, site, till } from './site.js';
 import { SONGS_DIR } from './songs.js';
 import { CHANGE, run } from './launcher.js';
 import { Updater, calm } from './updater.js';
+import { listen } from './faults.js';
 
 const PUBLIC = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'public');
 const MIME = {
@@ -75,7 +76,7 @@ function route(req, selling) {
     // LG y Samsung van directas al juego: ahí no hay app que instalar. El resto elige.
     return /Tizen|Web0S|webOS/i.test(ua) ? '/tv.html' : '/';
   }
-  if (p === '/ajustes') return '/ajustes.html';
+  if (p === '/ajustes' || p === '/admin') return '/ajustes.html';
   if (p === '/descargar' || p === '/apps') return '/inicio.html';
   // Sin «.apk» en la dirección: hay proxys que bloquean esa terminación.
   const app = /^\/(?:app\/)?(tele|mando)(?:\.apk)?$/.exec(p); if (app) return `/apps/tvparty-${app[1]}.apk`;
@@ -103,7 +104,7 @@ function audio(req, res, name, dir = AUDIO_DIR) {
 }
 
 export function createServer({ speed = 1, voice = null, settings = null, news = null, shop = new Shop(settings), blog = new Blog(null), always = false } = {}) {
-  const hub = new Hub({ speed, voice, settings, shop, always }), adjust = settings && admin({ settings, speaker: voice, news, shop, blog }), web = site({ shop, blog, settings }), pay = till({ shop });
+  const hub = new Hub({ speed, voice, settings, shop, always }), adjust = settings && admin({ settings, speaker: voice, news, shop, blog, hub }), web = site({ shop, blog, settings }), pay = till({ shop });
   const server = http.createServer((req, res) => {
     const api = adjust && /^\/api\/ajustes(?:\/(\w+))?(?:\?|$)/.exec(req.url); if (api) return adjust(req, res, api[1] || '', new URL(req.url, 'http://x').searchParams);
     const buy = /^\/api\/tienda\/(\w+)(?:\?|$)/.exec(req.url); if (buy) return pay(req, res, buy[1], new URL(req.url, 'http://x').searchParams, address(req));
@@ -187,6 +188,7 @@ export function createServer({ speed = 1, voice = null, settings = null, news = 
 }
 
 function main() {
+  listen();
   const port = Number(process.env.PORT) || 3000, settings = new Settings();
   const { server, wss, hub } = createServer({ settings, shop: new Shop(settings, { file: path.join(AUDIO_DIR, '.tienda.json') }), blog: new Blog(path.join(AUDIO_DIR, '.blog.json')), voice: new Speaker(settings), news: () => updater });
   const dir = process.env.TVPARTY_VERSIONES; let updater = null;

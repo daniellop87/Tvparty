@@ -49,7 +49,7 @@
       else if (m.t === 'cheer') showoff(m.id);
       else if (m.t === 'unlock') catwalk(m.news);
       else if (m.t === 'say') hostSays(m);
-      else if (m.t === 'toast' || m.t === 'err') TP.toast(m.m);
+      else if (m.t === 'toast' || m.t === 'err') TP.toast(m.m, m.ms);
       else if (m.t === 'replaced') { link.stop(); clear(); flood(null); fill(top); fill(bars); fill(scene, h('div.big', null, h('h1', null, 'La sala se ha abierto en otra pantalla'), h('p', null, 'Recarga esta página para traerla aquí.'))); }
     },
   });

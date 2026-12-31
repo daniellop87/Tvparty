@@ -53,3 +53,4 @@ section { padding: clamp(60px, 8vw, 108px) 0; } section.top { padding-top: 56px;
 .step { background: var(--y); padding: clamp(44px, 6vw, 76px) 0; } .step .wrap { display: grid; grid-template-columns: 1fr 1fr; gap: 54px; align-items: center; } .step h2 { font-size: clamp(28px, 3.4vw, 42px); } .step p { margin-top: 14px; } .step .fields { margin-top: 0; } .step .fields input { background: #fff; text-transform: uppercase; } .step .fields .btn { margin-top: 6px; } .step .bad:empty { display: none; } .step .price { margin: 0; font-size: 30px; font-weight: 600; } .step .price b { font-size: 60px; font-weight: 800; } .step #updone .btn { margin-top: 20px; } .step [hidden] { display: none; }
 @media (max-width: 860px) { .step .wrap { grid-template-columns: minmax(0, 1fr); gap: 24px; } }
 .step { scroll-margin-top: 78px; }
+.noteb { background: var(--k); color: #fff; text-align: center; padding: 10px 20px; font-weight: 700; } .noteb a { color: inherit; }

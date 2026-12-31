@@ -138,3 +138,35 @@ test('del Pase Fiesta al año: se descuenta una vez, a tiempo, y sin trampas con
     const free = m.shop.gift('fiesta'); m.shop.start(free); assert.equal(m.shop.credit(free), null);
   } finally { await m.close(); }
 });
+
+test('administración: pases, textos, juegos, contenido, salas y copia', async () => {
+  const m = await mount(); try {
+    await m.settings.setPass('secreto123'); let jar = '';
+    const raw = (method, w, b, head = { 'x-tvparty': '1' }) => fetch(`${m.url}/api/ajustes/${w}`, { method, headers: { ...head, cookie: jar }, body: b && JSON.stringify(b) }), go = async (...a) => { const r = await raw(...a); return { ...(await r.json()), status: r.status }; };
+    for (const w of ['ventas', 'copia', 'salas']) assert.equal((await raw('GET', w)).status, 401); assert.equal((await go('POST', 'forzar', {})).status, 401);
+    const inn = await raw('POST', 'entrar', { pass: 'secreto123' }); jar = inn.headers.get('set-cookie').split(';')[0]; assert.equal((await go('POST', 'textos', { h1: 'x' }, {})).status, 403);
+    // pases
+    const { url } = await m.post('pagar', { plan: 'casa', agree: true }), id = url.split('/').pop(); m.S.sessions[id].payment_status = 'paid'; await m.shop.settle(id); const p = m.shop.sold[0], gift = m.shop.gift('fiesta', '=1+1');
+    m.shop.start(p); const was = p.until; assert.equal((await go('POST', 'pase', { code: p.code, do: 'alargar', days: 7 })).status, 200); assert.equal(p.until - was, 7 * 864e5);
+    await go('POST', 'pase', { code: gift.code, do: 'alargar', days: 1 }); m.shop.start(gift); assert.equal(gift.until - gift.from, 72 * 36e5); assert.equal((await go('POST', 'pase', { code: gift.code, do: 'devolver' })).status, 400);
+    await go('POST', 'pase', { code: p.code, do: 'anular' }); assert.equal(m.shop.live(p), false); await go('POST', 'pase', { code: p.code, do: 'recuperar' }); assert.equal(m.shop.live(p), true);
+    assert.equal((await go('POST', 'pase', { code: p.code, do: 'devolver', cents: 999999 })).status, 400); const out = await go('POST', 'pase', { code: p.code, do: 'devolver', cents: 1000 }); assert.equal(m.S.calls.at(-1).f.amount, '1000'); assert.equal(out.shop.month.cents, 1999); assert.equal((await go('POST', 'pase', { code: p.code, do: 'devolver' })).status, 400);
+    const csv = await (await raw('GET', 'ventas')).text(); assert.match(csv, /quien@compra\.es/); assert.match(csv, /"'=1\+1"/);
+    // la web
+    assert.equal((await go('POST', 'textos', { insta: 'javascript:alert(1)' })).status, 400); await go('POST', 'textos', { h1: 'Hoy <b>se lía</b>', note: 'Oferta', noteUrl: '/planes', faq: [['¿Va?', 'Sí, **mucho**.']] });
+    const home = (await m.get('/')).text; assert.ok(!home.includes('<b>se lía') && home.includes('se lía') && home.includes('<strong>mucho</strong>') && home.includes('class="noteb"'));
+    // los juegos
+    const a = await new Client(m.port).open({ t: 'tv' }); await a.until((x) => x.t === 'hello'); const news = a.until((x) => x.t === 'games'); assert.equal((await go('POST', 'juegos', { off: GAMES.map((g) => g.id), free: [] })).status, 400);
+    await go('POST', 'juegos', { off: ['sumo'], free: ['golf', 'inventado'] }); assert.ok(!(await news).games.some((g) => g.id === 'sumo')); assert.equal(m.shop.gate('golf'), ''); assert.equal(m.shop.gate('bingo'), ''); assert.ok(m.shop.gate('boggle') === 'lock' || m.shop.daily === 'boggle'); assert.equal((await fetch(`${m.url}/juegos/sumo`)).status, 404);
+    const seen = new Set(), n = m.shop.paid.length; for (let i = 0; i < n; i++) { seen.add(m.shop.daily); m.clock.t += 864e5; } assert.equal(seen.size, n);
+    // contenido propio
+    assert.match((await go('POST', 'cartas', { key: 'trivia', text: 'coja | a | b' })).error, /línea 1/); const text = Array.from({ length: 12 }, (_, i) => `Mía ${i} | a | b | c | d${i % 2 ? ' | peques' : ''}`).join('\n'); assert.equal((await go('POST', 'cartas', { key: 'trivia', text, only: true })).words.trivia.text, text);
+    const R = m.hub.rooms.values().next().value, { Stage } = await import('../server/stage.js'), deal = (kids, k) => Stage.prototype.deal.call({ room: R, kids, deal: Stage.prototype.deal }, 'trivia', [['serie', 'a', 'b', 'c', 'd', 1]].concat(Array.from({ length: 30 }, (_, i) => [`s${i}`, 'a', 'b', 'c', 'd', 1])), k); assert.ok(deal(false, 8).every((x) => x[0].startsWith('Mía'))); assert.equal(new Set(deal(true, 8).map((x) => x[0])).size, 8); assert.ok(deal(true, 6).every((x) => x[5] === 1));
+    // borradores, salas y copia
+    await go('POST', 'articulo', { title: 'Secreto aún', text: 'x', draft: true }); assert.ok(!(await (await fetch(`${m.url}/blog`)).text()).includes('Secreto aún'));
+    const say = a.until((x) => x.t === 'toast' && x.ms); await go('POST', 'sala', { do: 'aviso', text: 'Hola a todos' }); assert.equal((await say).m, 'Hola a todos'); await go('POST', 'sala', { do: 'cerrar', code: R.code }); assert.ok(!m.hub.rooms.has(R.code));
+    const copy = await (await raw('GET', 'copia')).text(); assert.ok(!/sk_test|whsec|secreto123|sessions/.test(copy) && !copy.includes(m.settings.data.pass)); m.settings.save({ site: undefined, words: undefined, games: undefined }); m.shop.passes.delete(p.code.replace(/-/g, ''));
+    assert.equal((await go('POST', 'restaurar', { x: 1 })).status, 400); const back = await go('POST', 'restaurar', JSON.parse(copy)); assert.equal(back.status, 200); assert.equal(back.site.note, 'Oferta'); assert.equal(back.words.trivia.n, 12); assert.ok(back.games.find((g) => g.id === 'sumo').off); assert.ok(m.shop.find(p.code)); assert.equal(m.shop.on, true); assert.ok(back.box.acts.length > 5);
+    assert.equal((await go('POST', 'forzar', {})).status, 400);
+  } finally { await m.close(); }
+});

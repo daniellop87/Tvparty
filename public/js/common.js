@@ -63,7 +63,7 @@
   }
 
   var toastTimer;
-  function toast(m) { var el = document.getElementById('toast'); el.textContent = m; el.className = 'on'; clearTimeout(toastTimer); toastTimer = setTimeout(function () { el.className = ''; }, 2600); }
+  function toast(m, ms) { var el = document.getElementById('toast'); el.textContent = m; el.className = 'on'; clearTimeout(toastTimer); toastTimer = setTimeout(function () { el.className = ''; }, ms || 2600); }
 
   /** Cuenta atrás que pinta barra y segundos a partir de los ms restantes que manda el servidor. */
   function countdown(t, draw) {
@@ -125,10 +125,11 @@
   var MARKS = ['#FF5D5D', '#4C9BFF', '#FFC91F', '#2FBF71'];
   /** Lista larga con buscador: enseña las 60 primeras que casan. Recuerda lo escrito aunque se vuelva a pintar. */
   var sought = '';
-  function sift(list, row, cls) {
-    var plain = function (s) { return String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); }, ul = h('ul.' + cls), note = h('p.help.siftn'), box = h('input', { type: 'search', placeholder: 'Buscar entre ' + list.length, 'aria-label': 'Buscar una canción', autocomplete: 'off', oninput: function () { sought = box.value; draw(); } });
-    function draw() { var q = plain(sought.trim()), l = q ? list.filter(function (c) { return plain(c.title + ' ' + (c.year || '')).indexOf(q) >= 0; }) : list; fill(ul, l.slice(0, 60).map(row)); note.textContent = !l.length ? 'Ninguna coincide.' : l.length > 60 ? 'Se ven 60 de ' + l.length + '. Busca para dar con las demás.' : ''; }
-    if (list.length < 20) sought = ''; box.value = sought; draw(); return h('div.sift', null, list.length < 20 ? null : box, ul, note);
+  function sift(list, row, cls, max, head) {
+    max = max || 60;
+    var plain = function (s) { return String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); }, ul = h('ul.' + cls), note = h('p.help.siftn'), box = h('input', { type: 'search', placeholder: 'Buscar entre ' + list.length, 'aria-label': 'Buscar', autocomplete: 'off', oninput: function () { sought = box.value; draw(); } });
+    function draw() { var q = plain(sought.trim()), l = q ? list.filter(function (c) { return plain(c.title + ' ' + (c.year || '')).indexOf(q) >= 0; }) : list; fill(ul, l.slice(0, max).map(row)); note.textContent = !l.length ? 'Ninguna coincide.' : l.length > max ? 'Se ven ' + max + ' de ' + l.length + '. Busca para dar con las demás.' : ''; }
+    if (list.length < 20) sought = ''; box.value = sought; draw(); return h('div.sift', null, list.length < 20 ? null : box, head || null, ul, note);
   }
   // ---------- QR propio: módulos redondeados y esquinas de una pieza ----------
   function qr(q, label) {
@@ -145,5 +146,5 @@
     });
     return svg;
   }
-  window.TP = { qr: qr, sift: sift, h: h, fill: fill, add: add, store: store, Link: Link, toast: toast, countdown: countdown, MARKS: MARKS, TEAM: ['#FFC02E', '#15151F'], TEAMS: ['Sol', 'Luna'], soup: soup, ring: ring, dial: dial, POWERS: POWERS, svg: s, food: food, crosses: crosses };
+  window.TP = { sought: function (v) { sought = v; }, qr: qr, sift: sift, h: h, fill: fill, add: add, store: store, Link: Link, toast: toast, countdown: countdown, MARKS: MARKS, TEAM: ['#FFC02E', '#15151F'], TEAMS: ['Sol', 'Luna'], soup: soup, ring: ring, dial: dial, POWERS: POWERS, svg: s, food: food, crosses: crosses };
 })();

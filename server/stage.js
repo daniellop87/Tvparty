@@ -307,8 +307,11 @@ export class Stage {
   // ---------- contenido ----------
   /** Saca n elementos de una baraja que recuerda lo ya salido en esta sala. */
   deal(key, list, n, plain) {
+    // Las que ha escrito quien lleva el negocio: unas cuantas en cada partida, o solo esas.
+    const box = !plain && this.room.hub?.settings?.data.words?.[key], mine = (box?.list || []).filter((x) => !this.kids || x.at(-1)).map((x) => (key === 'trivia' ? x : x[0]));
+    if (mine.length) { if (box.only && mine.length >= n) return this.deal(`${key}@mias`, mine, n, true); const l = this.deal(`${key}@mias`, mine, Math.min(portion(n), n > 1 ? n : Number(Math.random() < 0.4)), true); return shuffle([...l, ...this.deal(key, list.filter((x) => !l.includes(x)), n - l.length, 'mias')]); }
     // En su época, unas cuantas de temporada repartidas entre las de siempre.
-    const own = !plain && (EXTRA[this.room.season]?.[key] || []).filter((x) => key !== 'trivia' || !this.kids || x[5]);
+    const own = plain !== true && (EXTRA[this.room.season]?.[key] || []).filter((x) => key !== 'trivia' || !this.kids || x[5]);
     if (own?.length) { const l = this.deal(`${key}@${this.room.season}`, own, Math.min(portion(n), n > 1 ? n : Number(Math.random() < 0.4)), true), rest = this.deal(key, list.filter((x) => !l.includes(x)), n - l.length, true); return shuffle([...l, ...rest]); }
     const k = key + (this.kids ? ':k' : '');
     let deck = this.room.decks.get(k) || [];

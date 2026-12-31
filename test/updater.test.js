@@ -52,3 +52,14 @@ test('la app descargada lleva la dirección de su servidor sin romper la firma',
   assert.ok(y.block.includes('https://juego.example') && !y.block.includes('http://viejo')); const id = Buffer.alloc(4); id.writeUInt32LE(ID); assert.ok(y.block.includes(id));
   assert.equal(stamp(Buffer.from('no es un apk'), 'x').toString(), 'no es un apk');
 });
+
+test('forzar no espera a nadie, y volver aparta la versión de ahora', async () => {
+  const { Updater } = await import('../server/updater.js'), { write, read } = await import('../server/launcher.js'), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vuelve-')); let swaps = 0;
+  try {
+    for (const s of [A, B]) { fs.mkdirSync(path.join(dir, s, 'server'), { recursive: true }); fs.writeFileSync(path.join(dir, s, 'server/index.js'), ''); }
+    write(dir, { base: 'x', sha: A }); const u = new Updater({ dir, base: dir, sha: A, idle: () => false, swap: () => { swaps++; }, log() {} }); u.latest = async () => B;
+    await u.check(); assert.equal(u.state, 'wait'); assert.equal(swaps, 0); await u.force(); assert.equal(swaps, 1); assert.deepEqual([read(dir).sha, read(dir).prev], [B, A]);
+    const v = new Updater({ dir, base: dir, sha: B, idle: () => true, swap: () => { swaps++; }, log() {} }); v.latest = u.latest; assert.equal(v.status.prev, A.slice(0, 7)); assert.equal(v.back(), true); assert.equal(read(dir).sha, A); assert.ok(read(dir).bad.includes(B));
+    const w = new Updater({ dir, base: dir, sha: A, idle: () => true, swap: () => { swaps++; }, log() {} }); w.latest = u.latest; await w.check(); assert.equal(swaps, 1); assert.equal(w.prev, ''); assert.equal(new Updater({ dir, base: dir, sha: '', idle: () => true }).back(), false);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
