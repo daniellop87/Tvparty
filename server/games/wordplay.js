@@ -261,7 +261,7 @@ export const letters = {
 export const guessing = (o) => ({
   min: 4, tag: 'Equipos', ...o,
   async run(g) {
-    const T = await openTeams(g), { team, teams, crew } = T, score = [0, 0], next = [0, 0], turns = 2 * g.len(1, 2, 3);
+    await o.start?.(g); const T = await openTeams(g), { team, teams, crew } = T, score = [0, 0], next = [0, 0], turns = 2 * g.len(1, 2, 3);
     for (let i = 0; i < turns; i++) {
       const t = i % 2; g.round = [i + 1, turns];
       const on = crew[t].filter((p) => p.connected); if (!on.length) continue;
@@ -286,7 +286,7 @@ export const guessing = (o) => ({
           if (p === actor && (v === 'ok' || v === 'pass')) mark(v); else if (team.get(p.id) === 1 - t && v === 'foul') { mark('foul'); g.padRt(actor, { k: 'no' }); }
         },
       });
-      await g.show({ ...view, over: true, title: `+${log.filter((e) => e.kind === 'ok').length}` }, 5000, { type: 'wait', title: '¡Tiempo!', sub: 'Mira la tele' });
+      await g.show({ ...view, over: true, title: `+${log.filter((e) => e.kind === 'ok').length}` }, 5000, { type: 'wait', title: '¡Tiempo!', sub: 'Mira la tele' }); await o.after?.(g, log);
     }
     await closeTeams(g, T, score);
   },

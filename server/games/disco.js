@@ -1,13 +1,13 @@
 // Juegos con videoclips. El reproductor siempre va a la vista y con su título, como pide YouTube:
-// por eso aquí no se trata de adivinar qué suena, sino de jugar con ello. Sin lista, tocan las melodías de serie.
+// por eso aquí no se trata de adivinar qué suena, sino de jugar con ello. Sin YouTube, tocan las melodías de serie.
 import { PINCHA, ESTILOS } from '../content/disco.js';
 import { MELODIES, HITS } from '../content/music.js';
 import { mine } from '../songs.js';
-import { shuffle, sample, int, rnd } from '../stage.js';
-import { hear, films, fresh, by } from './music.js';
+import { shuffle, sample, int, rnd, down } from '../stage.js';
+import { ready, films, fresh, by, loud, broken } from './music.js';
 
 const card = (p) => ({ id: p.id, label: p.name, avatar: p.avatar, wear: p.wear || undefined, skin: p.skin || undefined, color: p.color });
-const on = (p) => p.connected && !p.gone, loud = (g) => !!(g.room.audible && g.room.opts.sound > 0);
+const on = (p) => p.connected && !p.gone;
 /** Lo que la tele necesita para ponerla: un vídeo o una melodía. */
 const reel = (s) => (s.id ? { id: s.id, at: s.at || 40, title: s.title } : s.file ? { title: s.title, song: { file: s.file, at: int(12, 45) / 100 } } : s.notes ? { title: s.title, song: { bpm: s.bpm, notes: s.notes, lead: sample(['marimba', 'pluck', 'brass', 'chip']) } } : { title: s.title });
 /** `n` canciones distintas: primero vuestra lista de vídeos, luego vuestros archivos y, si faltan, las de serie. */
@@ -16,14 +16,15 @@ export function playlist(g, n, all) {
   if (loud(g)) add(films(g, (v) => (all || !v.sing) && (!g.kids || v.kids !== false))); add(mine()); add(g.kids ? MELODIES.filter((s) => !/\(/.test(s.title)) : MELODIES);
   return shuffle(out).map(reel);
 }
-const broken = (g, s) => !!s.id && g.room.dud.has(s.id);
+/** Si no ha salido ningún vídeo, una melodía de las nuestras. */
+const spareTune = () => reel(sample(MELODIES));
 
 export const bingo = {
   id: 'bingo', name: 'Bingo musical', min: 1, tag: 'Música', kids: true,
   pitch: 'Un cartón con nueve canciones. Suena una y, si la tienes, la tachas.',
   how: ['Cada móvil es un cartón distinto, con nueve canciones.', 'Cuando suene una de las tuyas, tócala. Si te equivocas, el cartón se bloquea un momento.', 'La primera línea tiene premio. Quien tache las nueve canta bingo.'],
   async run(g) {
-    await hear(g); const list = playlist(g, g.len(12, 15, 18)), M = list.length, LINES = [[0, 1, 2], [3, 4, 5], [6, 7, 8], [0, 3, 6], [1, 4, 7], [2, 5, 8], [0, 4, 8], [2, 4, 6]];
+    await ready(g); const list = playlist(g, g.len(12, 15, 18)), M = list.length, LINES = [[0, 1, 2], [3, 4, 5], [6, 7, 8], [0, 3, 6], [1, 4, 7], [2, 5, 8], [0, 4, 8], [2, 4, 6]];
     const st = new Map(g.active.map((p) => [p, { p, cells: shuffle(list.map((_, i) => i)).slice(0, 9), got: [], lock: 0 }])), all = [...st.values()], open = !loud(g); let line = null, win = null, now = -1, t = 0;
     const cards = () => Object.fromEntries(all.map((s) => [s.p.id, s.cells.map((_, i) => (s.got.includes(i) ? 1 : 0)).join('')]));
     for (const s of all) g.pad(s.p, { type: 'bingo', cells: s.cells.map((i) => list[i].title), got: s.got });
@@ -53,13 +54,13 @@ export const chairs = {
   pitch: 'La música para de golpe y falta una silla. Corre, dedo, corre.',
   how: ['Mientras suene la canción, no toques nada.', 'Cuando se corte, toca el móvil para sentarte.', 'Siempre faltan sillas: quien se sienta más tarde, o antes de tiempo, queda fuera.'],
   async run(g) {
-    await hear(g); const n = g.active.length > 5 ? g.len(1, 2, 3) : g.len(2, 3, 4);
+    await ready(g); const n = g.active.length > 5 ? g.len(1, 2, 3) : g.len(2, 3, 4);
     for (let r = 0; r < n; r++) {
       g.round = [r + 1, n]; const tracks = playlist(g, 4), ps = g.active; let alive = [...ps], out = [], state = 'play', left = rnd(9, 14), T = 0, tap = new Map(), early = new Set(), loud1 = new Map();
       const spare = () => Math.min(alive.length - 1, Math.max(1, Math.floor(alive.length / 4))), view = { type: 'chairs', hush: true, track: tracks.shift(), ids: ps.map((p) => p.id), alive: alive.map((p) => p.id), seats: 0, state }; if (alive.length < 2) return;
       const pads = () => { for (const p of alive) g.pad(p, { type: 'tap', label: state === 'play' ? 'Espera…' : '¡Siéntate!', art: 'chairs' }); };
       const set = (s) => { state = view.state = s; g.tvRt({ k: 'state', s, seats: view.seats }); };
-      view.seats = alive.length - spare(); g.pads({ type: 'wait', title: 'Dedo preparado', sub: 'Empieza cuando suene la música' }); while (!(await g.cue(view)) && tracks.length) view.track = tracks.shift(); pads();
+      view.seats = alive.length - spare(); g.pads({ type: 'wait', title: 'Dedo preparado', sub: 'Empieza cuando suene la música' }); while (!(await g.cue(view))) view.track = tracks.shift() || spareTune(); pads();
       await g.live({ ms: 300000, hz: 20,
         input: (p, v) => {
           if (!alive.includes(p)) { if (['ja', 'love', 'wow', 'zz'].includes(v) && Date.now() - (loud1.get(p) || 0) > 350) { loud1.set(p, Date.now()); g.tvRt({ k: 'yell', id: p.id, v }); } return; }
@@ -69,7 +70,7 @@ export const chairs = {
         },
         tick: (dt) => {
           left -= dt; alive = alive.filter((p) => !p.gone); if (alive.length < 2) return true;
-          if (state === 'play') { if (broken(g, view.track) && tracks.length) { view.track = tracks.shift(); left = rnd(9, 13); view.alive = alive.map((p) => p.id); g.tv(view); } if (left <= 0) { left = 3.2; set('stop'); T = performance.now(); pads(); for (const p of early) g.pad(p, { type: 'wait', title: 'En el suelo', sub: 'Por correr demasiado', bad: true }); } return; }
+          if (state === 'play') { if (broken(g, view.track)) { view.track = tracks.shift() || spareTune(); left = rnd(9, 13); view.alive = alive.map((p) => p.id); g.tv(view); } if (left <= 0) { left = 3.2; set('stop'); T = performance.now(); pads(); for (const p of early) g.pad(p, { type: 'wait', title: 'En el suelo', sub: 'Por correr demasiado', bad: true }); } return; }
           if (state === 'stop') {
             if (left > 0 && !alive.every((p) => tap.has(p) || early.has(p) || !on(p))) return;
             // Cuenta cuándo tocó cada cual, no cuándo llegó el aviso. Quien se adelanta va a la cola.
@@ -91,7 +92,7 @@ export const djs = {
   pitch: 'Cada cual elige una canción en secreto. Suena, y hay que descubrir de quién es.',
   how: ['La tele pide una canción para un momento. Elige la tuya en secreto.', 'Van sonando de una en una. Toca a quien creas que la ha elegido.', 'Si es la tuya, disimula y vota a cualquiera.'],
   async run(g) {
-    await hear(g); const loops = g.len(1, 1, 2), prompts = g.deal('pincha', g.kids ? PINCHA.filter((x) => x[2]) : PINCHA, loops); let num = 0; const each = g.len(4, 7, 7), total = Math.min(each, g.active.length) * loops;
+    await ready(g); const loops = g.len(1, 1, 2), prompts = g.deal('pincha', g.kids ? PINCHA.filter((x) => x[2]) : PINCHA, loops); let num = 0; const each = g.len(4, 7, 7), total = Math.min(each, g.active.length) * loops;
     for (const [ask, , ] of prompts) {
       const ps = g.active; if (ps.length < 3) return; const list = playlist(g, ps.length * 4), k = Math.max(2, Math.min(4, Math.floor(list.length / ps.length))), of = new Map(ps.map((p, i) => [p, list.slice(i * k, i * k + k)]));
       const got = await g.ask({ ms: 30000, tv: { type: 'big', art: 'djs', title: ask, sub: 'Elegid canción en el móvil, y que no os vean' }, pad: (p) => ({ type: 'choice', title: ask, options: of.get(p).map((s, i) => ({ id: 'ABCD'[i], mark: i, label: s.title })) }), check: (p, v) => { const s = of.get(p)['ABCD'.indexOf(v)]; return typeof v === 'string' && v && s && { v: s }; } });
@@ -112,11 +113,12 @@ export const timeline = {
   pitch: 'Una canción suena. ¿Va antes o después de las que ya hay?',
   how: ['En la tele hay una línea del tiempo con canciones y su año.', 'Suena otra. Elige en el móvil en qué hueco va.', 'Se coloca en su sitio, y cada vez hay más huecos y menos margen.'],
   async run(g) {
-    await hear(g); const n = g.len(4, 6, 8), own = loud(g) ? films(g, (v) => v.year && !v.sing) : [], span = (l) => { const years = new Set(); return shuffle(l).filter((s) => !years.has(s.year) && years.add(s.year)); }, pool = span(own).length > n ? own : HITS;
+    await ready(g); const n = g.len(4, 6, 8), own = loud(g) ? films(g, (v) => v.year && !v.sing) : [], span = (l) => { const years = new Set(); return shuffle(l).filter((s) => !years.has(s.year) && years.add(s.year)); }, pool = span(own).length > n ? own : HITS;
     let list = span(fresh(g, pool, Math.min(pool.length, n * 6))).slice(0, n + 1 + (pool === own ? 3 : 0)); if (list.length <= n) list = span(pool).slice(0, n + 1); let r = 0;
     const line = [{ title: list[0].title, year: list[0].year }];
-    for (const s of list.slice(1)) {
-      if (r === n) break; g.round = [r + 1, n]; const opts = Array.from({ length: line.length + 1 }, (_, i) => ({ id: 'ABCDEFGHI'[i], mark: i % 4, label: !i ? `Antes de ${line[0].year}` : i === line.length ? `Después de ${line[i - 1].year}` : `Entre ${line[i - 1].year} y ${line[i].year}` })), at = line.filter((x) => x.year < s.year).length, right = opts[at].id, title = s.artist ? `${s.title}, de ${s.artist}` : s.title;
+    for (let s of list.slice(1)) {
+      if (r === n) break; if (broken(g, s) && down(g.room, s.id)) s = { title: s.title, year: s.year }; // YouTube se ha caído: de memoria
+      g.round = [r + 1, n]; const opts = Array.from({ length: line.length + 1 }, (_, i) => ({ id: 'ABCDEFGHI'[i], mark: i % 4, label: !i ? `Antes de ${line[0].year}` : i === line.length ? `Después de ${line[i - 1].year}` : `Entre ${line[i - 1].year} y ${line[i].year}` })), at = line.filter((x) => x.year < s.year).length, right = opts[at].id, title = s.artist ? `${s.title}, de ${s.artist}` : s.title;
       const v = { type: 'timeline', line: [...line], options: opts, name: title }, got = await g.ask({ ms: s.id ? 26000 : 20000, tv: { ...v, hush: true, track: reel(s) }, pad: { type: 'choice', title: `¿Cuándo salió «${s.title}»?`, options: opts }, check: (p, x) => opts.some((o) => o.id === x) && { v: x } }); if (!got) continue;
       const picks = {}; for (const [id, a] of got) (picks[a.v] ||= []).push(id); const hit = g.race(got, (id, a) => a.v === right); line.splice(at, 0, { title: s.title, year: s.year });
       await g.show({ ...v, line: [...line], put: at, year: s.year, reveal: { correct: [right], picks } }, 5800, (p) => { const ok = hit.has(p.id); return { type: 'wait', title: ok ? `+${hit.get(p.id)}` : got.has(p.id) ? 'Fuera de época' : 'Sin respuesta', sub: `Es de ${s.year}`, ok, bad: !ok }; });
@@ -131,7 +133,7 @@ export const blackout = {
   pitch: 'Cantas por encima del vídeo. Se corta el sonido. Tú no.',
   how: ['Quien canta elige canción en el móvil y canta por encima.', 'Tres veces se va el sonido. Hay que seguir cantando, sin perder el compás.', 'Al volver la música se ve la verdad. Los demás ponen nota.'],
   async run(g) {
-    await hear(g); const n = Math.min(Math.max(g.active.length, 2), g.len(3, 5, 8)), order = shuffle(g.active);
+    await ready(g); const n = Math.min(Math.max(g.active.length, 2), g.len(3, 5, 8)), order = shuffle(g.active);
     for (let r = 0; r < n; r++) {
       g.round = [r + 1, n]; const live = order.filter(on); if (live.length < 2) return; const star = live[r % live.length], menu = playlist(g, 4, true), opts = menu.map((s, i) => ({ id: 'ABCD'[i], mark: i, label: s.title }));
       const got = await g.ask({ ms: 20000, who: [star], tv: { type: 'big', ids: [star.id], title: star.name, sub: 'Elige qué va a cantar' }, pad: { type: 'choice', title: '¿Qué te sabes de memoria?', options: opts }, check: (p, v) => opts.some((o) => o.id === v) && { v }, others: { type: 'wait', title: `Canta ${star.name}`, sub: 'Haced sitio en el salón' } });
@@ -155,13 +157,13 @@ export const lipsync = {
   pitch: 'Dos personas, una canción y ni una nota de verdad. Solo gestos.',
   how: ['Dos personas salen delante de la tele. Suena una canción.', 'Moved los labios y actuad con el estilo que pida la tele. Cantar de verdad no vale.', 'Los demás aplauden y luego votan la mejor actuación.'],
   async run(g) {
-    await hear(g); const n = g.len(2, 4, 5), styles = g.deal('estilos', ESTILOS, n), used = new Map(), tracks = playlist(g, n + 2);
+    await ready(g); const n = g.len(2, 4, 5), styles = g.deal('estilos', ESTILOS, n), used = new Map(), tracks = playlist(g, n + 2);
     for (let r = 0; r < n; r++) {
       g.round = [r + 1, n]; const duo = shuffle(g.active.filter(on)).sort((a, b) => (used.get(a.id) || 0) - (used.get(b.id) || 0)).slice(0, 2); if (duo.length < 2 || g.active.length < 3) return;
       for (const p of duo) used.set(p.id, (used.get(p.id) || 0) + 1); const ids = duo.map((p) => p.id), style = styles[r], [a, b] = duo;
       await g.show({ type: 'big', ids, title: `${a.name} contra ${b.name}`, sub: `Estilo: ${style}` }, 6000, (p) => (duo.includes(p) ? { type: 'wait', title: '¡A escena!', sub: style, ok: true, art: 'lipsync' } : { type: 'wait', title: 'Haced hueco', sub: 'Que empieza el espectáculo' }));
-      let left = 34; const view = { type: 'lipsync', hush: true, ids, style, track: tracks.shift(), claps: 0 }; while (!(await g.cue(view, 34000)) && tracks.length) view.track = tracks.shift(); for (const p of g.active) g.pad(p, duo.includes(p) ? { type: 'wait', title: 'Solo los labios', sub: style, art: 'lipsync' } : { type: 'tap', label: '¡Bravo!', art: 'hum' });
-      await g.live({ ms: 45000, hz: 4, input: (p, x) => { if (!duo.includes(p) && x === 'tap') { view.claps++; g.tvRt({ k: 'clap', id: p.id }); } }, tick: (dt) => { if (broken(g, view.track) && tracks.length > n - r - 1) { view.track = tracks.shift(); left = Math.max(left, 26); g.tv(view, left * 1000); } return (left -= dt) <= 0; } });
+      let left = 34; const view = { type: 'lipsync', hush: true, ids, style, track: tracks.shift() || spareTune(), claps: 0 }; while (!(await g.cue(view, 34000))) view.track = tracks.shift() || spareTune(); for (const p of g.active) g.pad(p, duo.includes(p) ? { type: 'wait', title: 'Solo los labios', sub: style, art: 'lipsync' } : { type: 'tap', label: '¡Bravo!', art: 'hum' });
+      await g.live({ ms: 45000, hz: 4, input: (p, x) => { if (!duo.includes(p) && x === 'tap') { view.claps++; g.tvRt({ k: 'clap', id: p.id }); } }, tick: (dt) => { if (broken(g, view.track)) { view.track = tracks.length > n - r - 1 ? tracks.shift() : spareTune(); left = Math.max(left, 26); g.tv(view, left * 1000); } return (left -= dt) <= 0; } });
       const jury = g.active.filter((p) => !duo.includes(p)), opts = duo.map(card); if (!jury.length) return;
       const got = await g.ask({ ms: 15000, who: jury, tv: { type: 'big', ids, title: '¿Quién se lo ha creído más?', sub: 'Votad en el móvil' }, pad: { type: 'choice', cards: true, title: '¿Quién gana el playback?', options: opts }, check: (p, x) => ids.includes(x) && { v: x }, others: { type: 'wait', title: 'Están votando', sub: 'Pon cara de ganar' } });
       const picks = {}; for (const [id, x] of got) (picks[x.v] ||= []).push(id); const c = ids.map((id) => picks[id]?.length || 0), tie = c[0] === c[1], w = tie ? null : duo[c[0] > c[1] ? 0 : 1];
@@ -176,8 +178,8 @@ export const throne = {
   pitch: 'Una canción manda y otra viene a quitarle el sitio. Decidís vosotros.',
   how: ['Una canción ocupa el trono. Suena otra que lo quiere.', 'Vota en el móvil cuál se queda.', 'Puntúas si votas lo mismo que la mayoría: piensa en qué dirán los demás.'],
   async run(g) {
-    await hear(g); const n = g.len(4, 6, 9), list = playlist(g, n + 4); let king = list.shift(), days = 0, r = 0;
-    while (!(await g.cue({ type: 'throne', hush: true, track: king, king: king.title, first: true }, 12000)) && list.length > n) king = list.shift(); g.pads({ type: 'wait', title: 'Al trono', sub: king.title, art: 'throne' }); await g.wait(12000);
+    await ready(g); const n = g.len(4, 6, 9), list = playlist(g, n + 4); let king = list.shift(), days = 0, r = 0;
+    while (!(await g.cue({ type: 'throne', hush: true, track: king, king: king.title, first: true }, 12000))) king = (list.length > n && list.shift()) || spareTune(); g.pads({ type: 'wait', title: 'Al trono', sub: king.title, art: 'throne' }); await g.wait(12000);
     for (const s of list) {
       if (r === n) break; g.round = [r + 1, n]; const opts = [{ id: 'A', mark: 0, label: king.title, sub: 'Está en el trono' }, { id: 'B', mark: 1, label: s.title, sub: 'Quiere quitárselo' }], v = { type: 'throne', king: king.title, rival: s.title, days };
       const got = await g.ask({ ms: 22000, tv: { ...v, hush: true, track: s }, pad: { type: 'choice', title: '¿Cuál se queda?', options: opts }, check: (p, x) => (x === 'A' || x === 'B') && { v: x } }), picks = {}; if (!got) continue; for (const [id, a] of got) (picks[a.v] ||= []).push(id);

@@ -259,7 +259,7 @@ test('tutti frutti, penaltis y orden: reglas', async () => {
 
 test('música: melodías, archivos propios, YouTube y pulso', async () => {
   const fs = await import('node:fs'), os = await import('node:os'), path = await import('node:path');
-  const { MELODIES, HITS } = await import('../server/content/music.js'), { mine, clips } = await import('../server/songs.js'), { pulseOf } = await import('../server/games/music.js');
+  const { MELODIES, HITS } = await import('../server/content/music.js'), { mine, own } = await import('../server/songs.js'), { pulseOf } = await import('../server/games/music.js');
   assert.ok(MELODIES.length >= 30 && new Set(MELODIES.map((m) => m.title)).size === MELODIES.length); assert.equal(new Set(HITS.map((x) => x.title)).size, HITS.length);
   const { RECORDINGS } = await import('../server/content/recordings.js'), credits = RECORDINGS.length ? fs.readFileSync(new URL('../public/musica/CREDITOS.txt', import.meta.url), 'utf8') : '';
   assert.ok(new Set(RECORDINGS.map((s) => s.title)).size === RECORDINGS.length);
@@ -269,7 +269,7 @@ test('música: melodías, archivos propios, YouTube y pulso', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'canciones-')); fs.writeFileSync(path.join(dir, '01 - Queen - Uno.mp3'), 'x'.repeat(100)); fs.writeFileSync(path.join(dir, 'nota.txt'), 'x');
   fs.writeFileSync(path.join(dir, 'youtube.txt'), '# lista\nhttps://youtu.be/abcdefghijk | Una | 1999 | 30\nhttps://www.youtube.com/watch?v=ABCDEFGHIJK&t=3 | Dos | 2001\nesto no | X | 1990\nhttps://youtu.be/abcdefghijk | Tres\n');
   const [s, ...more] = mine(dir); assert.equal(s.title, 'Queen - Uno'); assert.equal(more.length, 0); assert.ok(!/Queen/.test(s.file));
-  assert.deepEqual(clips(dir).map((c) => [c.id, c.year, c.at]), [['abcdefghijk', 1999, 30], ['ABCDEFGHIJK', 2001, 0], ['abcdefghijk', null, 0]]);
+  assert.deepEqual(own(dir).map((c) => [c.id, c.year, c.at]), [['abcdefghijk', 1999, 30], ['ABCDEFGHIJK', 2001, 0], ['abcdefghijk', null, 0]]);
   const http = await import('node:http'), { addClip, dropClip } = await import('../server/songs.js'); let status = 200;
   const yt = http.createServer((q, res) => res.writeHead(status, { 'content-type': 'application/json' }).end(JSON.stringify({ title: 'Grupo - Tema | nuevo (Official Video)' }))); await new Promise((ok) => yt.listen(0, ok)); const o = { dir, base: `http://127.0.0.1:${yt.address().port}` };
   assert.deepEqual(await addClip({ url: 'https://youtu.be/zzzzzzzzzzz?t=42', year: '2010' }, o), { id: 'zzzzzzzzzzz', title: 'Grupo - Tema nuevo', year: 2010, at: 42 });
@@ -277,9 +277,9 @@ test('música: melodías, archivos propios, YouTube y pulso', async () => {
   const { trackId } = await import('../server/songs.js'); assert.equal(trackId('https://m.soundcloud.com/un-grupo/mi-tema?si=1#t=1:05'), 'sc:un-grupo/mi-tema'); for (const x of ['https://soundcloud.com/un-grupo', 'https://soundcloud.com/un-grupo/sets/uno', 'https://malo.com/soundcloud.com/a/b', 'https://soundcloud.com/discover/sets']) assert.equal(trackId(x), undefined, x);
   const sc = { url: 'https://soundcloud.com/un-grupo/mi-tema#t=1:05', title: 'Tema', year: 1999 }; assert.deepEqual(await addClip(sc, o), { id: 'sc:un-grupo/mi-tema', title: 'Tema', year: 1999, at: 65 }); assert.match((await addClip(sc, o)).error, /ya está/); dropClip('sc:un-grupo/mi-tema', dir);
   status = 401; assert.match((await addClip({ url: 'https://youtu.be/yyyyyyyyyyy' }, o)).error, /no se deja poner fuera de YouTube/); yt.close(); assert.equal((await addClip({ url: 'https://youtu.be/yyyyyyyyyyy', title: 'A mano' }, { ...o, base: 'http://127.0.0.1:9' })).title, 'A mano');
-  assert.equal(clips(dir).length, 5); dropClip('zzzzzzzzzzz', dir); assert.equal(clips(dir).length, 4); assert.match(fs.readFileSync(path.join(dir, 'youtube.txt'), 'utf8'), /# lista/);
+  assert.equal(own(dir).length, 5); dropClip('zzzzzzzzzzz', dir); assert.equal(own(dir).length, 4); assert.match(fs.readFileSync(path.join(dir, 'youtube.txt'), 'utf8'), /# lista/);
   const { addList } = await import('../server/songs.js'); assert.deepEqual(addList('https://youtu.be/listalista1 | Uno | 1980 |  | mayores\r\nnada\nhttps://youtu.be/listalista2 | Dos | 1990 | 12 | cantar\nhttps://youtu.be/listalista1 | Otra', dir), { added: 2 });
-  assert.deepEqual(clips(dir).slice(-2), [{ id: 'listalista1', title: 'Uno', year: 1980, at: 0, kids: false }, { id: 'listalista2', title: 'Dos', year: 1990, at: 12, sing: true }]); assert.match(addList('https://youtu.be/listalista1 | Uno', dir).error, /ninguna/);
+  assert.deepEqual(own(dir).slice(-2), [{ id: 'listalista1', title: 'Uno', year: 1980, at: 0, kids: false }, { id: 'listalista2', title: 'Dos', year: 1990, at: 12, sing: true }]); assert.match(addList('https://youtu.be/listalista1 | Uno', dir).error, /ninguna/);
   const { port } = await room(1).then((r) => r.s); const u = `http://127.0.0.1:${port}`;
   const res = await fetch(u + s.file, { headers: { range: 'bytes=10-19' } }); assert.equal(res.status, 206); assert.equal((await res.text()).length, 10);
   assert.equal((await fetch(`${u}/canciones/youtube.txt`)).status, 404); assert.equal((await fetch(`${u}/canciones/..%2fpackage.json`)).status, 404); fs.rmSync(dir, { recursive: true });
@@ -350,4 +350,24 @@ test('con vídeo, el reloj espera a que suene; si el vídeo falla, se pasa a otr
   assert.equal(await g.cue(v, 5000), true); assert.ok(Date.now() - t0 >= 280 && !early); assert.ok((await clock).timer.left > 4500); assert.ok(v.timer);
   const t1 = Date.now(); assert.equal(await g.cue(view('bbbbbbbbbbb'), 5000), false); assert.ok(Date.now() - t1 < 2000);
   assert.equal(await g.cue(view('bbbbbbbbbbb'), 5000), false); assert.equal(await g.ask({ ms: 5000, tv: view('bbbbbbbbbbb'), pad: { type: 'number' }, check: () => ({ v: 1 }) }), null);
+});
+
+test('la lista de serie viene puesta, se quita a trozos o entera, y convive con la de casa', async () => {
+  const fs = await import('node:fs'), os = await import('node:os'), path = await import('node:path'), S = await import('../server/songs.js'), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'lista-')), n = S.STOCK.length, one = S.STOCK[100];
+  assert.ok(n > 1400 && new Set(S.STOCK.map((c) => c.id)).size === n && new Set(S.STOCK.map((c) => c.title)).size === n); assert.ok(S.STOCK.filter((c) => c.kids !== false).length >= 30);
+  assert.equal(S.clips(dir).length, n); S.dropClip(one.id, dir); S.dropClip(one.id, dir); assert.equal(S.clips(dir).length, n - 1); assert.equal(S.stock(dir).gone, 1);
+  S.addList(`https://youtu.be/${one.id} | La mía | 1999\nhttps://youtu.be/nuevanueva1 | Otra | 2000`, dir); assert.equal(S.clips(dir).length, n + 1); assert.equal(S.clips(dir)[0].title, 'La mía');
+  S.setStock({ on: false }, dir); assert.equal(S.clips(dir).length, 2); assert.equal(S.stock(dir).on, false); S.setStock({ on: true, back: true }, dir); assert.deepEqual([S.stock(dir).gone, S.clips(dir).length], [0, n + 1]); fs.rmSync(dir, { recursive: true });
+});
+
+test('con YouTube, todas las rondas llevan vídeo; sin él, se nota enseguida y suenan las melodías', { timeout: 40000 }, async () => {
+  const { Stage } = await import('../server/stage.js'), { song, tune, films } = await import('../server/games/music.js'), { chairs } = await import('../server/games/disco.js');
+  const play = async (def, on, len = 0) => {
+    const { s, tv, ps } = await room(2), R = s.hub.rooms.values().next().value, seen = []; R.speed = 40; R.audible = true; R.opts.len = len; R.opts.host = false;
+    tv.on = (m) => { if (m.t !== 'view') return; const v = m.v, id = v.track?.id || v.type === 'clip' && v.id; if (['listen', 'tuning', 'chairs'].includes(v.type) && !v.reveal && !v.over) seen.push([v.type, id ? 'video' : v.track?.song || v.song ? 'melodia' : '']); if (id && !v.reveal) tv.send({ t: on ? 'roll' : 'dud', id }); };
+    for (const p of ps) p.play?.(40); const g = new Stage(R, def, R.opts); R.stage = g; await def.run(g).catch((e) => { if (!/abort/i.test(String(e))) throw e; }); return { seen, R, g };
+  };
+  const a = await play(song, true); assert.ok(a.seen.length > 4); assert.ok(a.seen.every((x) => x[1] === 'video'), JSON.stringify(a.seen)); assert.equal(a.R.heard, true); await tune(a.g); assert.equal(a.seen.filter((x) => x[0] === 'tuning').length, 1);
+  const b = await play(song, false); assert.deepEqual(b.seen.filter((x) => x[0] === 'tuning').length, 2); assert.ok(b.seen.filter((x) => x[0] === 'listen').length >= 4 && b.seen.filter((x) => x[0] === 'listen').every((x) => x[1] === 'melodia')); assert.equal(films(b.g, () => true).length, 0); assert.equal(b.R.dud.size, 0, 'los vídeos no tienen la culpa'); b.R.deaf = 0; assert.ok(films(b.g, () => true).length > 1400);
+  const c = await play(chairs, false); assert.ok(c.seen.some((x) => x[0] === 'chairs' && x[1] === 'melodia'));
 });

@@ -124,7 +124,7 @@ export class Hub {
 
 class Room {
   constructor(hub, code) {
-    this.hub = hub; this.dud = new Set(); // vídeos que no se dejan ver aquí
+    this.hub = hub; this.dud = new Set(); this.flops = []; this.deaf = 0; // vídeos que no se dejan ver aquí, los fallos seguidos y hasta cuándo se da YouTube por perdido
     this.code = code; this.speed = hub.speed;
     this.tvToken = token(); this.tv = null; this.players = [];
     this.phase = 'lobby'; this.selected = 'boggle'; // se puede jugar sin compañía
@@ -219,8 +219,8 @@ class Room {
   // ---------- mensajes ----------
   message(conn, m) {
     const p = conn.player;
-    if (m.t === 'dud' && conn.tv) { if (typeof m.id === 'string' && this.dud.size < 500) this.dud.add(m.id.slice(0, 200)); return; }
-    if (m.t === 'roll' && conn.tv) { if (typeof m.id === 'string') this.rolling = m.id.slice(0, 200); return; } // el vídeo ya suena
+    if (m.t === 'dud' && conn.tv) { if (typeof m.id === 'string') this.flop(m.id.slice(0, 200)); return; }
+    if (m.t === 'roll' && conn.tv) { if (typeof m.id === 'string') { this.rolling = m.id.slice(0, 200); this.flops = []; if (!this.rolling.startsWith('sc:')) { this.heard = true; this.deaf = 0; } } return; } // el vídeo ya suena
     if (m.t === 'audio' && conn.tv) { this.audible = true; for (const p of this.players) this.host.learn(p); if (this.phase === 'lobby') { if (!this.players.length) this.host.say('hello'); this.greet(); } return; }
     if (m.t === 'in' && p) return this.stage?.input(p, m.v, m.a);
     if (m.t === 'throw' && p) return this.throwAt(p, m);
@@ -311,9 +311,14 @@ class Room {
   }
   doubled(p, n) { p.conn?.send({ t: 'hit', k: 'double', role: 'won', n, text: '¡Cobras el doble!' }); this.host.say('doubled', { a: p.name }); this.tv?.send({ t: 'item', k: 'doubled', from: p.id, n, hits: [], text: `¡Doble! ${n} puntos para ${p.name}` }); }
 
+  /** Un vídeo que no sale. Tres seguidos no son culpa de los vídeos: diez minutos sin YouTube, y a tocar con lo nuestro. */
+  flop(id) { if (this.dud.has(id)) return; if (this.dud.size < 500) this.dud.add(id); if (id.startsWith('sc:')) return; this.flops.push(id); if (this.flops.length > 2) this.mute(); }
+  mute() { for (const id of this.flops) this.dud.delete(id); this.flops = []; this.heard = false; this.deaf = Date.now() + 6e5; }
+
   /** Lista de vídeos y canciones de YouTube y SoundCloud, desde el móvil de quien manda. */
   async clips(p, m) {
     const tell = (error) => p.conn?.send({ t: 'clips', list: clips().map(({ id, title, year }) => ({ id, title, year })), error });
+    if (m.op && this.hub.shop?.on) return tell('Aquí juega más gente: la lista se cambia en Ajustes.'); // con la tienda abierta, la lista es de todos
     if (m.op === 'del') { dropClip(clean(m.id, 200)); return tell(); }
     if (m.op !== 'add') return tell();
     if (p.adding) return; p.adding = true;

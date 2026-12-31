@@ -31,7 +31,18 @@ function clip(line) {
   return id && title ? { id, title: title.slice(0, 80), year: y > 1900 && y < 2100 ? y : null, at: Math.max(0, parseInt(at, 10) || 0), ...(/mayores/i.test(marks) && { kids: false }), ...(/cantar/i.test(marks) && { sing: true }) } : null;
 }
 /** Líneas «enlace | título | año | segundo | marcas»; todo menos enlace y título es opcional. Marcas: «mayores», no sale con peques; «cantar», solo en Karaoke. Las que no se entienden se saltan. */
-export const clips = (dir = SONGS_DIR) => read(dir).map(clip).filter(Boolean);
+export const own = (dir = SONGS_DIR) => read(dir).map(clip).filter(Boolean);
+/** La lista de serie. Lo que se quite de ella se apunta en el youtube.txt de casa como «- enlace», y «-*» la apaga entera: así sobrevive a las actualizaciones. */
+export const STOCK = fs.readFileSync(new URL('./content/videos.txt', import.meta.url), 'utf8').split(/\r?\n/).map(clip).filter(Boolean);
+const OFF = '-*', isStock = new Set(STOCK.map((c) => c.id)), gone = (lines) => new Set(lines.filter((l) => /^- /.test(l)).map((l) => anyId(l.slice(2))).filter((id) => isStock.has(id)));
+export function stock(dir = SONGS_DIR) { const l = read(dir), out = gone(l), on = !l.some((x) => x.trim() === OFF); return { on, total: STOCK.length, gone: out.size, list: STOCK.filter((c) => !out.has(c.id)) }; }
+/** Enciende o apaga la lista de serie, o recupera lo que se quitó. */
+export function setStock({ on, back }, dir = SONGS_DIR) {
+  const l = read(dir).filter((x) => !(back && /^- /.test(x)) && !(on !== undefined && x.trim() === OFF)); if (on === false) l.push(OFF);
+  try { fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(path.join(dir, LIST), l.join('\n').replace(/\n*$/, '\n')); return {}; } catch { return { error: 'No se puede escribir en la carpeta canciones.' }; }
+}
+/** Todo lo que puede sonar: lo vuestro y lo de serie. Si algo está en las dos, manda lo vuestro. */
+export function clips(dir = SONGS_DIR) { const mine = own(dir), has = new Set(mine.map((c) => c.id)), s = stock(dir); return s.on ? [...mine, ...s.list.filter((c) => !has.has(c.id))] : mine; }
 /** Pregunta a YouTube o a SoundCloud el título y si se deja insertar. Sin conexión, devuelve lo que se pueda. */
 export async function lookup(id, base) {
   const sc = id.startsWith('sc:'), who = sc ? 'SoundCloud' : 'YouTube'; base ||= sc ? 'https://soundcloud.com' : 'https://www.youtube.com';
@@ -46,7 +57,7 @@ export async function addClip({ url, title, year }, { dir = SONGS_DIR, base } = 
   // La app de SoundCloud comparte enlaces cortos: se pregunta adónde llevan, sin seguirlos a otro sitio.
   if (/^https:\/\/on\.soundcloud\.com\/\w+\/?$/.test(String(url).trim())) try { url = (await fetch(url.trim(), { redirect: 'manual', signal: AbortSignal.timeout(6000) })).headers.get('location') || url; } catch { /* sin conexión */ }
   const id = anyId(url); if (!id) return { error: 'Eso no parece un enlace a una canción de YouTube o SoundCloud.' };
-  const now = clips(dir); if (now.some((c) => c.id === id)) return { error: 'Eso ya está en la lista.' }; if (now.length >= MAX) return { error: 'La lista está llena.' };
+  if (clips(dir).some((c) => c.id === id)) return { error: 'Eso ya está en la lista.' }; if (own(dir).length >= MAX) return { error: 'La lista está llena.' };
   const seen = await lookup(id, base); if (seen.error) return seen;
   const tidy = (x) => String(x ?? '').replace(/[|\p{C}]/gu, ' ').replace(/\s+/g, ' ').trim(), name = (tidy(title) || tidy(seen.title).replace(/\s*[([][^)\]]*(official|oficial|video|vídeo|lyric|letra|audio|remaster|hd|4k)[^)\]]*[)\]]/gi, '')).slice(0, 80).trim();
   if (!name) return { error: 'Escribe tú el título: no contestan.' };
@@ -56,14 +67,17 @@ export async function addClip({ url, title, year }, { dir = SONGS_DIR, base } = 
 }
 /** Apunta de golpe una lista pegada, una línea por vídeo. No pregunta a nadie: lo que falle ya se verá en la tele. */
 export function addList(text, dir = SONGS_DIR) {
-  const old = clips(dir), has = new Set(old.map((c) => c.id)), good = [];
+  const old = own(dir), has = new Set(clips(dir).map((c) => c.id)), good = [];
   for (const l of String(text ?? '').replace(/[^\P{C}\n]/gu, ' ').split('\n')) { const c = clip(l); if (c && !has.has(c.id)) { has.add(c.id); good.push(l.trim()); } }
   if (!good.length) return { error: 'No hay ninguna línea nueva que se entienda. Son así: enlace | título | año' };
   if (old.length + good.length > MAX) return { error: `Como mucho caben ${MAX} en la lista.` };
   try { fs.mkdirSync(dir, { recursive: true }); fs.appendFileSync(path.join(dir, LIST), `${read(dir).at(-1) ? '\n' : ''}${good.join('\n')}\n`); } catch { return { error: 'No se puede escribir en la carpeta canciones.' }; }
   return { added: good.length };
 }
-export function dropClip(id, dir = SONGS_DIR) { const l = read(dir), left = l.filter((x) => clip(x)?.id !== id); if (left.length < l.length) try { fs.writeFileSync(path.join(dir, LIST), left.join('\n')); } catch { /* carpeta de solo lectura */ } }
+export function dropClip(id, dir = SONGS_DIR) {
+  const l = read(dir), left = l.filter((x) => clip(x)?.id !== id); if (isStock.has(id) && !gone(l).has(id)) { if (left.at(-1) === '') left.pop(); left.push(`- ${page(id)}`, ''); }
+  if (left.length !== l.length || left.some((x, i) => x !== l[i])) try { fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(path.join(dir, LIST), left.join('\n')); } catch { /* carpeta de solo lectura */ }
+}
 export function serve(req, res, id) {
   const file = files.get(id); if (!file) return res.writeHead(404).end();
   fs.stat(file, (err, st) => {

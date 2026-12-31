@@ -2,7 +2,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { OWNER, Oops, PLANS } from './shop.js';
-import { SONGS_DIR, TYPES, addClip, addList, clips, dropClip } from './songs.js';
+import { SONGS_DIR, TYPES, addClip, addList, dropClip, own, setStock, stock } from './songs.js';
 
 const CHUNK = 768 * 1024, BIG = 40 * 1024 * 1024; // por trozos: muchos proxys no dejan pasar más de 1 MB
 const LINES = ['¡Ha llegado Lucía! Ya podemos empezar a perder la dignidad.', '¡Paradón de Martín! Cecilia no se lo cree.', 'Lucía, ¿te traigo un café mientras lo piensas?'];
@@ -22,7 +22,7 @@ const songs = () => { try { return fs.readdirSync(SONGS_DIR).filter((n) => n[0] 
 export function admin({ settings, speaker, news, shop, blog }) {
   const all = () => ({
     voice: settings.voice, status: speaker.status, hasKey: !!settings.key, keyFromEnv: !settings.data.elevenKey && !!settings.key, elevenVoice: settings.elevenVoice, limit: settings.limit, whole: settings.whole,
-    pin: settings.pin, url: settings.data.url || '', songs: songs(), clips: clips(), news: news?.()?.status || { state: 'off' },
+    pin: settings.pin, url: settings.data.url || '', songs: songs(), clips: own(), stock: { ...stock(), list: undefined }, news: news?.()?.status || { state: 'off' },
     shop: shop?.report, posts: blog?.all,
   });
   const voices = async (call = speaker.call()) => { try { const r = await (await call('/v2/voices?page_size=100')).json(); return (r.voices || []).map((v) => ({ id: v.voice_id, name: v.name, lang: v.labels?.language || '' })); } catch (e) { throw new Bad(e.message, 502); } };
@@ -71,6 +71,8 @@ export function admin({ settings, speaker, news, shop, blog }) {
     'DELETE articulo': (m, q) => { blog.drop(q.get('slug')); return all(); },
     'POST video': async (m) => { const r = await addClip(m); if (r.error) throw new Bad(r.error); return all(); },
     'POST videos': (m) => { const r = addList(m.text); if (r.error) throw new Bad(r.error); return all(); },
+    'GET lista': () => ({ list: stock().list.map(({ id, title, year }) => ({ id, title, year })) }),
+    'POST lista': (m) => { const r = setStock({ on: typeof m.on === 'boolean' ? m.on : undefined, back: !!m.back }); if (r.error) throw new Bad(r.error, 500); return all(); },
     'DELETE video': (m, q) => { dropClip(q.get('id')); return all(); },
     'DELETE cancion': (m, q) => { const n = q.get('nombre'); if (!songs().includes(n)) throw new Bad('Esa canción ya no está.', 404); try { fs.unlinkSync(path.join(SONGS_DIR, n)); } catch { throw new Bad('No se puede borrar en la carpeta de canciones.', 500); } return all(); },
   };

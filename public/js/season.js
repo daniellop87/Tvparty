@@ -34,7 +34,7 @@
     otono: '<path d="M14 22C14-20 106-20 106 22z" fill="#D9482F"/><circle cx="38" cy="4" r="7" fill="#FFF2DC"/><circle cx="64" cy="-3" r="8" fill="#FFF2DC"/><circle cx="88" cy="10" r="6" fill="#FFF2DC"/><rect x="12" y="15" width="96" height="11" rx="5.500" fill="#FFF2DC"/>',
     halloween: '<path d="M30 14C44 4 50-22 72-42c2 10-2 16 2 22C80-8 84 4 92 14z" fill="#3B2355"/><path d="M36 11q26 10 52 0l-4-10Q62 9 41 1z" fill="#FF7A2E"/><ellipse cx="60" cy="16" rx="58" ry="9.500" fill="#3B2355"/>',
   };
-  var calm = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches, cv = null, raf = 0, bits = [], now = null, on = false, tv = false, stamps = {}, last = 0, hole = null, looked = 0;
+  var calm = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches, cv = null, raf = 0, bits = [], now = null, on = false, tv = false, stamps = {}, last = 0, hole = null, looked = 0, gone = 0;
   /** Cada dibujo se pinta una vez y luego solo se copia: así no pesa en teles lentas. */
   function stamp(kind, tint, size) {
     var k = kind + tint + size; if (stamps[k]) return stamps[k]; var c = document.createElement('canvas'), x = c.getContext('2d'); c.width = c.height = size + 4;
@@ -44,21 +44,21 @@
   }
   function born(b, first) {
     var L = LOOK[now.id], W = cv.width, H = cv.height, kind = L.fall[Math.floor(Math.random() * L.fall.length)], z = Math.round(W * (tv ? 0.022 : 0.05) * (0.6 + Math.floor(Math.random() * 4) * 0.22) * (kind === 'confetti' ? 0.8 : 1)), up = L.up ? -1 : 1;
-    b.i = stamp(kind, kind === 'confetti' ? PAPER[Math.floor(Math.random() * 6)] : L.tint || '#FF9BC0', z); b.z = z; b.a = Math.random() * 6; b.r = kind === 'bat' || kind === 'ghost' || kind === 'bubble' || kind === 'loveheart' ? 0 : (Math.random() - 0.5) * 1.6; b.w = Math.random() * 6;
+    b.i = stamp(kind, kind === 'confetti' ? PAPER[Math.floor(Math.random() * 6)] : L.tint || '#FF9BC0', z); b.z = z; b.a = Math.random() * 6; b.a0 = Math.random() * 6; b.r = kind === 'bat' || kind === 'ghost' || kind === 'bubble' || kind === 'loveheart' ? 0 : (Math.random() - 0.5) * 1.6; b.w = Math.random() * 6;
     if (L.fly) { b.vx = (Math.random() < 0.5 ? -1 : 1) * W * (0.05 + Math.random() * 0.06); b.vy = 0; b.x = first ? Math.random() * W : b.vx > 0 ? -z : W + z; b.y = Math.random() * H * 0.8; } else { b.vx = 0; b.vy = up * H * (0.05 + Math.random() * 0.06) * (kind === 'confetti' ? 1.7 : 1); b.x = Math.random() * W; b.y = first ? Math.random() * H : up > 0 ? -z : H + z; }
     return b;
   }
   function loop(t) {
     raf = requestAnimationFrame(loop); var dt = Math.min(0.1, (t - last) / 1000); if (dt < 0.03) return; last = t; var x = cv.getContext('2d'); x.clearRect(0, 0, cv.width, cv.height); // unos 30 por segundo bastan
-    bits.forEach(function (b) { b.w += dt; b.a += b.r * dt; b.x += (b.vx + Math.sin(b.w * 1.3) * b.z * 0.5) * dt; b.y += (b.vy + (b.vx ? Math.sin(b.w * 3) * b.z : 0)) * dt; if (b.y > cv.height + b.z * 1.5 || b.y < -b.z * 1.5 || b.x > cv.width + b.z * 1.5 || b.x < -b.z * 1.5) born(b); x.save(); x.translate(b.x, b.y); x.rotate(b.r ? b.a : Math.sin(b.w * 2) * 0.12); if (b.vx) x.scale(1, 0.8 + Math.abs(Math.sin(b.w * 9)) * 0.3); x.drawImage(b.i, -b.z / 2, -b.z / 2); x.restore(); });
+    bits.forEach(function (b) { b.w += dt; b.a += b.r * dt; b.x += (b.vx + (Math.sin(b.w * 1.3) + Math.sin(b.w * 0.53 + b.a0)) * b.z * 0.4) * dt; b.y += (b.vy + (b.vx ? Math.sin(b.w * 3) * b.z : 0)) * dt; if (b.y > cv.height + b.z * 1.5 || b.y < -b.z * 1.5 || b.x > cv.width + b.z * 1.5 || b.x < -b.z * 1.5) born(b); x.save(); x.translate(b.x, b.y); x.rotate(b.r ? b.a : Math.sin(b.w * 2) * 0.12); if (b.vx) x.scale(1, 0.8 + Math.abs(Math.sin(b.w * 9)) * 0.3); x.drawImage(b.i, -b.z / 2, -b.z / 2); x.restore(); });
     // El QR se deja limpio: si algo le pasa por encima, los móviles no lo leen.
     if (t - looked > 500) { looked = t; var q = tv && document.querySelector('.qr'), b = q && q.getBoundingClientRect(); hole = b && b.width ? b : null; }
     if (hole) { var k = cv.width / innerWidth; x.clearRect(hole.left * k, hole.top * k, hole.width * k, hole.height * k); }
   }
   function size() { if (!cv) return; var k = tv ? 0.6 : 1; cv.width = Math.round(innerWidth * k); cv.height = Math.round(innerHeight * k); }
   function run(yes) {
-    if (yes === on) return; on = yes; if (!yes) { cancelAnimationFrame(raf); if (cv) cv.style.display = 'none'; return; }
-    if (!cv) { cv = document.createElement('canvas'); cv.id = 'fall'; cv.setAttribute('aria-hidden', 'true'); document.body.appendChild(cv); addEventListener('resize', size); } cv.style.display = ''; size(); bits = Array.apply(null, Array(tv ? 26 : 9)).map(function () { return born({}, true); }); last = performance.now(); raf = requestAnimationFrame(loop);
+    if (yes === on) return; on = yes; clearTimeout(gone); if (!yes) { if (cv) cv.style.opacity = 0; gone = setTimeout(function () { cancelAnimationFrame(raf); raf = 0; if (cv) cv.style.display = 'none'; }, 900); return; }
+    if (!cv) { cv = document.createElement('canvas'); cv.id = 'fall'; cv.setAttribute('aria-hidden', 'true'); document.body.appendChild(cv); addEventListener('resize', size); } cv.style.display = ''; if (raf) { cv.style.opacity = ''; return; } size(); cv.style.opacity = 0; void cv.offsetWidth; cv.style.opacity = ''; bits = Array.apply(null, Array(tv ? 26 : 9)).map(function () { return born({}, true); }); last = performance.now(); raf = requestAnimationFrame(loop);
   }
   /** Pone el ambiente de `s` (o lo quita). `show`: si ahora toca que caigan cosas. */
   function dress(s, show, big) {
@@ -70,7 +70,7 @@
   /** La guirnalda del vestíbulo: un cable con luces de los colores de la época. */
   function garland(id) {
     var L = LOOK[id]; if (!L) return null; var s = '', n = 24, i, x, y; for (i = 0; i < 6; i++) s += (i ? '' : 'M0 4') + 'q' + 80 + ' 26 160 0'; s = '<path d="' + s + '" fill="none" stroke="' + INK + '" stroke-width="2.500" opacity=".55"/>';
-    for (i = 0; i < n; i++) { x = (i + 0.5) * 40; var f = (x % 160) / 160; y = 4 + 52 * f * (1 - f); s += '<g class="bulb" style="animation-delay:' + (i % 3) * 0.5 + 's"><rect x="' + (x - 3) + '" y="' + (y - 1) + '" width="6" height="5" rx="1.500" fill="' + INK + '"/><ellipse cx="' + x + '" cy="' + (y + 11) + '" rx="6" ry="8" fill="' + L.bulbs[i % L.bulbs.length] + '"/></g>'; }
+    for (i = 0; i < n; i++) { x = (i + 0.5) * 40; var f = (x % 160) / 160; y = 4 + 52 * f * (1 - f); s += '<g class="bulb" style="animation-delay:-' + (Math.random() * 6).toFixed(2) + 's;animation-duration:' + (2.2 + Math.random() * 2.6).toFixed(2) + 's"><rect x="' + (x - 3) + '" y="' + (y - 1) + '" width="6" height="5" rx="1.500" fill="' + INK + '"/><ellipse cx="' + x + '" cy="' + (y + 11) + '" rx="6" ry="8" fill="' + L.bulbs[i % L.bulbs.length] + '"/></g>'; }
     var e = document.createElement('div'); e.className = 'garland'; e.setAttribute('aria-hidden', 'true'); e.innerHTML = '<svg viewBox="0 0 960 36" preserveAspectRatio="xMidYMin slice">' + s + '</svg>'; return e;
   }
   window.SEASON = { dress: dress, garland: garland, LOOK: LOOK, HAT: HAT };

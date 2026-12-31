@@ -5,11 +5,13 @@ VUESTRA MÚSICA
        Queen - Bohemian Rhapsody.mp3
    Con cuatro o más, «¿Qué canción es?», «La intro» y «Canción estropeada» juegan con ellos.
 
-2. Vídeos de YouTube, para «Karaoke» y «¿De qué año es?»
-   Lo fácil: añádelos desde el móvil, o pega una lista entera en Ajustes.
+2. Vídeos de YouTube
+   Ya vienen puestas más de mil canciones, y se ven en los juegos de Música.
+   Para añadir las vuestras, lo fácil es Administración → Música: una a una o pegando una lista.
    También puedes escribir aquí un youtube.txt con una línea por vídeo:
        enlace | título | año | segundo en que empieza | marcas
-   Año y segundo son opcionales; sin año, el vídeo solo sale en Karaoke.
-   Marcas, también opcionales: «mayores» (no sale con peques) y «cantar» (solo en Karaoke). Se ven en la tele con el reproductor de YouTube.
+   Marcas, opcionales: «mayores» (no sale con peques) y «cantar» (solo en Karaoke).
+       - enlace     quita esa canción de la lista de serie
+       -*           quita la lista de serie entera
 
 Lo que pongas aquí no se sube a Git ni a la imagen de Docker.
