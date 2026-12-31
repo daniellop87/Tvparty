@@ -4,7 +4,7 @@ import { PINCHA, ESTILOS } from '../content/disco.js';
 import { MELODIES } from '../content/music.js';
 import { mine } from '../songs.js';
 import { shuffle, sample, int, rnd, down } from '../stage.js';
-import { ready, films, fresh, by, loud, broken, dated, picky } from './music.js';
+import { ready, films, fresh, by, loud, broken, dated, picky, lead } from './music.js';
 
 const card = (p) => ({ id: p.id, label: p.name, avatar: p.avatar, wear: p.wear || undefined, skin: p.skin || undefined, color: p.color });
 const on = (p) => p.connected && !p.gone;
@@ -14,7 +14,7 @@ const reel = (s) => (s.id ? { id: s.id, at: s.at || 40, title: s.title } : s.fil
 export function playlist(g, n, all) {
   const out = [], add = (pool) => { if (out.length < n) out.push(...fresh(g, pool.filter((s) => !out.some((o) => o.title === s.title)), n - out.length)); };
   if (loud(g)) add(films(g, (v) => (all || !v.sing) && (!g.kids || v.kids !== false))); if (!picky(g)) add(mine()); add(g.kids ? MELODIES.filter((s) => !/\(/.test(s.title)) : MELODIES);
-  return shuffle(out).map(reel);
+  return lead(g, shuffle(out), loud(g) ? films(g, (v) => !v.sing && (!g.kids || v.kids !== false)) : []).map(reel);
 }
 /** Si se han acabado, otra: con vídeo mientras YouTube vaya; si no, una melodía de las nuestras. */
 const spareTune = (g) => { const l = loud(g) ? films(g, (v) => !v.sing && (!g.kids || v.kids !== false)) : []; return reel(sample(l.length > 7 ? l : MELODIES)); };
@@ -113,8 +113,8 @@ export const timeline = {
   pitch: 'Una canción suena. ¿Va antes o después de las que ya hay?',
   how: ['En la tele hay una línea del tiempo con canciones y su año.', 'Suena otra. Elige en el móvil en qué hueco va.', 'Se coloca en su sitio, y cada vez hay más huecos y menos margen.'],
   async run(g) {
-    await ready(g); const n = g.len(4, 6, 8), own = loud(g) ? films(g, (v) => v.year && !v.sing, 'era') : [], span = (l) => { const years = new Set(); return shuffle(l).filter((s) => !years.has(s.year) && years.add(s.year)); }, pool = span(own).length > n ? own : dated(g);
-    let list = span(fresh(g, pool, Math.min(pool.length, n * 6))).slice(0, n + 1 + (pool === own ? 3 : 0)); if (list.length <= n) list = span(pool).slice(0, n + 1); let r = 0;
+    await ready(g, (v) => v.year); const n = g.len(4, 6, 8), own = loud(g) ? films(g, (v) => v.year && !v.sing, 'era') : [], span = (l) => { const years = new Set(); return shuffle(l).filter((s) => !years.has(s.year) && years.add(s.year)); }, pool = span(own).length > n ? own : dated(g);
+    let list = span(fresh(g, pool, Math.min(pool.length, n * 6))).slice(0, n + 1 + (pool === own ? 3 : 0)); if (list.length <= n) list = span(pool).slice(0, n + 1); if (pool === own) { const id = g.room.tuned, l = lead(g, list, pool, 1), s = l.find((x) => x.id === id); list = s ? l.filter((x) => x === s || x.year !== s.year) : l; } let r = 0;
     const line = [{ title: list[0].title, year: list[0].year }];
     for (let s of list.slice(1)) {
       if (r === n) break; if (broken(g, s) && down(g.room, s.id)) { s = dated(g).find((x) => !line.some((y) => y.title === x.title || y.year === x.year)); if (!s) break; } // YouTube se ha caído: una de siempre

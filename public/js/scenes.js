@@ -968,7 +968,7 @@
     R.post = function (m) { m.id = 'tv'; m.channel = 'widget'; if (f && f.contentWindow) try { f.contentWindow.postMessage(JSON.stringify(m), R.host); } catch (e) { /* aún no ha cargado */ } };
     R.cmd = function (fn, args) { R.post({ event: 'command', func: fn, args: args || [] }); };
     R.load = function (v, sound) {
-      R.id = null; R.state = null; R.want = v.id; R.fresh = !R.up; if (R.up) { R.jot('carga ' + v.id); return R.cmd('loadVideoById', [{ videoId: v.id, startSeconds: v.at || 0 }]); }
+      R.at = v.at || 0; R.id = null; R.state = null; R.want = v.id; R.fresh = !R.up; if (R.up) { R.jot('carga ' + v.id); return R.cmd('loadVideoById', [{ videoId: v.id, startSeconds: v.at || 0 }]); }
       t0 = Date.now(); R.log = []; R.jot('abre ' + R.host.replace('https://www.', '') + ' ' + v.id); if (f) box.removeChild(f); clearInterval(knock);
       f = h('iframe', { src: R.host + '/embed/' + v.id + '?enablejsapi=1&origin=' + encodeURIComponent(location.origin) + '&widget_referrer=' + encodeURIComponent(location.origin) + '&autoplay=1&playsinline=1&rel=0&controls=0&disablekb=1&fs=0&iv_load_policy=3&start=' + (v.at || 0) + (sound ? '' : '&mute=1'), allow: 'autoplay; encrypted-media; fullscreen', referrerPolicy: 'strict-origin-when-cross-origin', title: 'YouTube' }); f.onload = function () { R.jot('página cargada'); };
       box.insertBefore(f, note); knock = setInterval(function () { if (R.up) clearInterval(knock); else R.post({ event: 'listening' }); }, 300);
@@ -983,7 +983,7 @@
     R.place = function (slot) { R.slot = slot; if (!raf) follow(); };
     /** Mientras se adivina, el vídeo sale difuminado: en la imagen están quien canta y, a veces, el título. */
     R.haze = function (on) { if (on) box.setAttribute('data-haze', ''); else box.removeAttribute('data-haze'); };
-    R.leave = function (slot) { if (R.slot !== slot) return; R.slot = null; R.on = null; R.note(''); box.className = 'film0'; R.cmd('pauseVideo'); };
+    R.leave = function (slot) { if (R.slot !== slot) return; R.slot = null; R.on = null; R.note(''); setTimeout(function () { if (!R.slot) { box.className = 'film0'; R.cmd('pauseVideo'); } }, 60); };
     /** Al cambiar de vídeo siguen llegando avisos del anterior. */
     function stale() { return R.id ? R.id !== R.want : !R.fresh; }
     function oops(n) { R.jot('error ' + n); if (R.on) R.on('error', n); }
@@ -1013,7 +1013,10 @@
         setTimeout(function () { if (!going && R.up) { R.cmd('playVideo'); R.note('Si no arranca, pulsad OK en el mando de la tele o el play del vídeo'); } }, 5000),
         setTimeout(function () { if (!going && !R.up) dead('YouTube no responde', 'mudo'); }, 15000)];
     }
-    function start() { R.on = hear; R.load(v, SFX.ready() && ask && !mute); wait(); }
+    function start() {
+      // Ya está sonando esta misma, de la pantalla anterior: sigue, sin volver a cargarla.
+      if (R.up && R.state === 1 && R.id === v.id && R.at === (v.at || 0) && !v.onplay) { R.on = hear; wait(); setTimeout(function () { if (!over && R.on === hear) hear('info', { playerState: 1 }); }, 0); return; }
+      R.on = hear; R.load(v, SFX.ready() && ask && !mute); wait(); }
     function hear(k, i) {
       if (over) return;
       if (k === 'up') { sound(); return; }

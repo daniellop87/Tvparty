@@ -25,13 +25,13 @@ const forAll = (g) => (v) => !g.kids || v.kids !== false;
  * La primera vez, y cada vez que YouTube falla, se prueba con un vídeo a la vista. La tele dice si arranca, pero quien
  * mejor lo sabe es quien la está mirando: si alguien contesta que ya suena, no se le discute.
  */
-export async function tune(g) {
-  const room = g.room; if (!loud(g) || room.heard || down(room, 'yt')) return; const l = shuffle(films(g, (v) => !v.id.startsWith('sc:') && forAll(g)(v))).slice(0, 10); let slow = 0; if (!l.length) return;
+export async function tune(g, ok = () => true) {
+  const room = g.room; room.tuned = null; if (!loud(g) || room.heard || down(room, 'yt')) return; const l = shuffle(films(g, (v) => !v.id.startsWith('sc:') && !v.sing && forAll(g)(v) && ok(v))).slice(0, 10); let slow = 0; if (!l.length) return;
   const pad = { type: 'choice', title: '¿Se ve y se oye el vídeo?', options: [{ id: 'A', mark: 1, label: 'Sí, ya suena' }, { id: 'B', mark: 2, label: 'No, prueba otro' }, { id: 'C', mark: 0, label: 'Seguir sin vídeos' }] };
   for (const s of l) {
     let said = null; room.rolling = null; g.pads(pad); g.tv({ type: 'tuning', hush: true, track: { id: s.id, at: s.at || 40, title: s.title }, title: s.title });
     await g.wait(30000, { hz: 10, input: (p, v) => { if ('ABC'.includes(v)) said = v; }, tick: () => said || room.rolling === s.id || broken(g, s) });
-    if (said === 'A') { room.heard = room.trust = true; room.flops = []; return; } if (room.rolling === s.id) return; if (said === 'C') break;
+    if (said === 'A') { room.heard = room.trust = true; room.flops = []; room.tuned = s.id; return; } if (room.rolling === s.id) { room.tuned = s.id; return; } if (said === 'C') break;
     if (room.refused === s.id) continue; // ese no se deja, pero YouTube ha contestado: otro
     if (!room.dud.has(s.id)) room.flop(s.id); if (room.mutes || ++slow === 3) break; // no contesta por ninguna puerta: insistir es perder el tiempo
   }
@@ -40,6 +40,11 @@ export async function tune(g) {
 /** Con año y que suenen aunque no haya vídeos: piezas de siempre. Solo sin sonido se juega de memoria. */
 export const dated = (g) => (loud(g) ? MELODIES.filter((s) => s.year) : HITS);
 export const by = (g, id) => g.players.find((p) => p.id === id);
+/** La canción con la que se ha probado YouTube ya está sonando: que sea la primera, en vez de cortarla al segundo para poner otra. */
+export function lead(g, l, pool = l, at = 0) {
+  const id = g.room.tuned, s = id && pool.find((x) => x.id === id); if (!s) return l; g.room.tuned = null; (g.room.discos ||= new Set()).add(s.title);
+  const rest = l.filter((x) => x.id !== id && x.title !== s.title); if (rest.length === l.length) rest.pop(); rest.splice(at, 0, l.find((x) => x.id === id) || s); return rest;
+}
 /** De una baraja, lo que aún no ha sonado hoy; cuando se acaba, vuelta a empezar. */
 export function fresh(g, pool, n) {
   const seen = g.room.discos ||= new Set(), names = new Set(), l = shuffle(pool).filter((s) => !names.has(s.title) && names.add(s.title)), out = l.filter((s) => !seen.has(s.title)).slice(0, n);
@@ -55,7 +60,7 @@ export async function hear(g) {
   await g.live({ ms: 15000, hz: 4, tick: ok });
 }
 /** Con sonido y, si se puede, con videoclips. */
-export const ready = async (g) => { await hear(g); await tune(g); };
+export const ready = async (g, ok) => { await hear(g); await tune(g, ok); };
 
 const BONUS = [500, 300, 150];
 const s0 = (song, steps) => (steps ? 0 : song.at ?? int(12, 45) / 100); // las de serie ya vienen cortadas por lo bueno
@@ -87,7 +92,7 @@ async function listen(g, song, pool, mode, steps) {
 const real = new Set(RECORDINGS.map((s) => s.title)), BUILTIN = MELODIES.filter((s) => !real.has(s.title)), KNOWN = BUILTIN.filter((s) => !/\(/.test(s.title));
 /** Juega `n` rondas con videoclips. Las melodías solo salen si YouTube no va; vuestros archivos, si hay cuatro o más, se cuelan en una de cada tres. */
 async function rounds(g, n, play) {
-  const reels = loud(g) ? films(g, (v) => !v.sing && forAll(g)(v)) : [], tape = reels.length < 8 ? [] : fresh(g, reels, n + 6), notes = tunes(g, n), files = picky(g) ? [] : mine(), extra = tape.length && files.length > 3 ? g.deal('propias', files, Math.floor(n / 3)) : [];
+  const reels = loud(g) ? films(g, (v) => !v.sing && forAll(g)(v)) : [], tape = reels.length < 8 ? [] : lead(g, fresh(g, reels, n + 6), reels), notes = tunes(g, n), files = picky(g) ? [] : mine(), extra = tape.length && files.length > 3 ? g.deal('propias', files, Math.floor(n / 3)) : [];
   for (let r = 0; r < n;) {
     while (tape.length && broken(g, tape[0])) tape.shift();
     if (!tape.length && reels.length >= 8) { const more = films(g, (v) => !v.sing && forAll(g)(v)); if (more.length >= 8) tape.push(...fresh(g, more, 6)); } // se han gastado en vídeos que no se dejaban: a por más
@@ -149,10 +154,10 @@ export const hits = {
   pitch: 'Un éxito, un año. Gana quien más se acerque.',
   how: ['La tele pone una canción con su videoclip.', 'Escúchala bien: la época se nota.', 'Escribe en el móvil de qué año crees que es.'],
   async run(g) {
-    await ready(g); const n = g.len(4, 7, 10), reels = () => (loud(g) ? films(g, (v) => v.year && !v.sing, 'era').map((c) => ({ ...c, at: c.at || 40 })) : []), old = dated(g), spare = shuffle(old), seen = g.room.years ||= new Set(), bag = []; let r = 0;
+    await ready(g, (v) => v.year); const n = g.len(4, 7, 10), reels = () => (loud(g) ? films(g, (v) => v.year && !v.sing, 'era').map((c) => ({ ...c, at: c.at || 40 })) : []), old = dated(g), spare = shuffle(old), seen = g.room.years ||= new Set(), bag = []; let r = 0;
     const next = () => {
       const l = reels(); while (bag.length && broken(g, bag[0])) bag.shift(); if (l.length < n) return spare.find((c) => !seen.has(c.title)) || spare[r % spare.length];
-      if (!bag.length) { let left = l.filter((c) => !seen.has(c.title)); if (left.length < n) { seen.clear(); left = l; } bag.push(...shuffle(left).slice(0, n)); } return bag.shift();
+      if (!bag.length) { let left = l.filter((c) => !seen.has(c.title)); if (left.length < n) { seen.clear(); left = l; } bag.push(...lead(g, shuffle(left).slice(0, n), l)); } return bag.shift();
     };
     for (let tries = 0; r < n && tries < n + 40; tries++) {
       const q = next(), far = q.year < 1930 ? 9 : 70; g.round = [r + 1, n]; // con una de hace dos siglos, fallar por diez años es bordarlo

@@ -372,11 +372,13 @@ test('la lista de serie viene puesta, se quita a trozos o entera, y convive con 
 test('con YouTube, todas las rondas llevan vídeo; sin él, se nota enseguida y suenan las melodías', { timeout: 40000 }, async () => {
   const { Stage } = await import('../server/stage.js'), { song, tune, films } = await import('../server/games/music.js'), { chairs } = await import('../server/games/disco.js');
   const play = async (def, on, len = 0) => {
-    const { s, tv, ps } = await room(2), R = s.hub.rooms.values().next().value, seen = []; R.speed = 40; R.audible = true; R.opts.len = len; R.opts.host = false;
-    tv.on = (m) => { if (m.t !== 'view') return; const v = m.v, id = v.track?.id || v.type === 'clip' && v.id; if (['listen', 'tuning', 'chairs'].includes(v.type) && !v.reveal && !v.over) seen.push([v.type, id ? 'video' : v.track?.song || v.song ? 'melodia' : '']); if (id && !v.reveal) tv.send({ t: on ? 'roll' : 'dud', id }); };
-    for (const p of ps) p.play?.(40); const g = new Stage(R, def, R.opts); R.stage = g; await def.run(g).catch((e) => { if (!/abort/i.test(String(e))) throw e; }); return { seen, R, g };
+    const { s, tv, ps } = await room(2), R = s.hub.rooms.values().next().value, seen = [], ids = []; R.speed = 40; R.audible = true; R.opts.len = len; R.opts.host = false;
+    tv.on = (m) => { if (m.t !== 'view') return; const v = m.v, id = v.track?.id || v.type === 'clip' && v.id; if (['listen', 'tuning', 'chairs'].includes(v.type) && !v.reveal && !v.over) seen.push([v.type, id ? 'video' : v.track?.song || v.song ? 'melodia' : '']); if (id && !v.reveal && ids.at(-1)?.[1] !== id) ids.push([v.type, id]); if (id && !v.reveal) tv.send({ t: on ? 'roll' : 'dud', id }); };
+    for (const p of ps) p.play?.(40); const g = new Stage(R, def, R.opts); R.stage = g; await def.run(g).catch((e) => { if (!/abort/i.test(String(e))) throw e; }); return { seen, ids, R, g };
   };
   const a = await play(song, true); assert.ok(a.seen.length > 4); assert.ok(a.seen.every((x) => x[1] === 'video'), JSON.stringify(a.seen)); assert.equal(a.R.heard, true); await tune(a.g); assert.equal(a.seen.filter((x) => x[0] === 'tuning').length, 1);
+  assert.equal(a.ids[0][0], 'tuning'); assert.equal(new Set(a.ids.map((x) => x[1])).size, a.ids.length); assert.equal(a.ids.length, a.seen.length - 1, 'la de la prueba es la primera de la partida');
+  const { timeline } = await import('../server/games/disco.js'); for (const def of [chairs, timeline]) { const x = await play(def, true); assert.equal(x.R.tuned, null, `${def.id} no la aprovecha`); }
   const b = await play(song, false); assert.deepEqual(b.seen.filter((x) => x[0] === 'tuning').length, 3); assert.ok(b.seen.filter((x) => x[0] === 'listen').length >= 4 && b.seen.filter((x) => x[0] === 'listen').every((x) => x[1] === 'melodia')); assert.equal(films(b.g, () => true).length, 0); assert.equal(b.R.dud.size, 0, 'los vídeos no tienen la culpa'); b.R.deaf = 0; assert.ok(films(b.g, () => true).length > 1400);
   const c = await play(chairs, false); assert.ok(c.seen.some((x) => x[0] === 'chairs' && x[1] === 'melodia'));
 });

@@ -17,7 +17,7 @@
   function float(root, e, x) { if (root.children.length > 24) return; e.style.left = x + '%'; root.appendChild(e); setTimeout(function () { if (e.parentNode) root.removeChild(e); }, 1500); }
 
   // ---------- probando YouTube ----------
-  S.tuning = function (v, root) { var d = deck(v.track); fill(root, h('div.onair.film', null, d.el, h('div.side3', null, h('p.kicker', null, 'Preparando la música'), h('h1', null, 'Que suene YouTube'), h('p.by', null, 'Enseguida empezamos')))); return d; };
+  S.tuning = function (v, root) { var d = deck(Object.assign({ blind: true }, v.track)); fill(root, h('div.onair.film', null, d.el, h('div.side3', null, h('p.kicker', null, 'Preparando la música'), h('h1', null, 'Que suene YouTube'), h('p.by', null, 'Enseguida empezamos')))); return d; };
 
   // ---------- Bingo musical ----------
   S.bingo = function (v, root) {
