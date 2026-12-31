@@ -4,6 +4,7 @@ import { randomInt } from 'node:crypto';
 import { LINES } from './content/host.js';
 import { GUIDE } from './content/guide.js';
 import { BANTER } from './content/banter.js';
+import { CALLS } from './content/bingo.js';
 import { cut, plain, split } from './pieces.js';
 import { aloud, QUESTIONS, solution, SOLUTIONS } from './content/spoken.js';
 
@@ -13,11 +14,11 @@ const HUSH = new Set(['intro', 'listen', 'clip', 'karaoke', 'pulse', 'awards']);
 const hush = (v) => v.hush || (HUSH.has(v.type) && v.state !== 'end') || (v.type === 'simon' && v.play);
 const CALM = new Set(['angle', 'safes', 'quiz', 'match', 'paper2', 'order', 'zoom', 'cross', 'soup', 'hidden', 'letters', 'tutti', 'panel', 'codes', 'survey', 'wave', 'pairs', 'boggle', 'clue']); // se piensa más que se corre
 /** Lo que hace falta decir aunque se acaben las frases: se repite la que haga más que no se oye. El resto, antes callar que cansar. */
-const NEEDED = new Set(['girls', 'boys', 'sidetie', 'nightg', 'nightb', 'nighttie', 'pairwin', 'duowin', 'duotie', 'mode_free', 'mode_sexes', 'mode_pairs', 'mode_duo', 'sfirst', 'slead', 'shold', 'stie', 'sclimb', 'sfall', 'srun', 'snear', 'smid', 'b_gift', 'b_steal', 'b_bet', 'b_chest', 'b_wheel', 'b_tax', 'b_last', 'b_grab', 'b_pull', 'b_flip', 'b_pact', 'b_heist', 'bwin', 'blose', 'bmutual', 'bcaught', 'btraitor', 'bmeh', 'record', 'hello', 'turn', 'win', 'champ', 'teamwin', 'award', 'gala', 'goal', 'save', 'out', 'rush']);
+const NEEDED = new Set(['bfalse', 'bswap', 'bbox', 'brace', 'bparity', 'bgold', 'girls', 'boys', 'sidetie', 'nightg', 'nightb', 'nighttie', 'pairwin', 'duowin', 'duotie', 'mode_free', 'mode_sexes', 'mode_pairs', 'mode_duo', 'sfirst', 'slead', 'shold', 'stie', 'sclimb', 'sfall', 'srun', 'snear', 'smid', 'b_gift', 'b_steal', 'b_bet', 'b_chest', 'b_wheel', 'b_tax', 'b_last', 'b_grab', 'b_pull', 'b_flip', 'b_pact', 'b_heist', 'bwin', 'blose', 'bmutual', 'bcaught', 'btraitor', 'bmeh', 'record', 'hello', 'turn', 'win', 'champ', 'teamwin', 'award', 'gala', 'goal', 'save', 'out', 'rush']);
 /** La cara que pone según lo que cuenta. */
 const FEEL = Object.fromEntries(Object.entries({
-  joy: 'linea unlock join newbie go ok back hello rush doubled goal quick swift first live gift heat b_gift b_chest b_wheel bmutual', clap: 'bingo girls boys pairwin duowin record bwin all best gala award win champ teamwin solo clap roster word sweep unison', laugh: 'chair bcaught flop fooled far robbed bounced storm funny mob slast sfall', shock: 'only close save caught quickall newlead drama sclimb slead streak btraitor',
-  sad: 'blose none out cold flat', sly: 'dj mode_free mode_sexes mode_pairs mode_duo nightg nightb pairlast b_steal b_heist b_pact b_last b_tax eye voted hexed armed robin giftlast king lead runaway chat smid srun shold confess', think: 'sidetie nighttie duotie think ask tight stie snear', bored: 'bmeh late hurry', point: 'b_grab b_pull b_bet b_flip turn rally last round sfirst',
+  joy: 'bgold brace linea unlock join newbie go ok back hello rush doubled goal quick swift first live gift heat b_gift b_chest b_wheel bmutual', clap: 'bingo girls boys pairwin duowin record bwin all best gala award win champ teamwin solo clap roster word sweep unison', laugh: 'bfalse bswap chair bcaught flop fooled far robbed bounced storm funny mob slast sfall', shock: 'bnear only close save caught quickall newlead drama sclimb slead streak btraitor',
+  sad: 'blose none out cold flat', sly: 'bhello bbox bquiet bparity bsleep dj mode_free mode_sexes mode_pairs mode_duo nightg nightb pairlast b_steal b_heist b_pact b_last b_tax eye voted hexed armed robin giftlast king lead runaway chat smid srun shold confess', think: 'sidetie nighttie duotie think ask tight stie snear', bored: 'bmeh late hurry', point: 'b_grab b_pull b_bet b_flip turn rally last round sfirst',
 }).flatMap(([m, l]) => l.split(' ').map((k) => [k, m])));
 const mien = (t) => (/<laugh>/.test(t) ? 'laugh' : /<sigh>/.test(t) ? 'sad' : null), guess = (t) => mien(t) || (/\?/.test(t) ? 'think' : /¡/.test(t) ? 'joy' : pick(['smile', 'sly', 'smile']));
 const REST = 20 * 3600000; // una broma no vuelve en toda la sesión
@@ -213,4 +214,4 @@ export class Host {
   }
 }
 /** Frases que no dependen de los jugadores: se pueden dejar grabadas de antemano. */
-export const FIXED = [...Object.values(LINES), ...Object.values(BANTER)].flat().filter((t) => !/\{/.test(t)).map((t) => t.replace(/^!/, ''));
+export const FIXED = [...Object.values(LINES), ...Object.values(BANTER), CALLS].flat().filter((t) => !/\{/.test(t)).map((t) => t.replace(/^!/, ''));

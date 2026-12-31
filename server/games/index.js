@@ -20,12 +20,13 @@ import { wheel, omelet, golf } from './wheels.js';
 import { moles, snap, stroop, upto, slice, circle, crane, lander } from './skill.js';
 import { bingo, chairs, djs, timeline, blackout, lipsync, throne } from './disco.js';
 import { santa, grapes, roscon, battle, masks, eggs, cheat, doors, chestnut, cupid, dictate, topfour } from './season.js';
+import { balls } from './bingo.js';
 import { codes, survey, wave, sketch, boats } from './teams.js';
 
 // El orden es el de la parrilla de la tele (19 por fila), por categorías; al final, los de temporada.
 export const GAMES = [
   quip, cards, comic, clash, saga, tone, likely, whosaid, bluff, impostor, thieves, knowme, minds, draw,
-  seven, poker, ducks,
+  balls, seven, poker, ducks,
   boggle, crossword, search, hidden, panel, letters, bomb, tutti, trivia, estimate, math, higher, order, zoom,
   codes, survey, wave, mirror, champions, dare, sketch, splat, boats, taboo, mime, duel, ship, soccer, tug, penalty, sumo,
   tag, tron, paint, stars, jump, race, floor, statues, holes, bridge, flappy, tiles, reflex, stop, balloon, memory, odd,
@@ -37,9 +38,9 @@ export const GAMES = [
   santa, grapes, roscon, battle, masks, eggs, cheat, doors, chestnut, cupid,
 ];
 /** Lo último en llegar: el mando lo enseña aparte. */
-export const NEW = new Set(['santa', 'grapes', 'roscon', 'battle', 'masks', 'eggs', 'cheat', 'doors', 'chestnut', 'cupid', 'dictate', 'topfour', 'bingo', 'chairs', 'djs']);
+export const NEW = new Set(['balls', 'santa', 'grapes', 'roscon', 'battle', 'masks', 'eggs', 'cheat', 'doors', 'chestnut', 'cupid', 'dictate', 'topfour', 'bingo', 'chairs', 'djs']);
 /** Para romper el hielo: se entienden en diez segundos y juega todo el mundo a la vez. */
-export const EASY = new Set(['quip', 'trivia', 'reflex', 'seven', 'stars', 'likely', 'flappy', 'bridge', 'ducks', 'draw', 'balloon', 'sumo', 'halves', 'meyou', 'mirror', 'bottle', 'micro', 'moles', 'slice', 'circle', 'bingo', 'chairs']);
+export const EASY = new Set(['quip', 'trivia', 'reflex', 'seven', 'stars', 'likely', 'flappy', 'bridge', 'ducks', 'draw', 'balloon', 'sumo', 'halves', 'meyou', 'mirror', 'bottle', 'micro', 'moles', 'slice', 'circle', 'bingo', 'chairs', 'balls']);
 export const byId = Object.fromEntries(GAMES.map((g) => [g.id, g]));
 /** Los juegos propios de cada época: { navidad: ['santa', …] }. */
 export const SEASONAL = GAMES.reduce((m, g) => { for (const s of g.season || []) (m[s] ||= []).push(g.id); return m; }, {});

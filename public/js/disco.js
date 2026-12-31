@@ -19,6 +19,30 @@
   // ---------- probando YouTube ----------
   S.tuning = function (v, root) { var d = deck(Object.assign({ blind: true }, v.track)); fill(root, h('div.onair.film', null, d.el, h('div.side3', null, h('p.kicker', null, 'Preparando la música'), h('h1', null, 'Que suene YouTube'), h('p.by', null, 'Enseguida empezamos')))); return d; };
 
+  // ---------- Bingo de bolas ----------
+  var TINT = ['#FF5A5F', '#FFC91F', '#4FC3A1', '#4D96FF', '#FF8FC7', '#9B6BFF', '#FF9F45', '#8FD14F', '#35C2D6', '#FF5A5F'];
+  function ball(n, c) { return h('span.bnum' + (c || ''), { style: { backgroundColor: TINT[Math.floor(n / 10)] } }, h('b', null, n)); }
+  S.balls = function (v, root) {
+    var ids = Object.keys(v.cards), minis = {};
+    function mini(id) {
+      var c = v.cards[id], cells = c.split('').map(function (x) { return h('i' + (x === '1' ? '.on' : ''), { style: { backgroundColor: x === '1' ? P(id).color : '' } }); }), tag = h('small'), q = { cells: cells, left: c.split('0').length - 1 };
+      q.el = h('div.bcard' + (v.win === id ? '.win' : ''), null, who(id, v.win === id ? 'love' : v.over ? 'sad' : ''), h('div.bdots', null, cells), h('b', null, P(id).name), tag);
+      q.note = function () { var n = q.left; tag.textContent = v.win === id ? '¡Bingo!' : n === 0 ? 'Que cante…' : n === 1 ? '¡Le falta una!' : v.line === id && n > 2 ? 'Línea' : 9 - n + ' de 9'; q.el.classList.toggle('near', n < 2 && v.win !== id); }; q.note(); minis[id] = q; return q.el;
+    }
+    var big = v.n ? h('div.bola' + (v.gold ? '.gold' : ''), null, h('i.shade'), ball(v.n)) : ART.icon('balls'), luck = v.luck && v.luck.length ? h('div.luck', null, v.luck.slice(0, 8).map(function (id) { return who(id, 'party'); }), h('span', null, 'lo han acertado')) : null;
+    var info = h('div.binfo', null, v.over ? [h('h1', null, v.win ? '¡Bingo de ' + P(v.win).name + '!' : 'Nadie canta bingo'), h('p.by', null, v.i + ' bolas')] : v.last ? [h('h1', null, 'No quedan bolas'), h('p.by', null, 'Última oportunidad: tachad y cantad')] : [h('p.kicker', null, v.gold ? '¡Bola de oro! Vale 150' : 'Bola ' + v.i), h('h1' + (v.nick.length > 24 ? '.long' : ''), null, FX.words(v.nick)), luck],
+      v.past.length ? h('div.bnums', null, v.past.map(function (n) { return ball(n, '.sm'); })) : null);
+    fill(root, h('div.bingo.bombo', null, h('div.btop', null, v.over && v.win ? who(v.win, 'love', 'star') : big, info), h('div.bcards', null, ids.map(mini))));
+    if (v.win) { SFX.play('win'); setTimeout(function () { if (minis[v.win]) FX.burst(minis[v.win].el, { n: 70, colors: [P(v.win).color, '#fff', '#FFC91F'], v: 60 }); ART.dance(root.querySelector('.btop .who'), null, true); }, 300); } else if (v.n) { SFX.play(v.gold ? 'good' : 'pop'); if (v.gold) setTimeout(function () { if (big.parentNode) FX.burst(big, { n: 30, colors: ['#FFC91F', '#fff'], v: 50 }); }, 500); }
+    return { rt: function (m) {
+      var q = minis[m.id]; if (!q) return;
+      if (m.k === 'mark') { q.cells[m.i].className = 'on'; q.cells[m.i].style.backgroundColor = P(m.id).color; q.left--; q.note(); pop(q.el, 'hop'); SFX.play('pop'); ART.feel(m.id, q.left < 2 ? 'nervous' : 'happy', 1600); }
+      if (m.k === 'line' || m.k === 'bingo') { if (m.k === 'line') v.line = m.id; q.note(); SFX.play(m.k === 'line' ? 'goal' : 'win'); FX.burst(q.el, { n: 34, colors: [P(m.id).color, '#fff', '#FFC91F'], v: 50 }); ART.feel(m.id, 'party', 3000); shout(P(m.id).name, m.k === 'line' ? '¡Línea!' : '¡Bingo!', ''); }
+      if (m.k === 'lie') { SFX.play('bad'); pop(q.el, 'lie'); ART.feel(m.id, 'shy', 3000); shout(P(m.id).name, '¡Mentira!', '.no'); }
+    } };
+    function shout(name, t, c) { var e = h('div.grito' + c, null, h('b', null, t), h('span', null, name)); root.appendChild(e); setTimeout(function () { if (e.parentNode) e.parentNode.removeChild(e); }, 2200); }
+  };
+
   // ---------- Bingo musical ----------
   S.bingo = function (v, root) {
     var d = deck(v.track && v.track.id && !v.open && !v.era ? Object.assign({ blind: true }, v.track) : v.track), ids = Object.keys(v.cards), minis = {}, solo = !d.el;

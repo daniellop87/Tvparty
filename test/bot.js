@@ -72,6 +72,7 @@ export class Bot extends Client {
         case 'stroop': case 'upto': if (this.sq !== v) { this.sq = v; this.ti = v.at; } if (!v.wait && this.ti < (v.seq || v.cells).length) { const i = this.ti++; go({ i, v: v.seq ? v.seq[i][v.seq[i][2] ? 0 : 1] : v.back ? v.cells.length - i : i + 1 }); } break;
         case 'slice': go({ a: [r(100), -5], b: [r(100), 105] }); break;
         case 'circle': { const l = []; for (let i = 0; i < 40; i++) { const a = i / 40 * 6.28, q = 30 + Math.random() * 6; l.push(50 + Math.cos(a) * q, 50 + Math.sin(a) * q); } go(l); break; }
+        case 'balls': go(Math.random() < 0.06 ? 'shout' : r(9)); break;
         case 'bingo': if (Math.random() < 0.25) go(r(9)); break;
         case 'brief': if (!v.ok) go('ok'); break;
         case 'card': go(Math.random() < 0.7 ? 'ok' : 'pass'); break;

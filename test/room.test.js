@@ -438,3 +438,13 @@ test('la letra: solo versiones de esa canción, la que dura como el vídeo, y so
     const n = [...saw.values()].reduce((a, b) => a + b, 0); if (on) { assert.ok(n >= 4, String(n)); assert.deepEqual(bad, []); assert.ok(rt > 0); } else assert.equal(n, 0);
   }
 });
+
+test('bingo de bolas: solo vale lo que ha salido, hay que cantarlo, y mentir sale caro', { timeout: 30000 }, async () => {
+  const { Stage } = await import('../server/stage.js'), { balls } = await import('../server/games/bingo.js'), { CALLS, NICK } = await import('../server/content/bingo.js'); assert.equal(new Set(NICK).size, 90); assert.equal(CALLS[21], '¡El veintidós! | Los dos patitos.');
+  const { s, tv, ps } = await room(3), R = s.hub.rooms.values().next().value, said = [], out = new Set(), big = []; R.speed = 25; R.opts.host = true; R.opts.len = 0; const say = R.host.say.bind(R.host); R.host.say = (k, ...a) => { said.push(k); return say(k, ...a); };
+  const rts = []; tv.on = (m) => { if (m.t === 'rt') rts.push(m); if (m.t !== 'view') return; if (m.v.type === 'balls' && m.v.n) out.add(m.v.n); if (m.v.type === 'big') big.push(m.v.title); };
+  let lied = false, early = false; ps.forEach((p, i) => { let v = null, got = [], line = false; p.on = (m) => { if (m.t === 'view') { v = m.v; if (v.type === 'balls') { got = [...v.got]; line = v.line; } if (v.type === 'tap') p.send({ t: 'in', v: 'tap' }); if (v.type === 'choice') p.send({ t: 'in', v: v.options[0].id, a: v.ask }); } if (m.t === 'rt' && m.k === 'yes') got.push(m.i); if (m.t === 'rt' && m.k === 'line') line = true; };
+    p.iv = setInterval(() => { if (v?.type !== 'balls') return; if (i === 2 && !lied) { lied = true; return p.send({ t: 'in', v: 'shout' }); } if (i === 2 && !early) { const j = v.cells.findIndex((n) => !out.has(n)); if (j >= 0) { early = true; return p.send({ t: 'in', v: j }); } } const j = v.cells.findIndex((n, x) => out.has(n) && !got.includes(x)); if (j >= 0) return p.send({ t: 'in', v: j }); if (got.length === 9 || (!line && [0, 3, 6].some((r) => [0, 1, 2].every((x) => got.includes(r + x))))) p.send({ t: 'in', v: 'shout' }); }, 25); });
+  const g = new Stage(R, balls, R.opts); R.stage = g; await balls.run(g).catch((e) => { if (!/abort/i.test(String(e))) throw e; }); await settle();
+  assert.equal(rts.filter((m) => m.k === 'line').length, 1); assert.equal(rts.filter((m) => m.k === 'bingo').length, 1); assert.ok(rts.some((m) => m.k === 'lie')); assert.ok(said.includes('bfalse') && said.includes('linea') && said.includes('bingo') && said.includes('bhello')); assert.ok(big.length >= 4, big.join()); assert.ok(Math.max(...g.ranking().map((r) => r.score)) >= 1000);
+});

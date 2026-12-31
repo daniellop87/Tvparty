@@ -1,6 +1,6 @@
 # Sofarra
 
-130 minijuegos (120 todo el año y 10 de temporada) para jugar en familia en la tele, de 1 a 10 jugadores. Cada móvil es un mando: se entra escaneando un QR, sin instalar nada ni crear cuentas.
+131 minijuegos (121 todo el año y 10 de temporada) para jugar en familia en la tele, de 1 a 10 jugadores. Cada móvil es un mando: se entra escaneando un QR, sin instalar nada ni crear cuentas.
 
 ## Ponerlo en marcha
 
@@ -256,6 +256,7 @@ Los diez primeros **solo se abren en sus fechas**; fuera de ellas no salen en la
 | Karaoke | Uno canta, los demás aplauden y luego ponen nota sin piedad | Carta y aplausos | 2 |
 | ¿De qué año es? | Un éxito, un año. Gana quien más se acerque | Teclado | 1 |
 | Metrónomo humano | La música se calla. Tú sigues el ritmo sin perderlo | Botón | 1 |
+| **Bingo** | El de toda la vida: bolas con mote, línea y bingo a gritos, y un presentador que cambia cartones | Cartón | 1 |
 | **Bingo musical** | Un cartón con nueve canciones. Suena una y, si la tienes, la tachas | Cartón | 1 |
 | **Sillas musicales** | La música para de golpe y falta una silla | Botón | 2 |
 | **¿Quién la ha pinchado?** | Cada cual elige una canción en secreto. ¿De quién es la que suena? | Elegir | 3 |
@@ -444,7 +445,7 @@ Detrás de un proxy inverso hay que permitir WebSocket en `/ws` y reenviar `X-Fo
 - **Pantallas de tele** en `public/js/scenes.js` y **mandos** en `public/js/pads.js`. El código de la tele se mantiene en ES2017 por los navegadores de teles antiguas.
 
 ```bash
-npm test   # juega los 130 juegos enteros con bots, con 10 jugadores y con el mínimo
+npm test   # juega los 131 juegos enteros con bots, con 10 jugadores y con el mínimo
 ```
 
 Fuente Gabarito, con licencia OFL (texto en `public/fonts/`).

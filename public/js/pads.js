@@ -370,6 +370,20 @@
     }
     draw(); fill(root, h('div.memo' + (v.cards.length > 12 ? '.m16' : ''), null, els)); return { stop: function () { clearTimeout(lock); } };
   };
+  /** Cartón del bingo de bolas: se tacha y, si hay premio, se grita. */
+  PADS.balls = function (v, root, send) {
+    var got = v.got.slice(), line = v.line, note = null, head = h('p.bhead', { role: 'status' }), cells = v.cells.map(function (n, i) { return h('button' + (got.indexOf(i) >= 0 ? '.on' : ''), { 'aria-label': 'Número ' + n, 'aria-pressed': String(got.indexOf(i) >= 0), onpointerdown: press(function () { if (got.indexOf(i) < 0 && !box.classList.contains('locked')) { send(i); buzz(12); } }) }, h('b', null, n)); });
+    var box = h('div.bcarton.nums', null, cells), go = h('button.main.shoutb', { onpointerdown: press(function () { if (!box.classList.contains('locked')) { send('shout'); buzz(40); } }) });
+    function idle() { return 9 - got.length === 0 ? '¡Lo tienes! ¡Canta!' : 9 - got.length === 1 ? '¡Te falta una!' : got.length ? 'Te faltan ' + (9 - got.length) : 'Tacha los números que salgan'; }
+    function say(t, ms) { clearTimeout(note); head.textContent = t; if (ms) note = setTimeout(function () { say(idle()); }, ms); }
+    function label() { go.textContent = line ? '¡Bingo!' : '¡Línea!'; } function lock(ms) { box.classList.add('locked'); setTimeout(function () { box.classList.remove('locked'); }, ms); }
+    label(); say(idle()); fill(root, h('div.bingo', null, head, box, go));
+    return { stop: function () { clearTimeout(note); }, rt: function (m) {
+      if (m.k === 'yes') { if (got.indexOf(m.i) < 0) got.push(m.i); cells[m.i].className = 'on' + (m.gold ? ' gold' : ''); cells[m.i].setAttribute('aria-pressed', 'true'); say(m.gold ? '¡La de oro! +150' : '¡Tachado!', 1200); buzz(m.gold ? [40, 40, 120] : 30); }
+      if (m.k === 'no') { shake(cells[m.i]); lock(m.ms); say('Ese no ha salido. Espera…', m.ms); } if (m.k === 'lie') { shake(go); lock(m.ms); say('¡No tienes nada! -60', m.ms); buzz([80, 40, 160]); }
+      if (m.k === 'hint') cells[m.i].classList.add('hint'); if (m.k === 'line') { line = true; label(); say(m.me ? '¡Línea! +300' : 'Línea de ' + m.name, 2600); if (m.me) buzz([40, 40, 40, 40, 160]); }
+    } };
+  };
   /** Cartón del bingo: nueve canciones; se tacha la que suena. */
   PADS.bingo = function (v, root, send) {
     var got = v.got.slice(), head = h('p.bhead'), note = null, cells = v.cells.map(function (t, i) {
