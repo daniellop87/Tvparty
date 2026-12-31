@@ -136,6 +136,8 @@ export class Hub {
   get off() { return this.settings?.data.games?.off || []; }
   /** Han cambiado los juegos: lo ven también las salas abiertas. */
   regames() { for (const r of this.rooms.values()) { const m = { t: 'games', games: r.catalog }; r.everyone(m); r.sync(); } }
+  /** Cuánta gente ha llegado a haber a la vez en el día. */
+  crowd() { let n = 0; for (const r of this.rooms.values()) for (const p of r.players) if (p.connected) n++; this.shop?.hit('peak', n); }
   get live() { return [...this.rooms.values()].map((r) => ({ code: r.code, since: r.born, tv: !!r.tv, game: r.stage ? r.stage.def.name : '', games: r.games || 0, pass: this.shop?.live(r.pass) ? PLANS[r.pass.kind].name : '', players: r.here.map((p) => ({ name: p.name, on: !!p.connected })) })).sort((a, b) => b.since - a.since); }
   shut(room) { this.rooms.delete(room.code); for (const t of ['auto', 'swap', 'swap2']) clearTimeout(room[t]); room.everyone({ t: 'toast', m: 'Esta sala se ha cerrado.' }); const l = [room.tv, ...room.players.map((p) => p.conn)]; room.stage?.abort(); for (const c of l) c?.close(); }
 
@@ -190,19 +192,19 @@ class Room {
     const name = clean(m.name, 12);
     if (!p) {
       if (!name) return conn.send({ t: 'err', m: 'Escribe tu nombre.' });
-      if (this.here.length >= MAX_PLAYERS) return conn.send({ t: 'err', code: 'full', m: `La sala está llena (${MAX_PLAYERS} jugadores).`, big: this.hub.shop?.pina ? '/ir/hazpina?de=sala' : undefined });
+      if (this.here.length >= MAX_PLAYERS) return conn.send({ t: 'err', code: 'full', m: `La sala está llena (${MAX_PLAYERS} jugadores).`, big: this.hub.shop?.pina.url ? '/ir/hazpina?de=sala' : undefined });
       const used = this.players.map((x) => x.color);
       p = {
         id: 'p' + ++this.seq, token: token(), color: COLORS.find((c) => !used.includes(c)) || COLORS[this.seq % COLORS.length],
         stars: 0, view: null, gone: false, key, prof: this.hub.prof(key),
       };
-      this.players.push(p);
+      this.players.push(p); this.hub.shop?.hit('player');
       if (this.phase === 'game') p.view = { type: 'wait', title: '¡Ya estás dentro!', sub: 'Entrarás en el próximo juego.' };
       if (this.phase === 'final') p.view = { type: 'final' };
     } else if (p.conn) { p.conn.room = null; p.conn.send({ t: 'replaced' }); }
     if (name && !m.resume) { p.name = this.uniqueName(name, p); Object.assign(p, outfit(p.prof, m, { avatar: p.avatar ?? randomInt(FREE) })); this.hub.profiles.wear(p.key, p.prof, { ...p, name }); }
     p.gone = false; p.conn = conn; p.connected = true;
-    conn.room = this; conn.player = p;
+    conn.room = this; conn.player = p; this.hub.crowd();
     if (this.phase === 'lobby' && !p.met) { p.met = true; this.host.join(p); }
     conn.send({ t: 'joined', id: p.id, token: p.token, code: this.code, games: this.catalog, closet: CLOSET, next: !!m.next && p.key === m.next });
     this.sync(); this.wardrobe(p);
@@ -401,7 +403,7 @@ class Room {
     this.phase = 'game';
     this.selected = id;
     this.played = [...this.played.filter((g) => g !== id), id].slice(-30);
-    this.hub.shop?.hit('game'); this.hub.shop?.hit(`g_${id}`);
+    this.hub.shop?.hit('game'); this.hub.shop?.hit(`g_${id}`); this.hub.shop?.hit(`h_${new Date().toLocaleString('en-GB', { timeZone: 'Europe/Madrid', hour: 'numeric', hour12: false }).replace(/^0(?=\d)|^24$/, (x) => (x === '24' ? '0' : ''))}`); this.since = Date.now(); this.hub.crowd();
     const stage = this.stage = new Stage(this, def, { ...this.opts });
     for (const p of this.here) if (!p.connected) p.view = { type: 'wait', title: 'Partida en marcha', sub: 'Entrarás en el próximo juego.' };
     this.sync();
@@ -415,7 +417,7 @@ class Room {
 
   finish(stage) {
     if (this.stage !== stage) return;
-    this.stage = null; this.phase = 'final';
+    this.stage = null; this.phase = 'final'; this.hub.shop?.hit(`f_${stage.def.id}`); this.hub.shop?.hit('min', Math.max(1, Math.round((Date.now() - (this.since || Date.now())) / 60000)));
     const rows = stage.ranking().filter((r) => !r.p.gone);
     let place = 0;
     const ranking = rows.map((r, i) => {

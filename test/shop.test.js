@@ -112,7 +112,7 @@ test('la web: páginas enteras, datos del titular, buscadores y blog', async () 
 
 test('Haz Piña solo se anuncia con dirección, y los enlaces cuentan sin saber quién', async () => {
   const m = await mount(); const get = (u) => fetch(m.url + u, { redirect: 'manual', headers: { 'user-agent': 'x' } }), html = async (u) => (await get(u)).text(); try {
-    for (const u of ['/', '/planes', '/locales', '/ayuda']) assert.ok(!(await html(u)).includes('Haz Piña'), u); assert.equal((await get('/ir/hazpina')).status, 404);
+    for (const u of ['/', '/planes', '/locales', '/ayuda', '/grupos']) { const t = await html(u); assert.ok(t.includes('Haz Piña') && t.includes('href="/grupos"') && !t.includes('/ir/hazpina'), u); } assert.equal((await get('/ir/hazpina')).status, 404);
     m.settings.save({ shop: { ...m.settings.data.shop, pina: { url: 'https://pina.ejemplo', note: 'Un <b>10 %</b> menos' } } });
     for (const u of ['/', '/planes', '/locales', '/ayuda']) assert.ok((await html(u)).includes('Haz Piña'), u); assert.ok(!(await html('/locales')).includes('<b>10'));
     const r = await get('/ir/hazpina?de=locales'); assert.equal(r.status, 302); assert.equal(r.headers.get('location'), 'https://pina.ejemplo/?utm_source=sofarra&utm_medium=web&utm_campaign=locales'); assert.equal(r.headers.get('set-cookie'), null); assert.match((await get('/ir/hazpina?de=%0d%0aX')).headers.get('location'), /campaign=web$/);

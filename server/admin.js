@@ -10,6 +10,8 @@ import { CLIPS, OWNER, Oops, PLANS } from './shop.js';
 import { mark } from './site.js';
 import { FOLDER, PLACES, TUNES as HOUSE, check as fits, files as ambient, quiet } from './score.js';
 import { Cloud } from './soundcloud.js';
+import { Keys, SCOPES } from './agents.js';
+import { RANGES, csv, metrics } from './stats.js';
 import { SONGS_DIR, TYPES, addClip, addList, dropClip, own, setStock, stock } from './songs.js';
 
 const CHUNK = 768 * 1024, BIG = 40 * 1024 * 1024; // por trozos: muchos proxys no dejan pasar más de 1 MB
@@ -28,15 +30,15 @@ function safe(name) {
 const songs = () => { try { return fs.readdirSync(SONGS_DIR).filter((n) => n[0] !== '.' && TYPES[path.extname(n).toLowerCase()]).sort((a, b) => a.localeCompare(b, 'es')); } catch { return []; } };
 
 /** Lo que se apunta en la actividad. */
-const DID = { 'POST tienda': 'Cambios en la venta', 'POST regalo': 'Pase regalado', 'POST devolver': 'Devolución reintentada', 'POST pase': 'Pase cambiado', 'POST articulo': 'Artículo guardado', 'DELETE articulo': 'Artículo quitado', 'POST textos': 'Textos de la web', 'POST juegos': 'Juegos', 'POST cartas': 'Contenido propio', 'POST sala': 'Salas', 'POST actualizar': 'Buscar actualización', 'POST forzar': 'Actualización forzada', 'POST volver': 'Vuelta a la versión anterior', 'POST reiniciar': 'Reinicio', 'POST restaurar': 'Copia restaurada', 'POST clave': 'Contraseña cambiada', 'POST lista': 'Lista de canciones', 'POST fuente': 'De dónde sale la música', 'POST nube': 'SoundCloud', 'POST ambiente': 'Música de fondo', 'DELETE ambiente': 'Música de fondo', 'POST grabar': 'Grabación del presentador', 'POST video': 'Canción añadida', 'POST videos': 'Canciones añadidas', 'DELETE video': 'Canción quitada', 'DELETE cancion': 'Archivo de música quitado', 'GET copia': 'Copia descargada', 'GET ventas': 'Ventas descargadas', 'POST ': 'Ajustes' };
+const DID = { 'POST tienda': 'Cambios en la venta', 'POST regalo': 'Pase regalado', 'POST devolver': 'Devolución reintentada', 'POST pase': 'Pase cambiado', 'POST articulo': 'Artículo guardado', 'DELETE articulo': 'Artículo quitado', 'POST agente': 'Clave de agente creada', 'DELETE agente': 'Clave de agente quitada', 'POST sesiones': 'Otras sesiones cerradas', 'POST textos': 'Textos de la web', 'POST juegos': 'Juegos', 'POST cartas': 'Contenido propio', 'POST sala': 'Salas', 'POST actualizar': 'Buscar actualización', 'POST forzar': 'Actualización forzada', 'POST volver': 'Vuelta a la versión anterior', 'POST reiniciar': 'Reinicio', 'POST restaurar': 'Copia restaurada', 'POST clave': 'Contraseña cambiada', 'POST lista': 'Lista de canciones', 'POST fuente': 'De dónde sale la música', 'POST nube': 'SoundCloud', 'POST ambiente': 'Música de fondo', 'DELETE ambiente': 'Música de fondo', 'POST grabar': 'Grabación del presentador', 'POST video': 'Canción añadida', 'POST videos': 'Canciones añadidas', 'DELETE video': 'Canción quitada', 'DELETE cancion': 'Archivo de música quitado', 'GET copia': 'Copia descargada', 'GET ventas': 'Ventas descargadas', 'POST ': 'Ajustes' };
 const started = Date.now();
 
 export function admin({ settings, speaker, news, shop, blog, hub }) {
   const games = () => { const off = settings.data.games?.off || []; return GAMES.map((g) => ({ id: g.id, name: g.name, tag: g.tag, season: !!g.season, clip: CLIPS.has(g.id), off: off.includes(g.id), free: shop.free.has(g.id) })); };
   const words = () => Object.fromEntries(Object.entries(DECKS).map(([k, [name, sample, help]]) => { const b = settings.data.words?.[k]; return [k, { name, sample, help, only: !!b?.only, n: b?.list.length || 0, text: lines(b?.list) }]; }));
   const disk = () => { try { const s = fs.statfsSync(AUDIO_DIR); return { free: s.bavail * s.bsize, total: s.blocks * s.bsize }; } catch { return null; } };
-  const box = () => ({ up: Math.round((Date.now() - started) / 1000), node: process.version, memory: process.memoryUsage().rss, ram: os.totalmem(), disk: disk(), faults: faults.slice(0, 20), acts: settings.data.acts || [] });
-  const note = (what) => { try { settings.save({ acts: [{ at: Date.now(), what }, ...(settings.data.acts || [])].slice(0, 80) }); } catch (e) { console.error('Actividad:', e.message); } };
+  const box = () => ({ up: Math.round((Date.now() - started) / 1000), node: process.version, memory: process.memoryUsage().rss, ram: os.totalmem(), disk: disk(), faults: faults.slice(0, 20), acts: settings.data.acts || [], copies: copies(), sessions: (settings.data.sessions || []).filter((s) => s.until > Date.now()).length });
+  const note = (what, by) => { try { settings.save({ acts: [{ at: Date.now(), what, ...(by && { by }) }, ...(settings.data.acts || [])].slice(0, 300) }); } catch (e) { console.error('Actividad:', e.message); } };
   const setGames = (m) => {
     const ok = (l) => [...new Set((Array.isArray(l) ? l : []).filter((id) => GAMES.some((g) => g.id === id)))], off = ok(m.off), free = ok(m.free).filter((id) => !CLIPS.has(id)), left = GAMES.filter((g) => !g.season && !off.includes(g.id));
     if (left.length < 10 || !left.some((g) => g.min === 1)) throw new Bad('Deja puestos al menos diez juegos de todo el año.'); settings.save({ games: { off, free } }); hub?.regames();
@@ -45,7 +47,28 @@ export function admin({ settings, speaker, news, shop, blog, hub }) {
     if (!Object.hasOwn(DECKS, key)) throw new Bad('Esa lista no existe.'); const list = cards(key, text), all = { ...settings.data.words }; if (list.length) all[key] = { list, only: !!only }; else delete all[key]; settings.save({ words: Object.keys(all).length ? all : undefined });
     for (const r of hub?.rooms.values() || []) for (const k of ['', ':k']) r.decks.delete(`${key}@mias${k}`);
   };
-  const cloud = settings && new Cloud(settings);
+  const cloud = settings && new Cloud(settings), keys = new Keys(settings), KEPT = path.join(path.dirname(settings.file), '.copias');
+  const copies = () => { try { return fs.readdirSync(KEPT).filter((f) => /^sofarra-[\d-]{10}\.json$/.test(f)).sort().reverse(); } catch { return []; } };
+  /** Una copia entera al día, sin claves, y se guardan las de dos semanas. */
+  const keep = () => {
+    if (!shop.file) return; const name = `sofarra-${shop.today()}.json`; if (copies()[0] === name) return;
+    try { fs.mkdirSync(KEPT, { recursive: true, mode: 0o700 }); fs.writeFileSync(path.join(KEPT, `${name}.tmp`), copy(), { mode: 0o600 }); fs.renameSync(path.join(KEPT, `${name}.tmp`), path.join(KEPT, name)); for (const f of copies().slice(14)) fs.unlinkSync(path.join(KEPT, f)); } catch (e) { console.error('No se ha podido hacer la copia diaria:', e.message); }
+  };
+  /** Sin contraseña ni claves: esas se vuelven a poner a mano. */
+  const copy = () => { const { pass: a, code, sessions, elevenKey, acts, agents, cloud: c, shop: s = {}, ...rest } = settings.data, { key, hook, hookId, on, ...sale } = s; return JSON.stringify({ sofarra: 1, at: new Date().toISOString(), settings: { ...rest, shop: sale }, blog: blog.own, passes: [...shop.passes.values()], days: shop.days }); };
+  setTimeout(keep, 6e4).unref(); setInterval(keep, 36e5).unref();
+  /** Lo que pide atención: gravedad, qué pasa y en qué sección se arregla. */
+  const pending = () => {
+    const l = [], n = news?.()?.status || { state: 'off' }, d = disk(), v = speaker?.status || {}, owed = [...shop.passes.values()].filter((p) => p.owed).length, soon = shop.sold.filter((p) => shop.live(p) && !p.gift && p.kind !== 'fiesta' && p.until - Date.now() < 30 * 864e5).length;
+    if (owed) l.push(['bad', owed === 1 ? 'Hay una devolución que Stripe no hizo.' : `Hay ${owed} devoluciones que Stripe no hizo.`, 'ventas']);
+    if (shop.on && settings.pin) l.push(['bad', 'Hay un PIN para abrir salas: quien compre no podrá jugar.', 'salas']);
+    if (n.state === 'error') l.push(['bad', `La actualización ha fallado: ${n.error}`, 'sistema']); if (n.state === 'wait') l.push(['wait', 'Hay una versión nueva esperando a que nadie juegue.', 'sistema']);
+    if (v.state === 'error' || v.state === 'key') l.push(['bad', `El presentador no tiene voz: ${v.error || 'falta la clave de ElevenLabs'}.`, 'presentador']);
+    if (d && d.free < 5e8) l.push(['bad', `Queda poco disco: ${Math.round(d.free / 1e6)} MB.`, 'sistema']);
+    if (!shop.conf.on) l.push(['off', shop.missing.length ? `La venta está cerrada. Falta ${shop.missing.join(', ')}.` : 'La venta está cerrada, pero ya está todo listo para abrirla.', 'planes']); else if (!shop.on) l.push(['bad', `La venta no funciona: falta ${shop.missing.join(', ')}.`, 'planes']); else if (shop.test) l.push(['wait', 'La venta está en pruebas: Stripe no cobra de verdad.', 'planes']);
+    if (soon) l.push(['wait', soon === 1 ? 'Un pase de pago se acaba antes de 30 días.' : `${soon} pases de pago se acaban antes de 30 días.`, 'ventas']);
+    if (!shop.pina?.url) l.push(['off', 'Haz Piña sale en la web, pero sin enlace. Falta su dirección.', 'pina']); return l;
+  };
   const pass = (code) => { const p = shop.find(code); if (!p) throw new Bad('Ese pase no existe.', 404); return p; };
   const later = (f) => { setTimeout(f, 400).unref(); }; // primero contesta y luego se reinicia
   const updates = () => { const u = news?.(); if (!u) throw new Bad('Aquí no se actualiza sola: se hace a mano en el servidor.'); return u; };
@@ -53,7 +76,7 @@ export function admin({ settings, speaker, news, shop, blog, hub }) {
   const all = () => ({
     voice: settings.voice, status: speaker?.status || { state: 'off' }, hasKey: !!settings.key, keyFromEnv: !settings.data.elevenKey && !!settings.key, elevenVoice: settings.elevenVoice, elevenModel: settings.elevenModel, tone: settings.elevenTone, usage: speaker?.usage, limit: settings.limit, whole: settings.whole,
     pin: settings.pin, url: settings.data.url || '', songs: songs(), clips: own(), stock: { ...stock(), list: undefined }, news: news?.()?.status || { state: 'off' },
-    shop: shop?.report, posts: blog?.every, games: games(), words: words(), site: { ...settings.data.site }, texts: TEXTS, rooms: hub?.live || [], box: box(),
+    shop: shop?.report, posts: blog?.every, games: games(), words: words(), site: { ...settings.data.site }, texts: TEXTS, rooms: hub?.live || [], box: box(), pending: pending(), agents: keys.list(), scopes: SCOPES,
     source: settings.data.source || 'yt', cloud: cloud.status, films: hub?.films || [], places: PLACES, house: HOUSE, ambient: ambient(), score: settings.data.score || {}, deaf: GAMES.filter(quiet).map((g) => g.id),
   });
   const voices = async (call = speaker.call()) => { try { const r = await (await call('/v2/voices?page_size=100')).json(); return (r.voices || []).map((v) => ({ id: v.voice_id, name: v.name, lang: v.labels?.language || '' })); } catch (e) { throw new Bad(e.message, 502); } };
@@ -95,6 +118,7 @@ export function admin({ settings, speaker, news, shop, blog, hub }) {
       if (!await settings.check(String(m.old || ''))) { settings.brake.hit(); throw new Bad('La contraseña actual no es esa.', 403); }
       strong(m.pass); await settings.setPass(m.pass); return { enter: true };
     },
+    'POST sesiones': (m, q, me) => { settings.save({ sessions: (settings.data.sessions || []).filter((s) => settings.is(s, me)) }); return all(); },
     // ---------- negocio ----------
     async 'POST tienda'(m) {
       const next = { ...shop.conf };
@@ -123,11 +147,11 @@ export function admin({ settings, speaker, news, shop, blog, hub }) {
       if (m.do === 'cerrar' && m.code) hub.shut(l[0]); else if (m.do === 'aviso') { if (!t) throw new Bad('Escribe el mensaje.'); for (const r of l) r.everyone({ t: 'toast', m: t, ms: 9000 }); } else throw new Bad('No existe.'); return all();
     },
     // ---------- copia ----------
-    /** Sin contraseña ni claves: esas se vuelven a poner a mano. */
-    'GET copia'() {
-      const { pass: a, code, sessions, elevenKey, acts, shop: s = {}, ...rest } = settings.data, { key, hook, hookId, on, ...sale } = s;
-      return { file: `sofarra-copia-${shop.today()}.json`, type: 'application/json; charset=utf-8', text: JSON.stringify({ sofarra: 1, at: new Date().toISOString(), settings: { ...rest, shop: sale }, blog: blog.own, passes: [...shop.passes.values()], days: shop.days }) };
-    },
+    'GET copia': (m, q) => { const f = q.get('dia'); if (f && !copies().includes(f)) throw new Bad('Esa copia ya no está.', 404); return { file: f || `sofarra-copia-${shop.today()}.json`, type: 'application/json; charset=utf-8', text: f ? fs.readFileSync(path.join(KEPT, f), 'utf8') : copy() }; },
+    // ---------- cifras y agentes ----------
+    'GET metricas': (m, q) => { const n = Number(q.get('dias')), x = metrics(shop, RANGES.includes(n) ? n : 30); return q.get('csv') ? { file: `sofarra-metricas-${shop.today()}.csv`, type: 'text/csv; charset=utf-8', text: csv(x) } : { metrics: x }; },
+    'POST agente': (m) => { const key = keys.make(m); return { ...all(), fresh: key }; },
+    'DELETE agente': (m, q) => { keys.drop(q.get('id')); return all(); },
     /** Repone textos, contenido, juegos, precios y blog. De los pases, solo añade los que falten. */
     'POST restaurar'(m) {
       if (m.sofarra !== 1 || typeof m.settings !== 'object') throw new Bad('Ese archivo no es una copia de Sofarra.'); const s = m.settings || {}, text = Object.entries(s.words || {}).filter(([k, b]) => Object.hasOwn(DECKS, k) && Array.isArray(b?.list)).map(([k, b]) => [k, lines(b.list.filter(Array.isArray)), b.only]), site = texts(s.site); for (const [k, t] of text) cards(k, t);
@@ -180,7 +204,12 @@ export function admin({ settings, speaker, news, shop, blog, hub }) {
     return q.get('fin') ? all() : {};
   }
 
-  return async function handle(req, res, where, q) {
+  /** Hace una acción y la apunta, con quién la pidió si no ha sido desde el panel. */
+  async function run(k, m, by, q = new URLSearchParams(), me) {
+    const out = await act[k](m, q, me), where = k.split(' ')[1]; if (DID[k]) { const x = where === 'pase' ? `${m.do} ${m.code}` : where === 'sala' ? `${m.do} ${m.code || 'todas'}` : where === 'articulo' ? m.title || q.get('slug') : where === 'cartas' ? DECKS[m.key][0] : ['regalo', 'agente'].includes(where) ? m.note || m.name : where === 'tienda' ? Object.keys(m).map((y) => ({ on: m.on ? 'abierta' : 'cerrada', prices: 'precios', owner: 'titular', key: 'clave de Stripe', pina: 'Haz Piña' })[y]).filter(Boolean).join(', ') : ''; note(DID[k] + (x ? `: ${String(x).slice(0, 100)}` : ''), by); } return out;
+  }
+  const strict = (k) => { const f = act[k]; if (!f) throw new Bad('No existe.', 404); return f; };
+  async function handle(req, res, where, q) {
     const reply = (status, m, head) => { if (!res.headersSent) res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', ...head }).end(JSON.stringify(m)); };
     const secure = String(req.headers['x-forwarded-proto'] || '').startsWith('https') ? '; Secure' : '', put = (t, age) => ({ 'set-cookie': `ajustes=${t}; Path=/api/ajustes; HttpOnly; SameSite=Strict; Max-Age=${age}${secure}` });
     try {
@@ -197,11 +226,12 @@ export function admin({ settings, speaker, news, shop, blog, hub }) {
       }
       if (!settings.valid(cookie(req))) return reply(401, { error: 'Entra otra vez.', first: !settings.claimed });
       if (req.method === 'POST' && where === 'salir') { settings.close(cookie(req)); return reply(200, {}, put('', 0)); }
-      const f = act[`${req.method} ${where}`]; if (!f) throw new Bad('No existe.', 404);
+      strict(`${req.method} ${where}`);
       if (where === 'clave' && settings.brake.on) throw new Bad('Demasiados intentos. Espera cinco minutos.', 429);
-      const out = await f(m, q), k = `${req.method} ${where}`; if (DID[k]) { const x = where === 'pase' ? `${m.do} ${m.code}` : where === 'sala' ? `${m.do} ${m.code || 'todas'}` : where === 'articulo' ? m.title || q.get('slug') : where === 'cartas' ? DECKS[m.key][0] : where === 'regalo' ? m.note : where === 'tienda' ? Object.keys(m).map((y) => ({ on: m.on ? 'abierta' : 'cerrada', prices: 'precios', owner: 'titular', key: 'clave de Stripe', pina: 'Haz Piña' })[y]).filter(Boolean).join(', ') : ''; note(DID[k] + (x ? `: ${String(x).slice(0, 100)}` : '')); }
+      const out = await run(`${req.method} ${where}`, m, '', q, cookie(req));
       if (out.file) return res.writeHead(200, { 'content-type': out.type, 'content-disposition': `attachment; filename="${out.file}"`, 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' }).end(out.text);
       if (out.box) out.box.acts = settings.data.acts || []; if (out.enter) return reply(200, {}, put(settings.open(), 2592000)); reply(200, out);
     } catch (e) { const known = e instanceof Bad || e instanceof Oops; if (!known) console.error('Ajustes:', e.message); reply(known ? e.status : 500, { error: known ? e.message : 'Algo ha fallado en el servidor.' }); }
-  };
+  }
+  return Object.assign(handle, { all, run, keys });
 }

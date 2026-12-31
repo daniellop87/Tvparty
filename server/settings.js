@@ -45,5 +45,6 @@ export class Settings {
   isCode(c) { return !!this.data.code && same(sha(c.toUpperCase().replace(/[^A-Z0-9]/g, '')), sha(this.data.code)); }
   open() { const t = randomBytes(32).toString('hex'); this.save({ sessions: [...(this.data.sessions || []).filter((s) => s.until > Date.now()), { id: sha(t), until: Date.now() + MONTH }].slice(-10) }); return t; }
   valid(t) { return !!t && (this.data.sessions || []).some((s) => s.until > Date.now() && same(s.id, sha(t))); }
+  is(s, t) { return !!t && same(s.id, sha(t)); }
   close(t) { this.save({ sessions: (this.data.sessions || []).filter((s) => s.id !== sha(t)) }); }
 }

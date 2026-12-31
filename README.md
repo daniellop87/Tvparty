@@ -319,7 +319,7 @@ La portada, los planes, una página por juego, el blog y los textos legales sale
 - Paga una persona y se abre para toda la sala. El tiempo cuenta desde que se estrena el pase, y este viaja con el perfil.
 - **Los juegos con videoclips no se cobran nunca** ni se anuncian como ventaja de pago: YouTube no deja cobrar por lo que da gratis. En `server/shop.js`, `CLIPS` los mantiene fuera.
 - **Del Pase Fiesta al año.** Lo pagado por la fiesta se descuenta de Sofarra Casa, una vez y hasta catorce días después de que se acabe. Sale en el móvil de quien puso el pase y en `/planes`.
-- **Haz Piña.** En Administración → Planes y precios se escribe la dirección de la aplicación hermana, para grupos de más de diez. Entonces sale en la portada (pie), Planes, Locales, Ayuda y a quien se queda fuera de una sala llena. Los enlaces pasan por `/ir/hazpina`, que cuenta las visitas sin cookies. Sin dirección no aparece en ningún sitio.
+- **Haz Piña.** La aplicación hermana, para grupos de más de diez, tiene su página en `/grupos` y sale en el menú, la portada, Planes, Locales, Ayuda y a quien se queda fuera de una sala llena. El enlace aparece al escribir su dirección en Administración → Haz Piña; mientras, la web dice que aún no está abierta. Pasa por `/ir/hazpina`, que cuenta las visitas sin cookies. Al revés, Haz Piña anuncia Sofarra si su servidor tiene `SOFARRA_URL`.
 - `/desistir` devuelve el dinero en los catorce días siguientes, sin que nadie tenga que intervenir. El Pase Fiesta ya estrenado, en proporción.
 - Las ventas se guardan en `.tienda.json`, en `AUDIO_DIR`, con copia diaria en `.copias` (treinta días). Los artículos propios, en `.blog.json`.
 - El tope de salas a la vez se cambia con `MAX_SALAS` (300).
@@ -390,15 +390,27 @@ La clave de firma no está en el repositorio: guárdala aparte, porque sin ella 
 Todo se lleva desde `/admin` (o `/ajustes`, que es lo mismo), sin tocar archivos ni reiniciar:
 
 - **Resumen**: quién juega ahora, visitas, partidas y ventas de 30 días, y lo que está pendiente.
+- **Métricas**: 7, 30, 90 días o un año, comparado con el periodo anterior: visitas, procedencia, aparatos, embudo de compra, dinero por plan, horas y juegos que se dejan a medias. En CSV.
 - **Salas**: las abiertas, cerrar una, mandar un mensaje a todas las teles, el PIN y la dirección del QR.
-- **Ventas**: buscar un pase, alargarlo, devolverlo, anularlo o regalarlo. Se descarga todo en CSV.
-- **Planes y precios**: abrir y cerrar la venta, Stripe, los datos de quien vende y Haz Piña.
+- **Ventas**: buscar un pase, alargarlo, devolverlo, anularlo o regalarlo. También los clientes y los pases que se acaban pronto. Se descarga todo en CSV.
+- **Planes y precios**: abrir y cerrar la venta, Stripe y los datos de quien vende.
+- **Haz Piña**: su dirección, la oferta y cuánta gente va y viene.
+- **Agentes y API**: claves para agentes de IA y programas.
 - **Página web** y **Blog**: textos, aviso, preguntas frecuentes, título en Google, artículos y borradores.
 - **Juegos** y **Contenido**: qué juegos hay y cuáles son gratis, y vuestras preguntas, frases y palabras.
 - **Música** y **Presentador**: canciones, videoclips y voces.
-- **Sistema**: actualizaciones, memoria y disco, últimos fallos, copia de seguridad, contraseña y actividad.
+- **Sistema**: actualizaciones, memoria y disco, últimos fallos, copia de seguridad (una sola cada día, y se guardan catorce), contraseña, sesiones y actividad, con quién hizo cada cambio.
 
 La primera vez pide un código que sale en el registro del servidor al arrancar (`journalctl -u tvparty` o `docker logs tvparty`) y deja elegir contraseña. Si se olvida, `npm run clave` da un código nuevo. Se guarda todo en `.ajustes.json`, dentro de la carpeta de audio, y manda sobre las variables de abajo.
+
+## Agentes de IA y API
+
+En Administración → Agentes y API se crea una clave por agente, con permisos (`Consultar`, `Contenido`, `Negocio`, `Sistema`) y caducidad. Se guarda solo su huella, y se quita con un botón.
+
+- **MCP**: `https://tu-dominio/mcp` (HTTP, sin sesión), con `Authorization: Bearer CLAVE`. En Claude: Conectores → Añadir conector personalizado → clave de API. En Claude Code: `claude mcp add --transport http sofarra https://tu-dominio/mcp --header "Authorization: Bearer CLAVE"`.
+- **API**: `POST /api/v1/<acción>` con los datos en JSON; las que solo leen valen también con `GET`. La lista está en `/api/v1` y en `/api/v1/openapi.json`.
+
+Lo que cuesta dinero o no tiene vuelta contesta primero qué pasaría y solo se hace al repetirlo con `"confirmar": true`. No se puede ver ni cambiar la contraseña ni las claves de otros servicios. Hasta 120 llamadas por minuto y clave. Las acciones están en `server/agents.js`.
 
 ## Configuración
 

@@ -41,10 +41,10 @@ export class Shop {
   get owner() { return this.conf.owner || {}; }
   plan(id) { const p = Object.hasOwn(PLANS, id) && PLANS[id]; return p ? { id, ...p, cents: this.conf.prices?.[id] || p.cents } : null; }
   get plans() { return Object.keys(PLANS).map((id) => this.plan(id)); }
-  /** Haz Piña, la aplicación hermana para grupos grandes. Solo se anuncia si tiene dirección. */
-  get pina() { const c = this.conf.pina; return c?.url ? c : null; }
+  /** Haz Piña, la aplicación hermana para grupos grandes. La web la presenta siempre; el enlace sale cuando tiene dirección. */
+  get pina() { return { url: '', note: '', ...this.conf.pina }; }
   /** Adónde va un enlace a Haz Piña, contando desde dónde se pulsó. */
-  toPina(from) { if (!this.pina) return null; const u = new URL(this.pina.url), de = /^[a-z]{1,12}$/.test(from || '') ? from : 'web'; u.searchParams.set('utm_source', 'sofarra'); u.searchParams.set('utm_medium', 'web'); u.searchParams.set('utm_campaign', de); this.hit('pina'); return u.href; }
+  toPina(from) { if (!this.pina.url) return null; const u = new URL(this.pina.url), de = /^[a-z]{1,12}$/.test(from || '') ? from : 'web'; u.searchParams.set('utm_source', 'sofarra'); u.searchParams.set('utm_medium', 'web'); u.searchParams.set('utm_campaign', de); this.hit('pina'); return u.href; }
   /** Lo que falta para poder vender. */
   get missing() { return [!this.conf.key && 'la clave de Stripe', ...['tu nombre o razón social', 'tu NIF', 'tu dirección', 'un correo de contacto'].filter((x, i) => !this.owner[OWNER[i]]), !/^https:/.test(this.settings?.url || '') && 'la dirección pública de la web, con https'].filter(Boolean); }
   get on() { return !!this.conf.on && !this.missing.length; }
@@ -184,7 +184,7 @@ export class Shop {
 
   // ---------- cómo va ----------
   /** Cuántas veces pasa cada cosa, por días. Sin cookies y sin saber de quién. */
-  hit(what) { const d = this.days[this.today()] ||= {}; d[what] = (d[what] || 0) + 1; if (!this.lazy && this.file) { this.lazy = setTimeout(() => { this.lazy = null; for (const k of Object.keys(this.days).sort().slice(0, -400)) delete this.days[k]; try { this.save(); } catch (e) { console.error('Tienda:', e.message); } }, 30000); this.lazy.unref(); } }
+  hit(what, n = 1) { const d = this.days[this.today()] ||= {}; if (what === 'peak') { if (!(n > (d.peak || 0))) return; d.peak = n; } else d[what] = (d[what] || 0) + n; if (!this.lazy && this.file) { this.lazy = setTimeout(() => { this.lazy = null; for (const k of Object.keys(this.days).sort().slice(0, -800)) delete this.days[k]; try { this.save(); } catch (e) { console.error('Tienda:', e.message); } }, 30000); this.lazy.unref(); } }
   get report() {
     const l = this.sold, sum = {}, plays = {}, take = (p) => p.gift ? 0 : p.cents - (p.back || (p.state === 'back' && !p.void ? p.cents : 0)), date = (t) => new Date(t).toLocaleDateString('sv', { timeZone: 'Europe/Madrid' }), noon = Date.parse(`${this.today()}T12:00:00Z`);
     const days = Array.from({ length: 30 }, (_, i) => { const day = new Date(noon - (29 - i) * DAY).toISOString().slice(0, 10), d = this.days[day] || {}; for (const [w, n] of Object.entries(d)) { const to = w.startsWith('g_') ? plays : sum, k = w.replace(/^g_/, ''); to[k] = (to[k] || 0) + n; } return { day, visit: d.visit || 0, room: d.room || 0, game: d.game || 0, sale: 0, cents: 0 }; }), at = Object.fromEntries(days.map((d) => [d.day, d]));
