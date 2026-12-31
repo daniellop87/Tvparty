@@ -38,18 +38,18 @@ export function chimes(r, kids) {
 export const grapes = {
   id: 'grapes', name: 'Las doce uvas', min: 1, tag: 'Reflejos', kids: true, season: ['nochevieja'],
   pitch: 'Una uva por campanada. Y en los cuartos, quietos.',
-  how: ['Toca el móvil justo en cada campanada para comerte la uva.', 'Si comes en los cuartos, te atragantas y pierdes puntos.', 'Cada ronda, el reloj se porta peor.'],
+  how: ['En cada campanada, atrapa la uva de tu móvil. No se va a estar quieta.', 'Si comes en los cuartos, te atragantas y pierdes puntos.', 'Cada ronda, el reloj se porta peor.'],
   async run(g) {
     const n = g.len(1, 2, 3), from = n === 1 ? 1 : 0;
     for (let r = 0; r < n; r++) {
       g.round = n > 1 ? [r + 1, n] : null; const bells = chimes(r + from, g.kids), ps = g.active, st = new Map(ps.map((p) => [p, { ate: Array(12).fill(0), choke: 0 }])), view = { type: 'grapes', ids: ps.map((p) => p.id), ate: ps.map(() => Array(12).fill(0)), loud: true };
-      const pad = { type: 'tap', art: 'grapes', label: '¡Uva!' }; await g.countdown(view, { ...pad, label: 'Prepárate' }); g.pads(pad); g.tv(view);
+      const pad = { type: 'grape', wild: Math.max(1, r + from + 1) - (g.kids ? 1 : 0) }; await g.countdown(view, { ...pad, wait: true }); g.pads(pad); g.tv(view);
       let time = 0, i = 0; const at = [], end = bells.at(-1).t + 1.6, sp = g.room.speed;
       await g.live({ ms: end * 1000 + 4000, hz: 40, tick: (dt) => { time += dt; while (bells[i] && time >= bells[i].t) { at[i] = performance.now(); g.tvRt({ k: 'dong', c: bells[i].k, n: bells[i].n }); i++; } return time > end; },
         input: (p, v) => {
           const s = st.get(p); if (v !== 'tap' || !s) return; const now = g.when(p); let j = -1; for (let q = 0; q < i; q++) if (now >= at[q] - 120 / sp) j = q; if (j < 0) return; const b = bells[j], late = Math.max(0, now - at[j]) * sp / 1000; if (s.last === j) return; s.last = j;
           if (b.k === 'cuarto') { if (late > 0.8) return; s.choke++; g.award(p, -60); g.padRt(p, { k: 'no' }); return g.tvRt({ k: 'choke', id: p.id }); }
-          if (late > 1.1) return; const q = late < 0.32 ? 3 : late < 0.6 ? 2 : 1; s.ate[b.n] = q; view.ate[ps.indexOf(p)] = s.ate; g.award(p, [0, 40, 60, 80][q]); g.tvRt({ k: 'ate', id: p.id, n: b.n, q });
+          if (late > 1.1) return; const q = late < 0.32 ? 3 : late < 0.6 ? 2 : 1; s.ate[b.n] = q; view.ate[ps.indexOf(p)] = s.ate; g.award(p, [0, 40, 60, 80][q]); g.padRt(p, { k: 'yum', q, n: b.n }); g.tvRt({ k: 'ate', id: p.id, n: b.n, q });
         } });
       const full = ps.filter((p) => st.get(p).ate.every(Boolean)); for (const p of full) g.award(p, 300);
       await g.show({ ...view, over: true, choke: ps.map((p) => st.get(p).choke), full: full.map((p) => p.id) }, 5200, (p) => { const s = st.get(p), k = s?.ate.filter(Boolean).length || 0; return wait(k === 12 ? '¡Las doce!' : `${k} de 12 uvas`, k === 12 ? 'Año de suerte asegurado' : s?.choke ? 'Alguien ha comido en los cuartos' : 'Las demás, en el carrillo', { art: 'grapes', ok: k > 9, bad: k < 5 }); });

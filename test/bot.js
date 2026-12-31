@@ -57,7 +57,7 @@ export class Bot extends Client {
         case 'number': go(/año/.test(v.title) ? String(1960 + Math.floor(Math.random() * 65)) : String(Math.floor(Math.random() * 100))); break;
         case 'secret': go(1); break;
         case 'motion': { const f = Math.random, k = v.kind; if (k === 'draw') { this.dw = this.dw === 'down' ? 'up' : 'down'; go(this.dw === 'up' && f() < 0.8 ? (this.dw = 'down') : this.dw); } else if (k === 'swing') { if (f() < 0.12) go({ swing: f(), x: f() * 2 - 1 }); } else if (k === 'pan' || k === 'putt') { if (f() < 0.1) go({ swing: f() * 0.9, x: 0 }); else go({ x: f() * 0.6 - 0.3, y: f() * 0.4 - 0.2 }); } else if (k === 'wheel') go({ d: f() * 40 - 20 }); else if (k === 'angle') go({ lock: r(90) }); else if (k === 'dial') go({ d: f() * 360 - 180 }); else go({ x: f() * 2 - 1, y: f() * 2 - 1, z: f() * 2 - 1, e: f() * (k === 'still' ? 4 : 20) }); break; }
-        case 'tap': if (Math.random() < 0.3) go('tap'); break;
+        case 'grape': case 'tap': if (Math.random() < 0.3) go('tap'); break;
         case 'run': this.f = this.f === 'L' ? 'R' : 'L'; go(this.f); break;
         case 'stick': go({ x: Math.random() * 2 - 1, y: Math.random() * 2 - 1 }); break;
         case 'dpad': go(pick(['U', 'D', 'L', 'R'])); break;
