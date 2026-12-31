@@ -33,9 +33,11 @@ export function client({ key, base = 'https://api.elevenlabs.io', pause = 1500, 
 }
 
 export class Voice {
-  constructor({ call, dir = AUDIO_DIR, voice, model = 'eleven_flash_v2_5', limit = 20000, whole = false, log = console.error }) {
-    Object.assign(this, { call, dir, voice, model, limit, whole, log }); this.fault = ''; this.spent = 0; this.day = 0; this.rest = 0; this.busy = new Map();
+  constructor({ call, dir = AUDIO_DIR, voice, model = 'eleven_flash_v2_5', limit = 20000, whole = false, tone = null, used = () => {}, log = console.error }) {
+    Object.assign(this, { call, dir, voice, model, limit, whole, log, used, tone: { stability: 0.35, style: 0.5, ...tone } }); this.fault = ''; this.spent = 0; this.day = 0; this.rest = 0; this.busy = new Map();
   }
+  /** Lo que distingue una grabación de otra. Con el tono de serie no se añade nada: valen las de siempre. */
+  get mark() { const { stability: a, style: b } = this.tone; return `${this.voice}|${this.model}${a === 0.35 && b === 0.5 ? '' : `|${a}|${b}`}`; }
   /** La voz elegida o, si no hay, la primera de la cuenta que hable español. */
   async who() {
     if (this.voice) return this.voice;
@@ -49,24 +51,32 @@ export class Voice {
   }
   /** Los nombres llevan el suyo en el archivo y no distinguen mayúsculas: LUCÍA y Lucía son la misma grabación. */
   file(text, name) {
-    if (name) { const n = text.trim().replace(/\s+/g, ' ').toLocaleLowerCase('es'), slug = n.normalize('NFD').replace(/[^a-z0-9]+/g, '').slice(0, 24); return `${/^\d+$/.test(n) ? 'cifra' : 'nombre'}-${slug || 'x'}-${hash(`${this.voice}|${this.model}|${n}`)}.mp3`; }
-    return `voz-${hash(`${this.voice}|${this.model}|${text}`)}-${hash(text)}.mp3`;
+    if (name) { const n = text.trim().replace(/\s+/g, ' ').toLocaleLowerCase('es'), slug = n.normalize('NFD').replace(/[^a-z0-9]+/g, '').slice(0, 24); return `${/^\d+$/.test(n) ? 'cifra' : 'nombre'}-${slug || 'x'}-${hash(`${this.mark}|${n}`)}.mp3`; }
+    return `voz-${hash(`${this.mark}|${text}`)}-${hash(text)}.mp3`;
   }
   has(text, name) { return !!this.voice && fs.existsSync(path.join(this.dir, this.file(text, name))); }
   /** Graba la frase si hace falta y devuelve su archivo. */
-  async make(text, isName) {
+  async make(text, isName, apart) {
     await this.who();
     const name = this.file(text, isName), file = path.join(this.dir, name);
     if (fs.existsSync(file)) return name;
     if (!this.busy.has(name)) this.busy.set(name, (async () => {
-      const body = { text: isName ? said(text) : text, model_id: this.model, voice_settings: { stability: 0.35, similarity_boost: 0.8, style: 0.5, use_speaker_boost: true } };
+      const body = { text: isName ? said(text) : text, model_id: this.model, voice_settings: /v3/.test(this.model) ? { stability: Math.round(this.tone.stability * 2) / 2 } : { stability: this.tone.stability, similarity_boost: 0.8, style: this.tone.style, use_speaker_boost: true } }; // la v3 solo admite tres grados
       if (/v2_5|v3/.test(this.model)) body.language_code = 'es';
       const res = await this.call(`/v1/text-to-speech/${encodeURIComponent(this.voice)}?output_format=mp3_44100_128`, body), data = Buffer.from(await res.arrayBuffer());
       if (!/^audio\//.test(res.headers.get('content-type') || '') || data.length < 200) throw new Error('la respuesta no es audio');
-      fs.mkdirSync(this.dir, { recursive: true }); fs.writeFileSync(`${file}.tmp`, data); fs.renameSync(`${file}.tmp`, file); this.spent += text.length;
+      fs.mkdirSync(this.dir, { recursive: true }); fs.writeFileSync(`${file}.tmp`, data); fs.renameSync(`${file}.tmp`, file); if (!apart) this.spent += body.text.length; this.used(body.text.length, !!apart);
       return name;
     })().finally(() => this.busy.delete(name)));
     return this.busy.get(name);
+  }
+  /** Qué falta por grabar de una lista, mirando la carpeta una sola vez. */
+  left(texts) { let l; try { l = new Set(fs.readdirSync(this.dir)); } catch { l = new Set(); } return texts.filter((t) => !l.has(this.file(t))); }
+  /** Graba muchas de una tirada, sin contar para el tope diario: el gasto se ha visto y aceptado antes. */
+  async all(texts, job) {
+    const l = [...texts]; await Promise.all([0, 1].map(async () => {
+      for (let t; job.on && (t = l.shift()) !== undefined;) try { await this.make(t, false, true); job.done++; } catch (e) { if (e instanceof Fatal || e.code || ++job.bad > 20) { job.on = false; job.error = e.message; } }
+    })); job.on = false;
   }
   get today() { return this.day === Math.floor(Date.now() / 864e5) ? this.spent : 0; }
   /** Deja el nombre grabado en cuanto se sabe. */

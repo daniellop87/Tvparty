@@ -189,8 +189,8 @@ export function createServer({ speed = 1, voice = null, settings = null, news = 
 
 function main() {
   listen();
-  const port = Number(process.env.PORT) || 3000, settings = new Settings();
-  const { server, wss, hub } = createServer({ settings, shop: new Shop(settings, { file: path.join(AUDIO_DIR, '.tienda.json') }), blog: new Blog(path.join(AUDIO_DIR, '.blog.json')), voice: new Speaker(settings), news: () => updater });
+  const port = Number(process.env.PORT) || 3000, settings = new Settings(), voice = new Speaker(settings);
+  const { server, wss, hub } = createServer({ settings, shop: new Shop(settings, { file: path.join(AUDIO_DIR, '.tienda.json') }), blog: new Blog(path.join(AUDIO_DIR, '.blog.json')), voice, news: () => updater });
   const dir = process.env.TVPARTY_VERSIONES; let updater = null;
   server.listen(port, process.env.HOST || undefined, () => {
     process.send?.({ lista: true });
@@ -198,8 +198,8 @@ function main() {
     console.log(`\n  Sofarra en marcha\n\n  Abre esto en la tele:  ${url}\n  Los móviles entran escaneando el QR que aparece en pantalla.\n`);
     if (!settings.claimed) try { console.log(process.env.MOSTRAR_CODIGO === 'no' ? `  Ajustes: entra en ${url}/ajustes. El código lo da «npm run clave».\n` : `  Ajustes: entra en ${url}/ajustes con el código ${settings.code()} y elige una contraseña.\n`); } catch (e) { console.error(`  Ajustes: no se puede guardar en ${settings.file}: ${e.message}`); }
   });
-  const stop = () => { for (const c of wss.clients) c.terminate(); server.close(() => process.exit(0)); };
-  if (dir) updater = new Updater({ dir, base: process.env.TVPARTY_BASE, sha: process.env.TVPARTY_SHA || '', idle: () => calm(hub), swap: () => { for (const c of wss.clients) c.terminate(); server.close(() => process.exit(CHANGE)); server.closeAllConnections(); } }).start();
+  const stop = () => { if (voice.writing) voice.keep(); for (const c of wss.clients) c.terminate(); server.close(() => process.exit(0)); };
+  if (dir) updater = new Updater({ dir, base: process.env.TVPARTY_BASE, sha: process.env.TVPARTY_SHA || '', idle: () => calm(hub) && !voice.recording, swap: () => { if (voice.writing) voice.keep(); for (const c of wss.clients) c.terminate(); server.close(() => process.exit(CHANGE)); server.closeAllConnections(); } }).start();
   process.on('SIGTERM', stop); process.on('SIGINT', stop);
 }
 

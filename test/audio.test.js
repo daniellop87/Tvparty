@@ -179,3 +179,13 @@ test('los números y las siglas se le dan a la voz con letras', async () => {
   for (const [n, t] of [[0, 'cero'], [16, 'dieciséis'], [21, 'veintiuno'], [56, 'cincuenta y seis'], [100, 'cien'], [206, 'doscientos seis'], [1024, 'mil veinticuatro'], [1969, 'mil novecientos sesenta y nueve'], [21000, 'veintiún mil'], [100000, 'cien mil']]) assert.equal(words(n), t);
   for (const [a, b] of [['1989.', 'Mil novecientos ochenta y nueve.'], ['A 100 °C.', 'A cien grados.'], ['¿Cuánto es 7 × 8?', '¿Cuánto es siete por ocho?'], ['del 1 al 20', 'del uno al veinte'], ['W.', 'Uve doble.'], ['«www»', '«uve doble, uve doble, uve doble»'], ['21 puntos', 'Veintiún puntos'], ['1.500 más', 'Mil quinientos más'], ['El 3,5 y el 1º', 'El 3,5 y el 1º'], ['J2 y Wanda', 'J2 y Wanda'], ['¡Ana!', '¡Ana!']]) assert.equal(spell(a), b);
 });
+
+test('se graba todo de una tirada, se cuenta el consumo y el tono distingue grabaciones', async () => {
+  const f = await fake((res) => sound(res)), d = fs.mkdtempSync(path.join(os.tmpdir(), 'todo-')), used = []; const mk = (x) => new Voice({ call: f.call, dir: d, voice: 'v1', limit: 10, used: (n, apart) => used.push([n, apart]), log() {}, ...x });
+  try {
+    const v = mk(), job = { on: true, done: 0, bad: 0 }, l = ['Primera frase larga.', 'Segunda frase larga.', 'Tercera.']; assert.equal(v.left(l).length, 3); await v.all(l, job);
+    assert.deepEqual([job.on, job.done, v.left(l).length, v.today], [false, 3, 0, 0]); assert.equal(used.reduce((n, x) => n + x[0], 0), l.join('').length); assert.ok(used.every((x) => x[1]));
+    await v.say(l[0]); assert.equal(used.length, 3); await v.say('¡Hola!'); assert.deepEqual(used.at(-1), [6, false]);
+    assert.equal(mk({ tone: { stability: 0.35, style: 0.5 } }).file('a'), v.file('a')); assert.notEqual(mk({ tone: { stability: 0.8, style: 0.5 } }).file('a'), v.file('a')); assert.equal(mk({ tone: { stability: 0.8 } }).left(l).length, 3);
+  } finally { await f.close(); fs.rmSync(d, { recursive: true, force: true }); }
+});

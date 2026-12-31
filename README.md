@@ -339,6 +339,8 @@ npm run audio -- --voces                          # voces de tu cuenta, para ELE
 
 Nada se graba dos veces. Las frases van por trozos: lo fijo («suma y sigue») y los nombres se guardan cada uno en su archivo, y se juntan al hablar. Con alguien nuevo solo se graba su nombre (`nombre-lucia-….mp3`), que sirve ya para todas las frases y todas las partidas, también tras reiniciar. Para dejar grabado de antemano todo lo fijo: `npm run audio -- --solo=voces` (con Docker, `docker compose exec tvparty npm run audio -- --solo=voces`). Si prefieres la entonación de la frase entera, aunque gaste más, pon `ELEVENLABS_WHOLE=1`. Si cambias de voz o de modelo, se graba de nuevo. Si no hay ninguna de las dos, habla la voz española del navegador de la tele si tiene alguna; si no, se lee en un bocadillo. El navegador exige un toque para dejar sonar: pulsad OK en el mando de la tele al empezar.
 
+Desde `/admin` → Presentador se pone la clave, se eligen voz, modelo y tono, se escucha con el texto que quieras y se graban las frases por bloques (presentaciones, comentarios, explicaciones, preguntas…), enteros o de 25 en 25. Se ve cuántas faltan, cuántos caracteres cuestan y el consumo por días.
+
 **Privacidad y gasto**: con clave, las frases, con los nombres que os pongáis, se envían a ElevenLabs. Hay un tope diario de caracteres nuevos (`ELEVENLABS_DAILY_CHARS`). La clave se queda en el servidor.
 
 ## Música y sonido

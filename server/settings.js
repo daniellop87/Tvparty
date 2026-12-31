@@ -29,6 +29,8 @@ export class Settings {
   get key() { return this.data.elevenKey || process.env.ELEVENLABS_API_KEY || ''; }
   get voice() { return this.data.voice || (process.env.ELEVENLABS_API_KEY ? 'elevenlabs' : ['hombre', 'mujer', 'no'].find((v) => v === process.env.VOZ?.toLowerCase()) || 'hombre'); }
   get elevenVoice() { return this.data.elevenVoice || process.env.ELEVENLABS_VOICE_ID || ''; }
+  get elevenModel() { return this.data.elevenModel || process.env.ELEVENLABS_VOICE_MODEL || 'eleven_flash_v2_5'; }
+  get elevenTone() { return this.data.elevenTone || { stability: 0.35, style: 0.5 }; }
   get limit() { return this.data.limit || Number(process.env.ELEVENLABS_DAILY_CHARS) || 20000; }
   get whole() { return this.data.whole ?? process.env.ELEVENLABS_WHOLE === '1'; }
   get url() { return (this.data.url || process.env.PUBLIC_URL || '').replace(/\/+$/, ''); }

@@ -67,6 +67,9 @@ const MUSIC = {
   final: [40, '128 BPM euphoric celebration in C major. Brass fanfare hook, four on the floor, claps, piano chords. We have a winner.'],
 };
 
+/** Los trozos fijos de las frases con nombre. */
+export const bits = () => fixed([...LINES_WITH_NAMES, ...Object.values(POWERS).flatMap((p) => p.say), ...REBOUND, ...Object.values(HEIST).flat()]);
+
 /** Lista completa: { id, kind, key, text, secs?, group }. Las voces se nombran según la voz elegida (voice.js). */
 export function catalog() {
   const out = [];
@@ -76,8 +79,7 @@ export function catalog() {
   const seen = new Set(), voice = (group, key, raw) => { const text = plain(raw); if (!seen.has(text)) { seen.add(text); add('voice', group, key, text); } };
   for (const g of GAMES) voice('voces', `intro-${g.id}`, `¡${g.name.replace(/[¡!]/g, '')}! ${g.pitch}`);
   FIXED.forEach((t, i) => voice('voces', `frase-${i}`, t));
-  const spoken = [...LINES_WITH_NAMES, ...Object.values(POWERS).flatMap((p) => p.say), ...REBOUND, ...Object.values(HEIST).flat()];
-  fixed(spoken).forEach((t, i) => voice('voces', `trozo-${i}`, t));
+  bits().forEach((t, i) => voice('voces', `trozo-${i}`, t));
   for (const [t] of [...TRIVIA, ...ESTIMATE, ...SURVEY]) voice('preguntas', `q-${hash(t)}`, t);
   return out;
 }

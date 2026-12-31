@@ -26,7 +26,7 @@ function safe(name) {
 const songs = () => { try { return fs.readdirSync(SONGS_DIR).filter((n) => n[0] !== '.' && TYPES[path.extname(n).toLowerCase()]).sort((a, b) => a.localeCompare(b, 'es')); } catch { return []; } };
 
 /** Lo que se apunta en la actividad. */
-const DID = { 'POST tienda': 'Cambios en la venta', 'POST regalo': 'Pase regalado', 'POST devolver': 'Devolución reintentada', 'POST pase': 'Pase cambiado', 'POST articulo': 'Artículo guardado', 'DELETE articulo': 'Artículo quitado', 'POST textos': 'Textos de la web', 'POST juegos': 'Juegos', 'POST cartas': 'Contenido propio', 'POST sala': 'Salas', 'POST actualizar': 'Buscar actualización', 'POST forzar': 'Actualización forzada', 'POST volver': 'Vuelta a la versión anterior', 'POST reiniciar': 'Reinicio', 'POST restaurar': 'Copia restaurada', 'POST clave': 'Contraseña cambiada', 'POST lista': 'Lista de canciones', 'POST video': 'Canción añadida', 'POST videos': 'Canciones añadidas', 'DELETE video': 'Canción quitada', 'DELETE cancion': 'Archivo de música quitado', 'GET copia': 'Copia descargada', 'GET ventas': 'Ventas descargadas', 'POST ': 'Ajustes' };
+const DID = { 'POST tienda': 'Cambios en la venta', 'POST regalo': 'Pase regalado', 'POST devolver': 'Devolución reintentada', 'POST pase': 'Pase cambiado', 'POST articulo': 'Artículo guardado', 'DELETE articulo': 'Artículo quitado', 'POST textos': 'Textos de la web', 'POST juegos': 'Juegos', 'POST cartas': 'Contenido propio', 'POST sala': 'Salas', 'POST actualizar': 'Buscar actualización', 'POST forzar': 'Actualización forzada', 'POST volver': 'Vuelta a la versión anterior', 'POST reiniciar': 'Reinicio', 'POST restaurar': 'Copia restaurada', 'POST clave': 'Contraseña cambiada', 'POST lista': 'Lista de canciones', 'POST grabar': 'Grabación del presentador', 'POST video': 'Canción añadida', 'POST videos': 'Canciones añadidas', 'DELETE video': 'Canción quitada', 'DELETE cancion': 'Archivo de música quitado', 'GET copia': 'Copia descargada', 'GET ventas': 'Ventas descargadas', 'POST ': 'Ajustes' };
 const started = Date.now();
 
 export function admin({ settings, speaker, news, shop, blog, hub }) {
@@ -48,7 +48,7 @@ export function admin({ settings, speaker, news, shop, blog, hub }) {
   const updates = () => { const u = news?.(); if (!u) throw new Bad('Aquí no se actualiza sola: se hace a mano en el servidor.'); return u; };
 
   const all = () => ({
-    voice: settings.voice, status: speaker?.status || { state: 'off' }, hasKey: !!settings.key, keyFromEnv: !settings.data.elevenKey && !!settings.key, elevenVoice: settings.elevenVoice, limit: settings.limit, whole: settings.whole,
+    voice: settings.voice, status: speaker?.status || { state: 'off' }, hasKey: !!settings.key, keyFromEnv: !settings.data.elevenKey && !!settings.key, elevenVoice: settings.elevenVoice, elevenModel: settings.elevenModel, tone: settings.elevenTone, usage: speaker?.usage, limit: settings.limit, whole: settings.whole,
     pin: settings.pin, url: settings.data.url || '', songs: songs(), clips: own(), stock: { ...stock(), list: undefined }, news: news?.()?.status || { state: 'off' },
     shop: shop?.report, posts: blog?.every, games: games(), words: words(), site: { ...settings.data.site }, texts: TEXTS, rooms: hub?.live || [], box: box(),
   });
@@ -56,7 +56,9 @@ export function admin({ settings, speaker, news, shop, blog, hub }) {
 
   const act = {
     'GET ': () => all(),
-    'GET voces': async () => { if (!settings.key) throw new Bad('Falta la clave.'); return { voices: await voices() }; },
+    'GET voces': async () => { if (!settings.key) throw new Bad('Falta la clave.'); const call = speaker.call(), got = await voices(call); let account = null; try { const u = await (await call('/v1/user/subscription')).json(); if (u.character_limit) account = { used: u.character_count, limit: u.character_limit, reset: (u.next_character_count_reset_unix || 0) * 1000 }; } catch { /* hay claves sin ese permiso */ } return { voices: got, account }; },
+    'GET grabar': async (m, q) => { try { if (q.get('ver')) return { texts: await speaker.texts(q.get('ver')) }; return { plan: await speaker.plan(), usage: speaker.usage }; } catch (e) { throw new Bad(e.message, 502); } },
+    async 'POST grabar'(m) { if (m.stop) { if (speaker.job) speaker.job.on = false; } else { if (!speaker.eleven) throw new Bad('Elige antes la voz de ElevenLabs.'); if (!Object.hasOwn(speaker.script, m.group || '')) throw new Bad('Esa tanda no existe.'); try { const n = Number(m.n) || Infinity; await speaker.record(m.group, n > 0 ? Math.ceil(n) : Infinity); } catch (e) { throw new Bad(e.message, 502); } } return { plan: await speaker.plan(), usage: speaker.usage }; },
     async 'POST '(m) {
       const p = {};
       if ('key' in m) {
@@ -66,11 +68,13 @@ export function admin({ settings, speaker, news, shop, blog, hub }) {
       }
       if ('voice' in m) { if (!['hombre', 'mujer', 'elevenlabs', 'no'].includes(m.voice)) throw new Bad('Esa voz no existe.'); p.voice = m.voice; }
       if ('elevenVoice' in m) { if (!/^\w{0,60}$/.test(m.elevenVoice)) throw new Bad('Esa voz no existe.'); p.elevenVoice = m.elevenVoice; }
+      if ('elevenModel' in m) { if (!/^eleven_[a-z0-9_]{2,40}$/.test(m.elevenModel)) throw new Bad('Ese modelo no existe.'); p.elevenModel = m.elevenModel; }
+      if ('tone' in m) { const n = (x) => Math.round(Number(x) * 20) / 20, t = { stability: n(m.tone?.stability), style: n(m.tone?.style) }; if (![t.stability, t.style].every((x) => x >= 0 && x <= 1)) throw new Bad('Ese ajuste no vale.'); p.elevenTone = t; }
       if ('limit' in m) { const n = Math.round(Number(m.limit)); if (!(n >= 100 && n <= 1e6)) throw new Bad('El tope diario va de 100 a 1.000.000 caracteres.'); p.limit = n; }
       if ('whole' in m) p.whole = !!m.whole;
       if ('pin' in m) { if (!/^(\d{4,8})?$/.test(m.pin)) throw new Bad('El PIN son de 4 a 8 cifras.'); p.pin = m.pin; }
       if ('url' in m) { const u = String(m.url).trim().replace(/\/+$/, ''); if (u && !/^https?:\/\/[\w.-]+(:\d+)?$/i.test(u)) throw new Bad('Escríbela completa, por ejemplo https://tv.ejemplo.com'); p.url = u; }
-      settings.save(p); if (['elevenKey', 'voice', 'elevenVoice', 'limit', 'whole'].some((k) => k in p)) speaker.apply();
+      settings.save(p); if (['elevenKey', 'voice', 'elevenVoice', 'elevenModel', 'elevenTone', 'limit', 'whole'].some((k) => k in p)) speaker.apply();
       return all();
     },
     /** Mirar ahora si hay versión nueva. Si la hay y nadie juega, se pone en segundo plano. */
@@ -80,7 +84,7 @@ export function admin({ settings, speaker, news, shop, blog, hub }) {
     'POST volver': () => { const u = updates(); if (u.prev === null) throw new Bad('No hay ninguna versión anterior.'); later(() => { if (u.back()) u.swap(); }); return { again: true }; },
     'POST reiniciar': () => { const u = updates(); later(() => u.swap()); return { again: true }; },
     async 'POST probar'(m) {
-      const file = await Promise.race([speaker.sample(String(m.voice), LINES[(m.n | 0) % LINES.length]), new Promise((r) => { setTimeout(r, 20000, null).unref(); })]);
+      const file = await Promise.race([speaker.sample(String(m.voice), String(m.text || '').replace(/[\p{C}]/gu, ' ').trim().slice(0, 250) || LINES[(m.n | 0) % LINES.length]), new Promise((r) => { setTimeout(r, 20000, null).unref(); })]);
       if (!file) throw new Bad(speaker.status.error || 'Esa voz todavía no está lista.', 503); return { url: `/audio/${file}` };
     },
     async 'POST clave'(m) {
