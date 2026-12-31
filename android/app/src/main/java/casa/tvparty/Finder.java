@@ -12,6 +12,7 @@ import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /** Busca el servidor llamando a las puertas de la red de casa, en el puerto 3000. */
 final class Finder {
@@ -48,8 +49,10 @@ final class Finder {
     static void search(String[] known, Found found) {
         for (String s : known) if (!s.isEmpty() && is(s, 2500)) { found.at(s); return; }
         ExecutorService pool = Executors.newFixedThreadPool(48);
-        for (String h : hosts()) pool.execute(() -> { if (is(h, 600)) found.at(h); });
+        AtomicBoolean any = new AtomicBoolean();
+        for (String h : hosts()) pool.execute(() -> { if (is(h, 600)) { any.set(true); found.at(h); } });
         pool.shutdown();
         try { pool.awaitTermination(15, TimeUnit.SECONDS); } catch (InterruptedException e) { pool.shutdownNow(); }
+        if (!any.get() && is(MainActivity.OWN, 2500)) found.at(MainActivity.OWN); // en casa no hay ninguno
     }
 }

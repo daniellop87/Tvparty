@@ -4,6 +4,7 @@ import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Build;
@@ -26,6 +27,8 @@ import org.json.JSONObject;
 /** Un navegador a pantalla completa que ya sabe dónde está el juego. */
 public class MainActivity extends Activity {
     private static final String HOME = "file:///android_asset/inicio.html";
+    /** La casa del juego: la que se prueba cuando no contesta nadie más. */
+    static final String OWN = "https://sofarra.com";
     private WebView web;
     private boolean tv, asleep;
     private String server = "", origin = "";
@@ -37,9 +40,13 @@ public class MainActivity extends Activity {
         super.onCreate(state);
         tv = getResources().getBoolean(R.bool.tele);
         origin = Stamp.read(getApplicationInfo().sourceDir);
-        server = getPreferences(MODE_PRIVATE).getString("servidor", origin);
+        SharedPreferences kept = getPreferences(MODE_PRIVATE);
+        server = kept.getString("servidor", origin);
+        // Una app recién descargada manda sobre la dirección que recordaba la anterior.
+        if (!origin.isEmpty() && !origin.equals(kept.getString("sello", ""))) { server = origin; kept.edit().putString("sello", origin).putString("servidor", origin).apply(); }
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         build();
+        if (state == null && link(getIntent())) return;
         if (server.isEmpty()) setup(false); else enter("");
     }
 
@@ -70,15 +77,30 @@ public class MainActivity extends Activity {
         web.requestFocus();
     }
 
-    private boolean inside(Uri u) { Address a = Address.parse(u.toString()); return a != null && a.origin.equals(server) || u.toString().startsWith(HOME); }
+    /** El mismo sitio, aunque pase de http a https. Y la casa del juego, si el servidor manda allí. */
+    private boolean inside(Uri u) {
+        if (u.toString().startsWith(HOME)) return true;
+        String host = u.getHost(); Address mine = Address.parse(server);
+        return host != null && mine != null && (host.equalsIgnoreCase(mine.host) || u.toString().startsWith(OWN + "/"));
+    }
     private void setup(boolean failed) { local = true; web.loadUrl(HOME + (failed ? "?fallo" : "")); }
-    private void enter(String code) { local = false; web.loadUrl(server + (tv ? "/tv" : code.isEmpty() ? "/jugar" : "/j/" + code)); }
+    private void enter(String page) { local = false; web.loadUrl(server + (tv ? "/tv" : page.isEmpty() ? "/jugar" : page)); }
+    /** Un enlace del QR, abierto desde la cámara o desde la web. A un servidor que no se conoce solo se va preguntando. */
+    private boolean link(Intent i) {
+        String text = i == null || tv || !Intent.ACTION_VIEW.equals(i.getAction()) || (i.getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0 ? null : i.getDataString();
+        Address a = text == null ? null : Address.parse(text);
+        if (a == null) return false;
+        if (server.isEmpty() || a.origin.equals(server) || a.origin.equals(origin) || a.origin.equals(OWN)) return go(text);
+        new AlertDialog.Builder(this).setTitle(R.string.app).setMessage("¿Entrar en " + a.origin.replaceFirst("^https?://", "") + "?").setPositiveButton("Entrar", (d, n) -> go(text)).setNegativeButton("No", null).show();
+        return false;
+    }
+    @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); setIntent(i); link(i); }
     private boolean go(String text) {
         Address a = Address.parse(text);
         if (a == null) return false;
         server = a.origin;
         getPreferences(MODE_PRIVATE).edit().putString("servidor", server).apply();
-        enter(a.code);
+        enter(a.page);
         return true;
     }
     private void call(String fn, String arg) { runOnUiThread(() -> { if (local && !isDestroyed()) web.evaluateJavascript(fn + "(" + JSONObject.quote(arg) + ")", null); }); }

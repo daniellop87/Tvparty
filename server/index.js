@@ -57,11 +57,15 @@ function qrCells(url) {
   return { size, cells: Array.from(data, (v) => (v ? 1 : 0)).join('') };
 }
 
+/** Con esto Android sabe que los enlaces de este sitio son de la app del mando. La huella es la de su firma. */
+const LINKS = JSON.stringify([{ relation: ['delegate_permission/common.handle_all_urls'], target: { namespace: 'android_app', package_name: 'casa.tvparty.mando', sha256_cert_fingerprints: ['3443ec6d295f1c5b6d109167a2cdf13a2b50a002f065219409b45d87ad34e1ca'.toUpperCase().match(/../g).join(':')] } }]);
+
 /** Dirección que abrirán los móviles, a partir de la que ha usado la tele. */
 function baseUrl(req, port, fixed) {
   if (fixed || process.env.PUBLIC_URL) return (fixed || process.env.PUBLIC_URL).replace(/\/+$/, '');
   const host = String(req.headers['x-forwarded-host'] || req.headers.host || '').split(',')[0].trim();
-  const proto = String(req.headers['x-forwarded-proto'] || 'http').split(',')[0].trim() === 'https' ? 'https' : 'http';
+  // Con Cloudflare delante, nginx puede ver http aunque la gente entre por https.
+  const proto = String(req.headers['x-forwarded-proto'] || 'http').split(',')[0].trim() === 'https' || /"https"/.test(req.headers['cf-visitor'] || '') ? 'https' : 'http';
   if (!/^[\w.\-:[\]]+$/.test(host) || /^(localhost|127\.|\[::1\])/.test(host)) return `http://${lanAddress()}:${port}`;
   return `${proto}://${host}`;
 }
@@ -119,6 +123,7 @@ export function createServer({ speed = 1, voice = null, settings = null, news = 
       if (!sheet.type && req.method === 'GET' && !/bot|crawl|spider|preview/i.test(req.headers['user-agent'] || 'bot')) { shop.hit('visit'); arrival(shop, req, at, String(req.headers['x-forwarded-host'] || req.headers.host || '').split(':')[0].replace(/^www\./, '')); if (/[?&]de=hazpina\b/.test(req.url)) shop.hit('depina'); }
       res.writeHead(200, { 'content-type': sheet.type || MIME['.html'], 'cache-control': 'no-cache', 'x-content-type-options': 'nosniff', 'referrer-policy': 'strict-origin-when-cross-origin', 'content-security-policy': "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'", ...(at === '/' && { vary: 'user-agent' }) }); return res.end(req.method === 'HEAD' ? undefined : sheet.html);
     }
+    if (route(req) === '/.well-known/assetlinks.json') { res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'public, max-age=3600' }).end(LINKS); return; }
     if (route(req) === '/salud') { res.writeHead(200, { 'content-type': 'text/plain' }).end('ok'); return; }
     // Cuánta gente hay dentro, para no reiniciar a mitad de partida.
     if (route(req) === '/salud/version') { res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' }).end(PARTS); return; }

@@ -381,6 +381,8 @@ Hacen lo mismo que el navegador, con más comodidad. El servidor tiene que segui
 
 **Instalar en el móvil**: abre el archivo y acepta instalar apps de ese origen. **En la tele**: pásalo con un USB y un explorador de archivos, o con `adb install tvparty-tele.apk`. No sirven para teles Samsung ni LG; ahí, el navegador.
 
+**Escanear con la cámara abre la app** en `sofarra.com`: lo dice la app y lo confirma el servidor en `/.well-known/assetlinks.json`, que nginx tiene que dejar pasar. En otros dominios se abre la web, con un botón «Ya la tengo: abrir la app»; para que también vaya directo, cambia el dominio en `android/app/src/mando/AndroidManifest.xml`.
+
 **iPhone y iPad**: abre el mando en Safari y toca «Instalar»; te enseña dónde pulsar (Compartir → «Añadir a pantalla de inicio»), porque Apple no deja hacerlo con un solo botón. Queda con icono y a pantalla completa, y se entra con el código de cuatro letras de la tele.
 
 La clave de firma no está en el repositorio: guárdala aparte, porque sin ella una versión nueva no se instala encima de la anterior. Para que GitHub firme al compilar, añade los secretos `FIRMA` (el `.p12` en base64) y `FIRMA_CLAVE` (su contraseña). La clave que hubo aquí hasta diciembre de 2026 ya no se usa: quien tenga una app de entonces debe desinstalarla antes de poner la nueva.
@@ -421,7 +423,7 @@ Lo que cuesta dinero o no tiene vuelta contesta primero qué pasaría y solo se 
 | `HOST` | todas | Dirección en la que escucha. Con un proxy en la misma máquina, `127.0.0.1` |
 | `MOSTRAR_CODIGO` | | `no` para que el código de Ajustes no salga en el registro; lo da `npm run clave` |
 | `TVPARTY_PUERTO` | `3000` | Con Docker, el puerto que se abre en el servidor |
-| `PUBLIC_URL` | la que abre la tele | Dirección que se pone en el QR |
+| `PUBLIC_URL` | la que abre la tele | Dirección que se pone en el QR. Manda la del panel (Salas), que se rellena sola al abrirlo desde un dominio con HTTPS |
 | `AUDIO_DIR` | `audio` | Carpeta de las grabaciones |
 | `SONGS_DIR` | `canciones` | Vuestras canciones y la lista de YouTube y SoundCloud |
 | `ACTUALIZAR` | | `no` para que no se actualice sola |

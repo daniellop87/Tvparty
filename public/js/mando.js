@@ -3,7 +3,7 @@
   var h = TP.h, fill = TP.fill, top = document.getElementById('top'), pad = document.getElementById('pad'), net = document.getElementById('net'), body = document.body, tint = document.querySelector('meta[name=theme-color]');
   var url = location.pathname.match(/^\/j\/([A-Za-z]{4})$/), code = url ? url[1].toUpperCase() : '', TRY = ['#FF5D5D', '#4C9BFF', '#FFC91F', '#2FBF71', '#FF83C0', '#A583FF', '#FF9330', '#22C3C3', '#A5D328', '#C9A27A', '#FF5D5D', '#4C9BFF'];
   var card = function () { var a = /^#cuenta=(PASE(?:-[A-Z0-9]{4}){3})$/i.exec(location.hash); if (!a) return false; TP.store.set('pass', a[1].toUpperCase()); history.replaceState(null, '', location.pathname); return true; }, withAcc = card(); // enlace de una cuenta: se queda en este móvil
-  addEventListener('hashchange', function () { if (card()) location.reload(); });
+  addEventListener('hashchange', function () { if (card() || /^#perfil=/.test(location.hash)) location.reload(); });
   var session = TP.store.get('session'), me = TP.store.get('me') || { name: '' };
   if (!(me.avatar >= 0 && me.avatar < ART.SHAPES)) me.avatar = Math.floor(Math.random() * ART.SHAPES);
   // La clave de cada móvil: con ella el servidor sabe qué ha ganado cada cual. No la ve nadie más.
@@ -94,7 +94,7 @@
   function getApp() {
     if (APPLE && !HOMED) return h('div.getapp', null, h('img', { src: '/apple-touch-icon.png', alt: '' }), h('p', null, h('b', null, 'Ponlo como app'), 'Con icono y sin barras'), h('button.dl', { type: 'button', onclick: install }, 'Instalar'));
     if (window.TVApp || !/Android/.test(navigator.userAgent)) return null;
-    return h('div.getapp', null, h('img', { src: '/icon.svg', alt: '' }), h('p', null, h('b', null, 'App Android'), h('a', { href: '/descargar#apps' }, 'Cómo instalar')), h('a.dl', { href: '/app/mando', download: 'sofarra-mando.apk' }, 'Descargar'));
+    return h('div.getapp', null, h('img', { src: '/icon.svg', alt: '' }), h('p', null, h('b', null, 'App Android'), h('a', { href: '/descargar#apps' }, 'Cómo instalar')), h('a.dl', { href: '/app/mando', download: 'sofarra-mando.apk' }, 'Descargar'), h('a.have', { href: 'intent://' + location.host + (/^\/j\/[a-z]{4}$/i.test(location.pathname) ? location.pathname : '/jugar') + (location.protocol === 'https:' ? '' : '?s=http') + '#Intent;scheme=sofarra;package=casa.tvparty.mando;S.browser_fallback_url=' + encodeURIComponent(location.origin + '/descargar#apps') + ';end' }, 'Ya la tengo: abrir la app'));
   }
   /** En la app, el lector de QR; el cambio de servidor. */
   function extras() {

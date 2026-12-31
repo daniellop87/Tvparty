@@ -17,5 +17,17 @@ for a in mando tele; do
   adb logcat -d > "pantallas/$a.log"; grep -q "FATAL EXCEPTION" "pantallas/$a.log" && { echo "$a se cierra"; mal=1; }
   adb shell dumpsys activity activities | grep -m1 -i "resumed" || true
   adb shell am force-stop "$p"
+  # Un enlace del QR, con la app cerrada y con ella abierta: tiene que acabar en la app y con el código puesto.
+  if [ $a = mando ]; then
+    adb shell cmd package query-activities --brief -a android.intent.action.VIEW -c android.intent.category.BROWSABLE -d https://sofarra.com/j/ABCD | grep "$p" || { echo "sofarra.com no es suyo"; mal=1; }
+    for c in ABCD WXYZ; do
+      adb shell "am start -W -a android.intent.action.VIEW -c android.intent.category.BROWSABLE -d 'sofarra://10.0.2.2:3000/j/$c?s=http'"; sleep 12; foto "enlace-$c"
+      adb shell dumpsys activity activities | grep -i "resumedactivity" | grep "$p" || { echo "el enlace $c no abre la app"; mal=1; }
+      # Lo que dice el servidor es lo que de verdad ha pedido la app.
+      adb shell uiautomator dump /sdcard/v.xml >/dev/null 2>&1 && adb shell cat /sdcard/v.xml | grep -o "text=\"$c\"" || echo "no veo $c en pantalla"
+    done
+    adb logcat -d | grep -q "FATAL EXCEPTION" && { echo "se cierra con un enlace"; mal=1; }
+    adb shell am force-stop "$p"
+  fi
 done
 exit $mal

@@ -3,7 +3,23 @@
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
     <application>
-        <activity android:name=".MainActivity" android:screenOrientation="portrait" />
+        <activity android:name=".MainActivity" android:screenOrientation="portrait">
+            <!-- El QR de la tele, leído con la cámara, abre la app. Lo confirma /.well-known/assetlinks.json. -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" android:host="sofarra.com" android:pathPrefix="/j/" />
+                <data android:scheme="https" android:host="sofarra.com" android:path="/jugar" />
+            </intent-filter>
+            <!-- El botón «Abrir la app» de la web, en cualquier servidor. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="sofarra" />
+            </intent-filter>
+        </activity>
         <activity android:name=".ScanActivity" android:screenOrientation="portrait" android:theme="@style/zxing_CaptureTheme" tools:ignore="LockedOrientationActivity" />
     </application>
 </manifest>

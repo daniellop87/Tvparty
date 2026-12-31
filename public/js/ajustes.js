@@ -92,12 +92,21 @@
     paint(); load(api('GET', '/grabar')); return h('section', null, h('h2', null, 'Grabarlo todo'), h('p', null, 'Deja listas las frases con la voz, el modelo y el tono de arriba. Lo grabado no se vuelve a pagar. Si cambias la voz o el tono, hay que grabar otra vez, así que elígelos antes.'), box, h('p.help', null, 'No cuenta para el tope diario. Puedes cerrar esta página: sigue en el servidor. Los nombres se graban solos cuando entra cada persona.'));
   }
 
+  // ---------- la dirección del QR ----------
+  var outside = function (u) { return /^https:/.test(u) && /\.[a-z]{2,}$/i.test(u.replace(/^https:\/\/|:\d+$/g, '')) && !/\.(local|lan|home|internal)$/i.test(u); }, asked = false;
+  /** Si el panel se abre desde la web pública y el QR lleva a la red de casa, se arregla solo. */
+  function homing() { if (asked || outside(S.base) || !outside(location.origin)) return; asked = true; api('POST', '', { url: location.origin }).then(function (m) { S = m; draw(); TP.toast('El QR ya lleva a ' + location.host); }).catch(function () {}); }
+  function elsewhere() {
+    if (!outside(S.base) || !outside(location.origin) || S.base === location.origin) return null;
+    return h('section', null, h('h2', null, 'El QR lleva a otra dirección'), light('wait', 'Los móviles van a ' + S.base.replace('https://', '') + ', pero este panel está en ' + location.host + '.'), h('div.row.gapt', null, h('button.main', { type: 'button', onclick: function (e) { save(e.target, { url: location.origin }, 'El QR ya lleva a ' + location.host); } }, 'Usar ' + location.host)));
+  }
+
   // ---------- partidas ----------
   function rooms() {
-    var pin = field({ id: 'pin', inputMode: 'numeric', maxLength: 8, value: S.pin, placeholder: 'Sin PIN' }), url = field({ id: 'url', type: 'url', value: S.url, placeholder: 'La misma que abre la tele' });
+    var pin = field({ id: 'pin', inputMode: 'numeric', maxLength: 8, value: S.pin, placeholder: 'Sin PIN' }), url = field({ id: 'url', type: 'url', value: S.url, placeholder: S.base || 'https://sofarra.com' });
     return h('section', null, h('h2', null, 'Acceso'), h('p', null, 'Quién puede abrir una sala y adónde lleva el QR.'),
       h('form', form(function (b) { save(b, { pin: pin.value.trim() }, pin.value.trim() ? 'PIN puesto' : 'PIN quitado'); }), h('label', { htmlFor: 'pin' }, 'PIN para abrir salas'), h('div.row', null, pin, h('button.main', { type: 'submit' }, 'Guardar')), h('p.help', null, 'De 4 a 8 cifras. Se escribe una vez en cada tele. Los móviles no lo necesitan: entran con el QR.')),
-      h('form', form(function (b) { save(b, { url: url.value }); }), h('label', { htmlFor: 'url' }, 'Dirección del QR'), h('div.row', null, url, h('button.main', { type: 'submit' }, 'Guardar')), h('p.help', null, 'Déjala vacía salvo que el QR no lleve al sitio correcto.')));
+      h('form', form(function (b) { save(b, { url: url.value }); }), h('label', { htmlFor: 'url' }, 'Dirección pública (la del QR)'), h('div.row', null, url, h('button.main', { type: 'submit' }, 'Guardar')), h('p.help', null, 'A dónde van los móviles al escanear, aunque la tele entre por la red de casa. Vacía, el QR lleva a la misma dirección que haya abierto la tele.')));
   }
 
   // ---------- canciones ----------
@@ -241,7 +250,7 @@
   function resumen() {
     var B = S.shop, people = S.rooms.reduce(function (n, r) { return n + r.players.filter(function (p) { return p.on; }).length; }, 0), top = Object.keys(B.plays).map(function (k) { return [S.games.filter(function (g) { return g.id === k; })[0], B.plays[k]]; }).filter(function (x) { return x[0]; }).sort(function (a, b) { return b[1] - a[1]; }).slice(0, 8), max = top[0] ? top[0][1] : 1;
     return [h('div.tiles', null, h('button', { type: 'button', onclick: go('salas') }, h('span', null, 'Jugando ahora'), h('b', null, num(people)), h('small', null, S.rooms.length === 1 ? 'en 1 sala' : 'en ' + S.rooms.length + ' salas')), h('button', { type: 'button', onclick: go('ventas') }, h('span', null, 'Cobrado'), h('b', null, money(B.month.cents)), h('small', null, B.month.n === 1 ? '1 venta en 30 días' : num(B.month.n) + ' ventas en 30 días')), h('button', { type: 'button', onclick: go('juegos') }, h('span', null, 'Partidas'), h('b', null, num(B.sum.game || 0)), h('small', null, 'en 30 días')), h('button', { type: 'button', onclick: go('web') }, h('span', null, 'Páginas vistas'), h('b', null, num(B.sum.visit || 0)), h('small', null, 'en 30 días'))),
-      alerts(), chart(S.shop.days, 'Últimos 30 días', metric, function (k) { metric = k; }),
+      elsewhere(), alerts(), chart(S.shop.days, 'Últimos 30 días', metric, function (k) { metric = k; }),
       h('section', null, h('h2', null, 'Lo más jugado'), top.length ? h('ol.rank', null, top.map(function (x) { return h('li', null, h('span', null, x[0].name), h('i', null, h('u', { style: { width: Math.max(2, x[1] / max * 100) + '%' } })), h('b', null, num(x[1]))); })) : h('p.help', null, 'Se empieza a contar desde esta versión.')),
       h('section', null, h('h2', null, 'Lo último que se ha tocado'), S.box.acts.length ? h('ul.list', null, S.box.acts.slice(0, 12).map(function (a) { return h('li', null, h('span', { title: a.what }, a.what), h('small', null, (a.by ? a.by + ', ' : '') + ago(a.at))); })) : h('p.help', null, 'Aquí se apunta cada cambio que hagas.'))];
   }
@@ -435,7 +444,7 @@
 
   var PAGES = [['resumen', 'Resumen', resumen], ['metricas', 'Métricas', metricas], ['salas', 'Salas', salas], ['ventas', 'Ventas', ventas], ['cuentas', 'Cuentas', cuentas], ['planes', 'Planes y precios', planes], ['web', 'Página web', web], ['pina', 'Haz Piña', hermana], ['blog', 'Blog', press], ['juegos', 'Juegos', juegos], ['contenido', 'Contenido', contenido], ['musica', 'Música', function () { return [reels(), music(), nube()]; }], ['ambiente', 'Canciones de fondo', ambiente], ['presentador', 'Presentador', speaker], ['agentes', 'Agentes y API', agentes], ['sistema', 'Sistema', sistema]];
   function draw() {
-    if (!S) return; clearTimeout(poll); var id = location.hash.slice(1), P = PAGES.filter(function (x) { return x[0] === id; })[0] || PAGES[0], same = at === P[0], y = same ? window.scrollY : 0, box = document.querySelector('.list.tall, .list.wide'), inner = same && box ? box.scrollTop : 0; at = P[0]; if (at !== 'ambiente') hush(); document.title = P[1] + ' · Sofarra'; document.body.className = 'dentro';
+    if (!S) return; homing(); clearTimeout(poll); var id = location.hash.slice(1), P = PAGES.filter(function (x) { return x[0] === id; })[0] || PAGES[0], same = at === P[0], y = same ? window.scrollY : 0, box = document.querySelector('.list.tall, .list.wide'), inner = same && box ? box.scrollTop : 0; at = P[0]; if (at !== 'ambiente') hush(); document.title = P[1] + ' · Sofarra'; document.body.className = 'dentro';
     fill(nav, h('a', { href: '/', target: '_blank' }, 'Ver la web'), h('a', { href: '/tv', target: '_blank' }, 'Abrir la tele'), h('a', { href: '#', onclick: function (e) { e.preventDefault(); api('POST', '/salir', {}).then(function () { S = null; enter(false); }); } }, 'Salir'));
     fill(page, h('nav.side', { 'aria-label': 'Secciones' }, PAGES.map(function (x) { return h('a' + (x === P ? '.on' : ''), { href: '#' + x[0], 'aria-current': x === P ? 'page' : null }, x[1], x[0] === 'salas' && S.rooms.length ? h('em', null, S.rooms.length) : x[0] === 'ventas' && S.shop.all.owed ? h('em', null, S.shop.all.owed) : null); })), h('div.desk', null, h('h1', null, P[1]), P[2]()));
     var on = page.querySelector('.side .on'); if (on && on.scrollIntoView && innerWidth < 900) on.parentNode.scrollLeft = on.offsetLeft - 20; window.scrollTo(0, y); box = document.querySelector('.list.tall, .list.wide'); if (box && inner) box.scrollTop = inner; if (at === 'presentador') watch();

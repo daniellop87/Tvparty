@@ -51,6 +51,10 @@ test('la app descargada lleva la dirección de su servidor sin romper la firma',
   const x = parts(raw), y = parts(a); assert.equal(sum(x.data), sum(y.data)); assert.equal(sum(x.list), sum(y.list)); assert.equal(y.block.length % 4096, 0);
   assert.ok(y.block.includes('https://juego.example') && !y.block.includes('http://viejo')); const id = Buffer.alloc(4); id.writeUInt32LE(ID); assert.ok(y.block.includes(id));
   assert.equal(stamp(Buffer.from('no es un apk'), 'x').toString(), 'no es un apk');
+  // El QR abre la app solo si el servidor dice que es suya, con la huella de la firma que lleva de verdad.
+  const { createServer } = await import('../server/index.js'), s = createServer({}); await new Promise((ok) => { s.server.listen(0, ok); });
+  const res = await fetch(`http://127.0.0.1:${s.server.address().port}/.well-known/assetlinks.json`), [link] = await res.json(); s.server.close(); s.server.closeAllConnections(); assert.match(res.headers.get('content-type'), /json/); assert.equal(link.target.package_name, 'casa.tvparty.mando');
+  const print = link.target.sha256_cert_fingerprints[0].replace(/:/g, '').toLowerCase(); let real = false; for (let i = raw.indexOf('APK Sig Block 42') - 40000; i < raw.length - 4 && !real; i++) if (i >= 0 && raw[i] === 0x30 && raw[i + 1] === 0x82) real = createHash('sha256').update(raw.subarray(i, i + 4 + raw.readUInt16BE(i + 2))).digest('hex') === print; assert.ok(real);
 });
 
 test('forzar no espera a nadie, y volver aparta la versión de ahora', async () => {

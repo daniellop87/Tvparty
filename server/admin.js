@@ -80,7 +80,7 @@ export function admin({ settings, speaker, news, shop, blog, hub }) {
 
   const all = () => ({
     voice: settings.voice, status: speaker?.status || { state: 'off' }, hasKey: !!settings.key, keyFromEnv: !settings.data.elevenKey && !!settings.key, elevenVoice: settings.elevenVoice, elevenModel: settings.elevenModel, tone: settings.elevenTone, usage: speaker?.usage, limit: settings.limit, whole: settings.whole,
-    pin: settings.pin, url: settings.data.url || '', songs: songs(), clips: own(), stock: { ...stock(), list: undefined }, news: news?.()?.status || { state: 'off' },
+    pin: settings.pin, url: settings.data.url || '', base: settings.url, songs: songs(), clips: own(), stock: { ...stock(), list: undefined }, news: news?.()?.status || { state: 'off' },
     shop: shop?.report, posts: blog?.every, games: games(), words: words(), site: { ...settings.data.site }, texts: TEXTS, rooms: hub?.live || [], box: box(), pending: pending(), agents: keys.list(), scopes: SCOPES,
     source: settings.data.source || 'yt', cloud: cloud.status, films: hub?.films || [], places: PLACES, house: HOUSE, ambient: ambient(), score: settings.data.score || {}, deaf: GAMES.filter(quiet).map((g) => g.id),
   });
