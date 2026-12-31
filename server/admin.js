@@ -8,6 +8,8 @@ import { GAMES } from './games/index.js';
 import { DECKS, TEXTS, cards, lines, texts } from './own.js';
 import { CLIPS, OWNER, Oops, PLANS } from './shop.js';
 import { mark } from './site.js';
+import { FOLDER, PLACES, TUNES as HOUSE, check as fits, files as ambient, quiet } from './score.js';
+import { Cloud } from './soundcloud.js';
 import { SONGS_DIR, TYPES, addClip, addList, dropClip, own, setStock, stock } from './songs.js';
 
 const CHUNK = 768 * 1024, BIG = 40 * 1024 * 1024; // por trozos: muchos proxys no dejan pasar más de 1 MB
@@ -26,7 +28,7 @@ function safe(name) {
 const songs = () => { try { return fs.readdirSync(SONGS_DIR).filter((n) => n[0] !== '.' && TYPES[path.extname(n).toLowerCase()]).sort((a, b) => a.localeCompare(b, 'es')); } catch { return []; } };
 
 /** Lo que se apunta en la actividad. */
-const DID = { 'POST tienda': 'Cambios en la venta', 'POST regalo': 'Pase regalado', 'POST devolver': 'Devolución reintentada', 'POST pase': 'Pase cambiado', 'POST articulo': 'Artículo guardado', 'DELETE articulo': 'Artículo quitado', 'POST textos': 'Textos de la web', 'POST juegos': 'Juegos', 'POST cartas': 'Contenido propio', 'POST sala': 'Salas', 'POST actualizar': 'Buscar actualización', 'POST forzar': 'Actualización forzada', 'POST volver': 'Vuelta a la versión anterior', 'POST reiniciar': 'Reinicio', 'POST restaurar': 'Copia restaurada', 'POST clave': 'Contraseña cambiada', 'POST lista': 'Lista de canciones', 'POST grabar': 'Grabación del presentador', 'POST video': 'Canción añadida', 'POST videos': 'Canciones añadidas', 'DELETE video': 'Canción quitada', 'DELETE cancion': 'Archivo de música quitado', 'GET copia': 'Copia descargada', 'GET ventas': 'Ventas descargadas', 'POST ': 'Ajustes' };
+const DID = { 'POST tienda': 'Cambios en la venta', 'POST regalo': 'Pase regalado', 'POST devolver': 'Devolución reintentada', 'POST pase': 'Pase cambiado', 'POST articulo': 'Artículo guardado', 'DELETE articulo': 'Artículo quitado', 'POST textos': 'Textos de la web', 'POST juegos': 'Juegos', 'POST cartas': 'Contenido propio', 'POST sala': 'Salas', 'POST actualizar': 'Buscar actualización', 'POST forzar': 'Actualización forzada', 'POST volver': 'Vuelta a la versión anterior', 'POST reiniciar': 'Reinicio', 'POST restaurar': 'Copia restaurada', 'POST clave': 'Contraseña cambiada', 'POST lista': 'Lista de canciones', 'POST fuente': 'De dónde sale la música', 'POST nube': 'SoundCloud', 'POST ambiente': 'Música de fondo', 'DELETE ambiente': 'Música de fondo', 'POST grabar': 'Grabación del presentador', 'POST video': 'Canción añadida', 'POST videos': 'Canciones añadidas', 'DELETE video': 'Canción quitada', 'DELETE cancion': 'Archivo de música quitado', 'GET copia': 'Copia descargada', 'GET ventas': 'Ventas descargadas', 'POST ': 'Ajustes' };
 const started = Date.now();
 
 export function admin({ settings, speaker, news, shop, blog, hub }) {
@@ -43,6 +45,7 @@ export function admin({ settings, speaker, news, shop, blog, hub }) {
     if (!Object.hasOwn(DECKS, key)) throw new Bad('Esa lista no existe.'); const list = cards(key, text), all = { ...settings.data.words }; if (list.length) all[key] = { list, only: !!only }; else delete all[key]; settings.save({ words: Object.keys(all).length ? all : undefined });
     for (const r of hub?.rooms.values() || []) for (const k of ['', ':k']) r.decks.delete(`${key}@mias${k}`);
   };
+  const cloud = settings && new Cloud(settings);
   const pass = (code) => { const p = shop.find(code); if (!p) throw new Bad('Ese pase no existe.', 404); return p; };
   const later = (f) => { setTimeout(f, 400).unref(); }; // primero contesta y luego se reinicia
   const updates = () => { const u = news?.(); if (!u) throw new Bad('Aquí no se actualiza sola: se hace a mano en el servidor.'); return u; };
@@ -51,6 +54,7 @@ export function admin({ settings, speaker, news, shop, blog, hub }) {
     voice: settings.voice, status: speaker?.status || { state: 'off' }, hasKey: !!settings.key, keyFromEnv: !settings.data.elevenKey && !!settings.key, elevenVoice: settings.elevenVoice, elevenModel: settings.elevenModel, tone: settings.elevenTone, usage: speaker?.usage, limit: settings.limit, whole: settings.whole,
     pin: settings.pin, url: settings.data.url || '', songs: songs(), clips: own(), stock: { ...stock(), list: undefined }, news: news?.()?.status || { state: 'off' },
     shop: shop?.report, posts: blog?.every, games: games(), words: words(), site: { ...settings.data.site }, texts: TEXTS, rooms: hub?.live || [], box: box(),
+    source: settings.data.source || 'yt', cloud: cloud.status, films: hub?.films || [], places: PLACES, house: HOUSE, ambient: ambient(), score: settings.data.score || {}, deaf: GAMES.filter(quiet).map((g) => g.id),
   });
   const voices = async (call = speaker.call()) => { try { const r = await (await call('/v2/voices?page_size=100')).json(); return (r.voices || []).map((v) => ({ id: v.voice_id, name: v.name, lang: v.labels?.language || '' })); } catch (e) { throw new Bad(e.message, 502); } };
 
@@ -139,20 +143,39 @@ export function admin({ settings, speaker, news, shop, blog, hub }) {
     'POST videos': (m) => { const r = addList(m.text); if (r.error) throw new Bad(r.error); return all(); },
     'GET lista': () => ({ list: stock().list.map(({ id, title, year }) => ({ id, title, year })) }),
     'POST lista': (m) => { const r = setStock({ on: typeof m.on === 'boolean' ? m.on : undefined, back: !!m.back }); if (r.error) throw new Bad(r.error, 500); return all(); },
+    'POST fuente': (m) => { if (!['yt', 'sc', 'no'].includes(m.source)) throw new Bad('Eso no vale.'); settings.save({ source: m.source === 'yt' ? undefined : m.source }); return all(); },
+    /** Pone un vídeo en las teles que están en la sala de espera, para ver si se deja. */
+    'POST probartele': () => {
+      const l = [...hub?.rooms.values() || []].filter((r) => r.tv && r.phase === 'lobby'); if (!l.length) throw new Bad('Abre Sofarra en la tele y déjala en la sala de espera.');
+      for (const r of l) { r.testing = true; r.deaf = 0; r.dud.clear(); r.flops = []; r.tv.send({ t: 'reel', id: 'dQw4w9WgXcQ', title: 'Never Gonna Give You Up, de Rick Astley' }); } return all();
+    },
+    async 'POST nube'(m) {
+      if (m.stop) cloud.stop(); else if (m.drop) { cloud.clear(); settings.save({ cloud: undefined }); }
+      else {
+        if (m.id || m.secret) { const k = { id: String(m.id || '').trim(), secret: String(m.secret || '').trim() }; if (![k.id, k.secret].every((x) => /^[\w-]{8,200}$/.test(x))) throw new Bad('Copia las dos claves tal como salen en SoundCloud.'); try { await cloud.token(k); } catch (e) { throw new Bad(/fetch|timeout|abort/i.test(`${e.name} ${e.message}`) ? 'SoundCloud no contesta.' : e.message, 502); } settings.save({ cloud: k }); }
+        if (!cloud.key) throw new Bad('Faltan las claves.'); cloud.run();
+      } return all();
+    },
+    'POST ambiente': (m) => { const r = fits(String(m.place || ''), m, GAMES); if (r.error) throw new Bad(r.error); const s = { ...settings.data.score }; if (r.value) s[m.place] = r.value; else delete s[m.place]; settings.save({ score: Object.keys(s).length ? s : undefined }); hub?.rescore(); return all(); },
+    'DELETE ambiente': (m, q) => {
+      const n = q.get('nombre'); if (!ambient().some((f) => f.name === n)) throw new Bad('Esa canción ya no está.', 404); try { fs.unlinkSync(path.join(FOLDER, n)); } catch { throw new Bad('No se puede borrar en la carpeta de canciones.', 500); }
+      const s = {}; for (const [k, x] of Object.entries(settings.data.score || {})) { const l = x.list?.filter((i) => i !== `f:${n}`); if (x.off || l.length) s[k] = x.off ? x : { ...x, list: l }; } settings.save({ score: Object.keys(s).length ? s : undefined }); hub?.rescore(); return all();
+    },
     'DELETE video': (m, q) => { dropClip(q.get('id')); return all(); },
     'DELETE cancion': (m, q) => { const n = q.get('nombre'); if (!songs().includes(n)) throw new Bad('Esa canción ya no está.', 404); try { fs.unlinkSync(path.join(SONGS_DIR, n)); } catch { throw new Bad('No se puede borrar en la carpeta de canciones.', 500); } return all(); },
   };
   const strong = (p) => { if (typeof p !== 'string' || p.length < 8 || p.length > 200) throw new Bad('La contraseña necesita 8 caracteres como mínimo.'); };
   /** Un trozo de canción: se escribe aparte y solo al final aparece en la lista. */
   async function upload(req, q) {
+    const DIR = q.get('en') === 'ambiente' ? FOLDER : SONGS_DIR, count = () => (DIR === FOLDER ? ambient() : songs()).length;
     const name = safe(q.get('nombre')), from = Number(q.get('desde')) || 0, id = /^\w{8,32}$/.exec(q.get('id') || '')?.[0], data = await body(req, CHUNK); if (!id) throw new Bad('Falta el identificador.');
-    const tmp = path.join(SONGS_DIR, `.sube-${id}`);
+    const tmp = path.join(DIR, `.sube-${id}`);
     try {
-      fs.mkdirSync(SONGS_DIR, { recursive: true });
-      if (!from) { for (const f of fs.readdirSync(SONGS_DIR)) if (/^\.sube-/.test(f) && Date.now() - fs.statSync(path.join(SONGS_DIR, f)).mtimeMs > 36e5) fs.unlinkSync(path.join(SONGS_DIR, f)); if (songs().length >= 500) throw new Bad('Ya hay 500 canciones.'); fs.writeFileSync(tmp, data); }
+      fs.mkdirSync(DIR, { recursive: true });
+      if (!from) { for (const f of fs.readdirSync(DIR)) if (/^\.sube-/.test(f) && Date.now() - fs.statSync(path.join(DIR, f)).mtimeMs > 36e5) fs.unlinkSync(path.join(DIR, f)); if (count() >= 500) throw new Bad('Ya hay 500 canciones.'); fs.writeFileSync(tmp, data); }
       else { if (fs.statSync(tmp).size !== from) throw new Bad('Se ha cortado la subida. Prueba otra vez.', 409); fs.appendFileSync(tmp, data); }
       if (fs.statSync(tmp).size > BIG) { fs.unlinkSync(tmp); throw new Bad('Como mucho, 40 MB por canción.', 413); }
-      if (q.get('fin')) fs.renameSync(tmp, path.join(SONGS_DIR, name));
+      if (q.get('fin')) fs.renameSync(tmp, path.join(DIR, name));
     } catch (e) { if (e instanceof Bad) throw e; throw new Bad(`No se puede escribir en la carpeta de canciones (${e.code || e.message}).`, 500); }
     return q.get('fin') ? all() : {};
   }

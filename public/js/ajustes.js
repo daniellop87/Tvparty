@@ -101,12 +101,12 @@
   }
 
   // ---------- canciones ----------
-  function send(files, bar, btn) {
+  function send(files, bar, btn, where) {
     var list = Array.prototype.slice.call(files), total = list.reduce(function (n, f) { return n + f.size; }, 0), done = 0, bad = [], last = null, SIZE = 512 * 1024;
     if (!list.length) return; btn.disabled = true; bar.style.width = '0'; bar.parentNode.hidden = false;
     function piece(f, at, id) {
       var end = Math.min(f.size, at + SIZE), fin = end === f.size;
-      return api('PUT', '/cancion?nombre=' + encodeURIComponent(f.name) + '&id=' + id + '&desde=' + at + (fin ? '&fin=1' : ''), f.slice(at, end), true).then(function (m) { done += end - at; bar.style.width = done / total * 100 + '%'; if (fin) last = m; else return piece(f, end, id); });
+      return api('PUT', '/cancion?nombre=' + encodeURIComponent(f.name) + '&id=' + id + '&desde=' + at + (fin ? '&fin=1' : '') + (where ? '&en=' + where : ''), f.slice(at, end), true).then(function (m) { done += end - at; bar.style.width = done / total * 100 + '%'; if (fin) last = m; else return piece(f, end, id); });
     }
     list.reduce(function (p, f) { return p.then(function () { return piece(f, 0, Math.random().toString(36).slice(2, 12) + Date.now().toString(36)).catch(function (e) { bad.push(f.name + ': ' + e.message); }); }); }, Promise.resolve()).then(function () { btn.disabled = false; if (last) { S = last; } if (S) draw(); TP.toast(bad.length ? bad[0] : list.length === 1 ? 'Canción subida' : list.length + ' canciones subidas'); });
   }
@@ -116,7 +116,7 @@
     var link = field({ id: 'yt', placeholder: 'Enlace de YouTube o SoundCloud' }), year = field({ id: 'yy', inputMode: 'numeric', maxLength: 4, placeholder: 'Año', style: { maxWidth: '110px' } }), n = S.songs.length, many = h('textarea', { id: 'many', rows: 4, spellcheck: false, placeholder: 'https://youtu.be/… | Título | 1985' });
     var file = h('input', { type: 'file', accept: '.txt,text/plain', hidden: true, onchange: function () { var f = file.files[0]; if (!f) return; if (f.size > 4e5) return TP.toast('Ese archivo es demasiado grande para ser una lista.'); var rd = new FileReader(); rd.onload = function () { many.value = rd.result; TP.toast('Lista cargada: pulsa «Añadir la lista»'); }; rd.readAsText(f); } });
     function drop(what, path) { return h('button', { type: 'button', 'aria-label': 'Quitar ' + what, onclick: function (e) { var b = e.currentTarget; if (b.textContent !== '¿Seguro?') { b.textContent = '¿Seguro?'; setTimeout(function () { b.textContent = 'Quitar'; }, 3000); return; } run(b, function () { return api('DELETE', path); }, 'Quitada'); } }, 'Quitar'); }
-    return h('section', null, h('h2', null, 'Canciones'), h('p', null, 'El nombre del archivo es la respuesta, por ejemplo «Queen - Bohemian Rhapsody.mp3». Con cuatro o más, los juegos de adivinar usan las vuestras.'), pick, add, h('div.up', { hidden: true }, bar),
+    return h('section', null, h('h2', null, 'Canciones para adivinar'), h('p', null, 'El nombre del archivo es la respuesta, por ejemplo «Queen - Bohemian Rhapsody.mp3». Con cuatro o más, los juegos de adivinar usan las vuestras.'), pick, add, h('div.up', { hidden: true }, bar),
       n ? h('ul.list', null, S.songs.map(function (s) { return h('li', null, h('span', { title: s }, s), drop(s, '/cancion?nombre=' + encodeURIComponent(s))); })) : h('p.help', null, 'Todavía no hay ninguna: suenan melodías populares.'),
       h('p.help', null, 'Mientras suenan en una partida, quien esté en ella podría descargarlas. Sube solo música que puedas usar.'),
       h('h3', null, 'YouTube y SoundCloud'), h('p', null, 'Los juegos de Música sacan de aquí los videoclips, al azar y sin repetir. Si YouTube no contesta, suenan melodías populares.'),
@@ -129,6 +129,51 @@
       h('form', form(function (b) { run(b, function () { return api('POST', '/video', { url: link.value, year: year.value }); }, 'Añadido'); }), h('div.row.stack', null, link, year, h('button.main', { type: 'submit' }, 'Añadir'))),
       h('form', form(function (b) { run(b, function () { return api('POST', '/videos', { text: many.value }); }, 'Lista añadida'); }), h('label', { htmlFor: 'many' }, 'O pega una lista entera, o elige su archivo'), many, file, h('div.row', null, h('button', { type: 'button', onclick: function () { file.click(); } }, 'Elegir archivo'), h('button.main', { type: 'submit' }, 'Añadir la lista')), h('p.help', null, 'Una canción por línea: enlace | título | año.')),
       S.clips.length ? TP.sift(S.clips, function (c) { return h('li', null, h('span', { title: c.title }, c.title + (c.year ? ' (' + c.year + ')' : '')), drop(c.title, '/video?id=' + encodeURIComponent(c.id))); }, 'list') : null);
+  }
+
+  // ---------- YouTube en la tele ----------
+  var WHY = { 2: 'El enlace no vale', 5: 'El navegador de la tele no puede con el vídeo', 100: 'Ese vídeo ya no existe', 101: 'El vídeo no se deja poner fuera de YouTube', 150: 'El vídeo no se deja poner fuera de YouTube', 153: 'YouTube no reconoce la página', mudo: 'YouTube no contesta: la tele no llega a él, o su navegador es demasiado antiguo', parado: 'YouTube contesta, pero el vídeo no arranca: suele ser el bloqueo del sonido automático o un anuncio', sc: 'SoundCloud no deja poner esa canción' };
+  function device(ua) { return /Web0S|webOS/i.test(ua) ? 'Tele LG' : /Tizen/i.test(ua) ? 'Tele Samsung' : /TVPartyTele/.test(ua) ? 'App de Android TV' : /CrKey/.test(ua) ? 'Chromecast' : /AFT/.test(ua) ? 'Fire TV' : /Android/.test(ua) ? 'Android' : /iPad|iPhone/.test(ua) ? 'iPhone o iPad' : /Macintosh/.test(ua) ? 'Mac' : /Windows/.test(ua) ? 'Windows' : 'Navegador'; }
+  function reels() {
+    var l = S.films, x = l[0], src = h('select', { id: 'src', onchange: function () { run(src, function () { return api('POST', '/fuente', { source: src.value }); }, 'Guardado'); } }, [['yt', 'YouTube, y si no va, SoundCloud'], ['sc', 'SoundCloud, y si no hay, YouTube'], ['no', 'Solo nuestras melodías']].map(function (o) { return h('option', { value: o[0] }, o[1]); })); src.value = S.source;
+    clearTimeout(poll); if (testing && Date.now() < testing) poll = setTimeout(function () { if (S && at === 'musica') api('GET', '').then(function (m) { if (m.films[0] && m.films[0].at > started) testing = 0; S = m; draw(); }).catch(function () {}); }, 2500);
+    return h('section', null, h('h2', null, 'Vídeos en la tele'), labelled('src', 'De dónde sale la música de los juegos', src),
+      testing && Date.now() < testing ? light('off', 'Mira la tele: está probando un vídeo. Tarda hasta medio minuto.') : x ? light(x.ok ? '' : 'bad', (x.ok ? 'YouTube funcionó ' : 'YouTube falló ') + ago(x.at) + ' en ' + device(x.ua) + (x.ok ? '.' : '. ' + (WHY[x.code] || 'Error ' + x.code) + '.')) : light('off', 'Aún no se ha puesto ningún vídeo desde que arrancó el servidor.'),
+      h('button.main', { type: 'button', onclick: function (e) { started = Date.now() - 500; run(e.currentTarget, function () { return api('POST', '/probartele').then(function (m) { testing = Date.now() + 50000; return m; }); }); } }, 'Probar YouTube en la tele'), h('p.help', null, 'Con Sofarra abierto en la tele, en la sala de espera, y el sonido activado con OK. No hace falta ninguna clave de YouTube.'),
+      l.length ? h('details', null, h('summary', null, 'Ver los detalles'), l.map(function (f) { return h('div.rowb', null, h('div', null, h('b', null, (f.ok ? 'Bien' : 'Mal') + ', ' + ago(f.at) + ', sala ' + f.room), h('p', null, device(f.ua) + (f.ok ? '' : ': ' + (WHY[f.code] || f.code))), h('p.help', null, f.log.join(' · ')), h('p.help', null, f.ua))); })) : null);
+  }
+  var testing = 0, started = 0;
+  function nube() {
+    var C = S.cloud, id = field({ id: 'cid', placeholder: 'client_id' }), sec = h('input', { id: 'csec', type: 'password', autocomplete: 'off', placeholder: 'client_secret' }), go = function (m, ok) { return function (b) { run(b, function () { return api('POST', '/nube', m); }, ok); }; };
+    if (C.on) { clearTimeout(poll); poll = setTimeout(function () { if (S && at === 'musica' && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) run(null, function () { return api('GET', ''); }); }, 4000); }
+    return h('section', null, h('h2', null, 'SoundCloud'), h('p', null, 'Busca allí las canciones de la lista de Sofarra y las guarda como repuesto de YouTube. Suenan en el reproductor de SoundCloud. De muchas de las famosas solo hay un adelanto de medio minuto, que para adivinar sobra.'),
+      C.key ? [h('div.up', null, h('i', { style: { width: C.done / C.total * 100 + '%' } })), h('p.gapt', { role: 'status' }, (C.on ? 'Buscando: ' : '') + num(C.done) + ' de ' + num(C.total) + ' miradas, ' + num(C.found) + ' encontradas.'), C.error ? light('bad', C.error) : null, h('div.row.wrap', null, C.on ? h('button', { type: 'button', onclick: function (e) { go({ stop: true })(e.currentTarget); } }, 'Parar') : C.done < C.total ? h('button.main', { type: 'button', onclick: function (e) { go({}, 'Buscando')(e.currentTarget); } }, C.done ? 'Seguir buscando' : 'Buscar las canciones') : null, sure('Quitar SoundCloud', go({ drop: true }, 'Quitado'), '.plain'))]
+        : h('form', form(function (b) { go({ id: id.value, secret: sec.value }, 'Claves comprobadas: buscando')(b); }), h('label', { htmlFor: 'cid' }, 'Claves de tu aplicación de SoundCloud'), h('div.row.stack', null, id, sec, h('button.main', { type: 'submit' }, 'Guardar y buscar')), h('p.help', null, 'Se sacan en soundcloud.com/you/apps, creando una aplicación. Puede que SoundCloud te pida una cuenta de pago para darlas. Se quedan en tu servidor.')));
+  }
+
+  // ---------- canciones de fondo ----------
+  var hearing = null, sample = new Audio(), openAt = null; sample.onended = function () { hearing = null; if (at === 'ambiente') draw(); };
+  function listen(x) { var same = hearing === x; hearing = same ? null : x; sample.pause(); SFX.unlock(); SFX.music(null); if (!same) { if (x[0] === 't') SFX.music(x.slice(2)); else { var f = S.ambient.filter(function (a) { return 'f:' + a.name === x; })[0]; sample.src = f.url; sample.volume = 0.6; sample.play().catch(function () { hearing = null; TP.toast('Ese archivo no se puede escuchar aquí'); draw(); }); } } draw(); }
+  function hush() { if (hearing) { hearing = null; sample.pause(); SFX.music(null); } }
+  function ambiente() {
+    var bar = h('i'), pick = h('input', { type: 'file', accept: '.mp3,.m4a,.ogg,.wav', multiple: true, hidden: true, onchange: function () { send(pick.files, bar, add, 'ambiente'); } }), add = h('button.main', { type: 'button', onclick: function () { pick.click(); } }, 'Subir canciones');
+    function label(x) { return x[0] === 't' ? S.house[x.slice(2)] || x : x.slice(2).replace(/\.\w+$/, ''); }
+    function ear(x) { return h('button', { type: 'button', 'aria-label': (hearing === x ? 'Parar ' : 'Escuchar ') + label(x), onclick: function () { listen(x); } }, hearing === x ? 'Parar' : 'Escuchar'); }
+    function put(place, m, b, ok) { run(b, function () { return api('POST', '/ambiente', Object.assign({ place: place }, m)); }, ok); }
+    /** Un momento: qué suena ahora y, abierto, la lista para marcar una o varias. */
+    function row(place, name, help) {
+      var c = S.score[place], l = c && c.list || [], v = c && c.vol || 1, open = openAt === place, now = !c ? 'La de siempre' : c.off ? 'En silencio' : l.map(label).join(', ');
+      var all = Object.keys(S.house).map(function (k) { return 't:' + k; }), mine = S.ambient.map(function (f) { return 'f:' + f.name; }), tick = function (x) { return h('li', null, h('label.check', null, h('input', { type: 'checkbox', checked: l.indexOf(x) >= 0, onchange: function (e) { var n = l.filter(function (y) { return y !== x; }); if (e.target.checked) n.push(x); put(place, { list: n, vol: v }, e.target); } }), h('span', null, label(x))), ear(x)); };
+      return h('div.amb' + (open ? '.open' : ''), null, h('div.rowb', null, h('div', null, h('b', null, name), help ? h('p', null, help) : null, h('p.help', null, now)), h('button', { type: 'button', 'aria-expanded': String(open), onclick: function () { openAt = open ? null : place; draw(); } }, open ? 'Cerrar' : 'Cambiar')),
+        open ? h('div.ambx', null, h('div.row.wrap', null, h('button' + (!c ? '.main' : ''), { type: 'button', onclick: function (e) { put(place, {}, e.currentTarget, 'Vuelve la de siempre'); } }, 'La de siempre'), h('button' + (c && c.off ? '.main' : ''), { type: 'button', onclick: function (e) { put(place, { off: true }, e.currentTarget, 'Sin música'); } }, 'En silencio')),
+          h('h3', null, 'Tus canciones'), mine.length ? h('ul.list', null, mine.map(tick)) : h('p.help', null, 'Sube alguna arriba y aparecerá aquí.'), h('h3', null, 'De la casa'), h('ul.list', null, all.map(tick)), h('p.help', null, 'Si marcas varias, se van turnando.'),
+          l.some(function (x) { return x[0] === 'f'; }) ? [h('label', { htmlFor: 'vol' }, 'Volumen de las tuyas'), h('input', { id: 'vol', type: 'range', min: 0.2, max: 1.5, step: 0.1, value: v, onchange: function (e) { put(place, { list: l, vol: Number(e.target.value) }, e.target, 'Guardado'); } })] : null) : null);
+    }
+    var games = S.games.filter(function (g) { return S.deaf.indexOf(g.id) < 0; }).map(function (g) { return { title: g.name, id: g.id, on: S.score['g:' + g.id] ? 0 : 1 }; }).sort(function (a, b) { return a.on - b.on || a.title.localeCompare(b.title, 'es'); });
+    return [h('section', null, h('h2', null, 'Tus canciones'), h('p', null, 'Súbelas una vez y úsalas donde quieras. En MP3, M4A, OGG o WAV.'), pick, add, h('div.up', { hidden: true }, bar),
+      S.ambient.length ? h('ul.list', null, S.ambient.map(function (f) { return h('li', null, h('span', null, f.name), h('div.row', null, ear('f:' + f.name), sure('Quitar', function (b) { hush(); run(b, function () { return api('DELETE', '/ambiente?nombre=' + encodeURIComponent(f.name)); }, 'Quitada'); }))); })) : h('p.help', null, 'Todavía no hay ninguna.'), h('p.help', null, 'Sofarra es un negocio: sube solo música que tengas permiso para usar.')),
+      h('section', null, h('h2', null, 'Qué suena en cada momento'), h('p', null, 'El cambio llega a las teles al instante.'), Object.keys(S.places).map(function (k) { return row(k, S.places[k][0], S.places[k][1]); })),
+      h('section', null, h('h2', null, 'Juego por juego'), h('p', null, 'Cada uno trae su canción. La que pongas aquí manda sobre la de «Todos los juegos».'), TP.sift(games, function (g) { return h('li.ambg', null, row('g:' + g.id, g.title)); }, 'list wide'), h('p.help', null, 'Faltan los de Música, «Las doce uvas» y los que van de contar o recordar: en esos hay que oír otra cosa.'))];
   }
 
   // ---------- piezas ----------
@@ -296,7 +341,7 @@
       h('form', form(function (b) { run(b, function () { return api('POST', '/clave', { old: old.value, pass: pass.value }).then(function () { old.value = pass.value = ''; }); }, 'Contraseña cambiada'); }), h('label', { htmlFor: 'old' }, 'La de ahora'), old, h('label', { htmlFor: 'new' }, 'La nueva'), pass, h('p.help', null, 'Ocho caracteres como mínimo.'), h('p', { style: { marginTop: '18px' } }, h('button.main', { type: 'submit' }, 'Cambiar contraseña'))));
   }
 
-  var PAGES = [['resumen', 'Resumen', resumen], ['salas', 'Salas', salas], ['ventas', 'Ventas', ventas], ['planes', 'Planes y precios', planes], ['web', 'Página web', web], ['blog', 'Blog', press], ['juegos', 'Juegos', juegos], ['contenido', 'Contenido', contenido], ['musica', 'Música', music], ['presentador', 'Presentador', speaker], ['sistema', 'Sistema', sistema]];
+  var PAGES = [['resumen', 'Resumen', resumen], ['salas', 'Salas', salas], ['ventas', 'Ventas', ventas], ['planes', 'Planes y precios', planes], ['web', 'Página web', web], ['blog', 'Blog', press], ['juegos', 'Juegos', juegos], ['contenido', 'Contenido', contenido], ['musica', 'Música', function () { return [reels(), music(), nube()]; }], ['ambiente', 'Canciones de fondo', ambiente], ['presentador', 'Presentador', speaker], ['sistema', 'Sistema', sistema]];
   function draw() {
     if (!S) return; clearTimeout(poll); var id = location.hash.slice(1), P = PAGES.filter(function (x) { return x[0] === id; })[0] || PAGES[0], same = at === P[0], y = same ? window.scrollY : 0, box = document.querySelector('.list.tall'), inner = same && box ? box.scrollTop : 0; at = P[0]; document.title = P[1] + ' · Sofarra'; document.body.className = 'dentro';
     fill(nav, h('a', { href: '/', target: '_blank' }, 'Ver la web'), h('a', { href: '/tv', target: '_blank' }, 'Abrir la tele'), h('a', { href: '#', onclick: function (e) { e.preventDefault(); api('POST', '/salir', {}).then(function () { S = null; enter(false); }); } }, 'Salir'));

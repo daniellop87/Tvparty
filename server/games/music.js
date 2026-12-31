@@ -1,21 +1,34 @@
 import { MELODIES, HUM, HUM_KIDS, HITS } from '../content/music.js';
 import { RECORDINGS } from '../content/recordings.js';
-import { mine, clips } from '../songs.js';
+import { mine, clips, cloudList } from '../songs.js';
 import { shuffle, sample, int, down } from '../stage.js';
 import { guessing } from './wordplay.js';
 
 /** ¿Falla este vídeo en esta casa? */
 export const broken = (g, s) => !!s.id && (g.room.dud.has(s.id) || down(g.room, s.id));
 /** La lista de serie y la vuestra, sin los vídeos que hayan fallado en esta casa. */
-export const films = (g, ok) => clips().filter((v) => ok(v) && !broken(g, v));
+export const films = (g, ok) => {
+  const from = g.room.hub?.settings?.data.source || 'yt', good = (v) => ok(v) && !broken(g, v), yt = (v) => !v.id.startsWith('sc:'); if (from === 'no') return [];
+  const l = clips().filter((v) => good(v) && (from !== 'sc' || !yt(v))), sc = () => cloudList().filter(good);
+  if (from === 'sc') { const c = [...l, ...sc()]; return c.length >= 8 ? c : clips().filter(good); }
+  return l.some(yt) ? l : [...l, ...sc()]; // sin YouTube, lo mismo pero de SoundCloud
+};
 export const loud = (g) => !!(g.room.audible && g.room.opts.sound > 0);
 const forAll = (g) => (v) => !g.kids || v.kids !== false;
-/** La primera vez, y cada vez que YouTube falla, se prueba con un vídeo a la vista. Si no arranca ninguno, el juego sigue con sus melodías. */
+/**
+ * La primera vez, y cada vez que YouTube falla, se prueba con un vídeo a la vista. La tele dice si arranca, pero quien
+ * mejor lo sabe es quien la está mirando: si alguien contesta que ya suena, no se le discute.
+ */
 export async function tune(g) {
-  const room = g.room; if (!loud(g) || room.heard || down(room, 'yt')) return; const l = shuffle(films(g, (v) => !v.id.startsWith('sc:') && forAll(g)(v))).slice(0, 2); if (!l.length) return;
-  g.pads({ type: 'wait', title: 'Buscando la música', sub: 'Mira la tele', art: 'song' });
-  for (const s of l) { room.rolling = null; g.tv({ type: 'tuning', hush: true, track: { id: s.id, at: s.at || 40, title: s.title }, title: s.title }); await g.wait(10000, { hz: 10, tick: () => room.rolling === s.id || broken(g, s) }); if (room.rolling === s.id) return; if (!room.dud.has(s.id)) room.flop(s.id); }
-  if (room.heard) return; room.mute(); await g.show({ type: 'big', art: 'song', title: 'YouTube no contesta', sub: 'Hoy ponemos la música nosotros' }, 3500, { type: 'wait', title: 'Sin vídeos por ahora', sub: 'Suenan nuestras melodías', art: 'song' });
+  const room = g.room; if (!loud(g) || room.heard || down(room, 'yt')) return; const l = shuffle(films(g, (v) => !v.id.startsWith('sc:') && forAll(g)(v))).slice(0, 3); if (!l.length) return;
+  const pad = { type: 'choice', title: '¿Se ve y se oye el vídeo?', options: [{ id: 'A', mark: 1, label: 'Sí, ya suena' }, { id: 'B', mark: 2, label: 'No, prueba otro' }, { id: 'C', mark: 0, label: 'Seguir sin vídeos' }] };
+  for (const s of l) {
+    let said = null; room.rolling = null; g.pads(pad); g.tv({ type: 'tuning', hush: true, track: { id: s.id, at: s.at || 40, title: s.title }, title: s.title });
+    await g.wait(30000, { hz: 10, input: (p, v) => { if ('ABC'.includes(v)) said = v; }, tick: () => said || room.rolling === s.id || broken(g, s) });
+    if (said === 'A') { room.heard = room.trust = true; room.flops = []; return; } if (room.rolling === s.id) return; if (said === 'C') break;
+    if (!room.dud.has(s.id)) room.flop(s.id); if (room.mutes) break; // no contesta por ninguna puerta: insistir es perder el tiempo
+  }
+  if (room.heard) return; room.mute(); const sc = films(g, forAll(g)).length >= 8; await g.show({ type: 'big', art: 'song', title: 'YouTube no contesta', sub: sc ? 'Hoy la música viene de SoundCloud' : 'Hoy ponemos la música nosotros' }, 3500, { type: 'wait', title: 'Sin vídeos por ahora', sub: sc ? 'Suena SoundCloud' : 'Suenan nuestras melodías', art: 'song' });
 }
 export const by = (g, id) => g.players.find((p) => p.id === id);
 /** De una baraja, lo que aún no ha sonado hoy; cuando se acaba, vuelta a empezar. */

@@ -368,6 +368,34 @@ test('con YouTube, todas las rondas llevan vídeo; sin él, se nota enseguida y 
     for (const p of ps) p.play?.(40); const g = new Stage(R, def, R.opts); R.stage = g; await def.run(g).catch((e) => { if (!/abort/i.test(String(e))) throw e; }); return { seen, R, g };
   };
   const a = await play(song, true); assert.ok(a.seen.length > 4); assert.ok(a.seen.every((x) => x[1] === 'video'), JSON.stringify(a.seen)); assert.equal(a.R.heard, true); await tune(a.g); assert.equal(a.seen.filter((x) => x[0] === 'tuning').length, 1);
-  const b = await play(song, false); assert.deepEqual(b.seen.filter((x) => x[0] === 'tuning').length, 2); assert.ok(b.seen.filter((x) => x[0] === 'listen').length >= 4 && b.seen.filter((x) => x[0] === 'listen').every((x) => x[1] === 'melodia')); assert.equal(films(b.g, () => true).length, 0); assert.equal(b.R.dud.size, 0, 'los vídeos no tienen la culpa'); b.R.deaf = 0; assert.ok(films(b.g, () => true).length > 1400);
+  const b = await play(song, false); assert.deepEqual(b.seen.filter((x) => x[0] === 'tuning').length, 3); assert.ok(b.seen.filter((x) => x[0] === 'listen').length >= 4 && b.seen.filter((x) => x[0] === 'listen').every((x) => x[1] === 'melodia')); assert.equal(films(b.g, () => true).length, 0); assert.equal(b.R.dud.size, 0, 'los vídeos no tienen la culpa'); b.R.deaf = 0; assert.ok(films(b.g, () => true).length > 1400);
   const c = await play(chairs, false); assert.ok(c.seen.some((x) => x[0] === 'chairs' && x[1] === 'melodia'));
+});
+
+test('un vídeo que no se deja se aparta sin culpar a YouTube, y las teles cuentan qué ha pasado', async () => {
+  const { s, tv } = await room(1), R = s.hub.rooms.values().next().value;
+  for (const id of ['a1', 'a2', 'a3', 'a4']) R.flop(id, 150); assert.equal(R.deaf, 0); assert.equal(R.dud.size, 4);
+  tv.send({ t: 'dud', id: 'zz', code: 'mudo', ua: 'Web0S\u0007', log: ['0.0 abre', { x: 1 }] }); await new Promise((ok) => { setTimeout(ok, 80); });
+  const f = s.hub.films[0]; assert.deepEqual([f.ok, f.code, f.ua, f.log.length], [false, 'mudo', 'Web0S ', 2]); assert.ok(R.mutes); R.flop('b1', 'mudo'); R.flop('b2', 'mudo'); assert.ok(R.deaf > Date.now());
+});
+
+test('SoundCloud: escoge la grabación buena, sigue donde iba y solo entra cuando YouTube falla', async () => {
+  const fs = await import('node:fs'), os = await import('node:os'), path = await import('node:path'), http = await import('node:http'), { Cloud, choose } = await import('../server/soundcloud.js'), { cloudList } = await import('../server/songs.js');
+  const t = (title, user, x) => ({ kind: 'track', title, user: { username: user }, permalink_url: `https://soundcloud.com/${user.toLowerCase().replace(/\W/g, '-')}/${title.toLowerCase().replace(/\W+/g, '-')}`, access: 'playable', sharing: 'public', embeddable_by: 'all', duration: 2e5, playback_count: 5, ...x });
+  const l = [t('Hello (Remix)', 'DJ Paco', { playback_count: 1e9 }), t('Hello', 'Otra Gente', { playback_count: 1e8 }), t('Hello', 'Adele', { access: 'preview' }), t('Adele - Hello', 'subidas', { access: 'blocked' })];
+  assert.equal(choose('Hello, de Adele', l), l[2]); assert.equal(choose('Goodbye, de Adele', l), null); assert.equal(choose('Hello, de Adele', [t('Hello', 'Adele', { permalink_url: 'javascript:alert(1)' })]), null);
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'nube-')); let asks = 0, stop = 0; const srv = http.createServer((q, r) => { if (q.url === '/oauth/token') return r.writeHead(q.headers.authorization.startsWith('Basic ') ? 200 : 401).end('{"access_token":"x","expires_in":3600}'); asks++; if (stop && asks > stop) return r.writeHead(429).end(); r.end(JSON.stringify(/Adele/.test(q.url) ? l : [])); }); await new Promise((ok) => { srv.listen(0, ok); });
+  const base = `http://127.0.0.1:${srv.address().port}`, songs = [{ id: 'aaaaaaaaaaa', title: 'Hello, de Adele', year: 2015, kids: false }, { id: 'bbbbbbbbbbb', title: 'Nada, de Nadie' }, { id: 'ccccccccccc', title: 'Hello, de Adele' }], c = new Cloud({ data: { cloud: { id: 'i', secret: 's' } } }, { dir, songs, api: base, auth: base, gap: 1 });
+  try {
+    stop = 2; await c.run(); assert.match(c.status.error, /mañana/); assert.equal(c.status.done, 2); stop = 0; asks = 0; await c.run(); assert.equal(asks, 1); assert.deepEqual([c.status.done, c.status.found, c.on], [3, 2, false]);
+    assert.deepEqual(cloudList(dir)[0], { id: 'sc:adele/hello', title: 'Hello, de Adele', year: 2015, at: 0, kids: false });
+  } finally { srv.close(); fs.rmSync(dir, { recursive: true }); }
+});
+
+test('la música de fondo: cada momento, la suya, y lo que se borra deja de sonar', async () => {
+  const fs = await import('node:fs'), os = await import('node:os'), path = await import('node:path'), { check, files, score } = await import('../server/score.js'), { GAMES } = await import('../server/games/index.js');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'amb-')); fs.writeFileSync(path.join(dir, 'Mi fiesta.mp3'), 'x'); fs.writeFileSync(path.join(dir, 'nota.txt'), 'x'); const c = (p, m) => check(p, m, GAMES, dir);
+  assert.equal(files(dir).length, 1); assert.deepEqual(c('lobby', { list: ['f:Mi fiesta.mp3', 't:gala', 'f:../x.mp3', 't:nada'], vol: 9 }), { value: { list: ['f:Mi fiesta.mp3', 't:gala'], vol: 1.5 } }); assert.deepEqual(c('gala', {}), { value: null }); assert.ok(c('nada', {}).error); assert.ok(c('g:song', { off: true }).error); assert.deepEqual(c(`g:${GAMES.find((g) => g.tag === 'Palabras').id}`, { off: true }).value, { off: true });
+  const conf = { lobby: { list: ['f:Mi fiesta.mp3', 't:gala'] }, final: { off: true } }, s = score(conf, dir); assert.match(s.lobby.l[0].u, /^\/canciones\/amb[\w-]+\.mp3$/); assert.deepEqual([s.lobby.l[1], s.final], [{ t: 'gala' }, { off: 1 }]);
+  fs.unlinkSync(path.join(dir, 'Mi fiesta.mp3')); assert.deepEqual(score(conf, dir).lobby.l, [{ t: 'gala' }]); fs.rmSync(dir, { recursive: true });
 });

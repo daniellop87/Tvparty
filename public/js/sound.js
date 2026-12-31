@@ -98,16 +98,16 @@
     if (next < ctx.currentTime - 0.3) next = ctx.currentTime + 0.05;
     while (next < ctx.currentTime + 0.28) { var S = tuneOf(song), len = 15 / (S.bpm * hurry); beat(S, step, next + (step % 2 ? S.swing * len : 0), len); if (onbeat && step % 4 === 0) setTimeout(onbeat, Math.max(0, (next - ctx.currentTime) * 1000), step / 4); next += len; step++; }
   }
-  var calm = false, tape = null, faded = [], onbeat = null;
+  var alt = null, calm = false, tape = null, faded = [], onbeat = null;
   function fade(a) { faded.push(a); var iv = setInterval(function () { a.volume = Math.max(0, a.volume - 0.06); if (a.volume <= 0) { clearInterval(iv); a.pause(); a.removeAttribute('src'); faded.splice(faded.indexOf(a), 1); } }, 40); }
-  function tapeVol() { return Math.min(1, (want ? tuneOf(want).vol : 0.4) * 0.9) * (talking ? 0.3 : 1); }
+  function tapeVol() { return Math.min(1, alt ? 0.42 * alt.v * (calm ? 0.6 : 1) : (want ? tuneOf(want).vol : 0.4) * 0.9) * (talking ? 0.3 : 1); }
   function level() { if (!ctx) return; var v = song ? tuneOf(song).vol * (talking ? 0.3 : 1) : 0; bus.gain.cancelScheduledValues(ctx.currentTime); bus.gain.setTargetAtTime(v, ctx.currentTime, song ? 0.08 : 0.12); if (tape) tape.volume = tapeVol(); if (floor) floor.gain.setTargetAtTime(talking ? 0.25 : 0.9, ctx.currentTime, 0.08); if (disc) disc.volume = talking ? 0.3 : 0.9; }
   /** Pone la canción que toca. Llamarla de nuevo con la misma no la reinicia. */
   function tune() {
     if (!ctx || ctx.state !== 'running') return;
-    var n = on && musicOn ? want : null, file = n && clips.music && clips.music[n];
+    var n = on && musicOn ? want : null, file = n && (alt ? alt.u : clips.music && clips.music[n] && '/audio/' + clips.music[n]);
     if (tape && (!file || tape.id !== n)) { fade(tape); tape = null; }
-    if (file) { song = null; if (!tape) { var a = tape = new Audio('/audio/' + file); a.id = n; a.loop = true; a.volume = tapeVol(); a.onerror = function () { delete clips.music[n]; if (tape === a) tape = null; tune(); }; var p = a.play(); if (p && p.catch) p.catch(function () {}); } if (tape) tape.playbackRate = hurry; return level(); }
+    if (file) { song = null; if (!tape) { var a = tape = new Audio(file); a.id = n; a.loop = !(alt && alt.next); a.onended = function () { if (tape === a && alt && alt.next) alt.next(); }; a.volume = tapeVol(); a.onerror = function () { if (tape !== a) return; tape = null; if (alt) { var bad = alt; alt = null; want = null; if (bad.fail) bad.fail(); } else delete clips.music[n]; tune(); }; var p = a.play(); if (p && p.catch) p.catch(function () {}); } if (tape) tape.playbackRate = hurry; return level(); }
     if (song !== n) { song = n; step = 0; next = ctx.currentTime + 0.12; }
     if (n && !timer) timer = setInterval(pump, 90); if (!n && timer) { clearInterval(timer); timer = null; }
     level();
@@ -214,9 +214,9 @@
     loud: function () { return on; }, unlock: unlock, ready: function () { return !!ctx && ctx.state === 'running'; },
     /** 0 nada, 1 sin música, 2 todo. */
     level: function (n) { on = n > 0; musicOn = n > 1; if (!on) { hush(); stopSong(); } tune(); },
-    music: function (n) { if (want !== n) { want = n; hurry = 1; calm = false; } tune(); },
+    music: function (n, a) { if (want !== n) { want = n; alt = a || null; hurry = 1; calm = false; } tune(); },
     /** Respiro: calla la melodía y los golpes, y deja bajo y acordes. La canción sigue contando por debajo. */
-    calm: function (x) { calm = !!x; },
+    calm: function (x) { if (calm !== !!x) { calm = !!x; if (tape) level(); } },
     hurry: function (x) { if (hurry !== x) { hurry = x; if (tape) tape.playbackRate = x; } },
     sing: sing, beats: beats, stopSong: stopSong, speak: speak, hush: hush, flush: function () { line = []; }, talking: function () { return talking; },
     playing: function () { return tape ? 'tape:' + tape.id : song; },

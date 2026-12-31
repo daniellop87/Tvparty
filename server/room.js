@@ -4,6 +4,7 @@ import path from 'node:path';
 import { AUDIO_DIR } from './audio.js';
 import { Host } from './host.js';
 import { Brake } from './settings.js';
+import { score } from './score.js';
 import { addClip, clips, dropClip } from './songs.js';
 import { randomBytes, randomInt } from 'node:crypto';
 import { GAMES, byId, NEW, EASY, SEASONAL } from './games/index.js';
@@ -41,6 +42,15 @@ export class Hub {
   }
 
   record(k, r) { this.records.set(k, r); if (this.shelf) fs.promises.mkdir(AUDIO_DIR, { recursive: true }).then(() => fs.promises.writeFile(this.shelf, JSON.stringify(Object.fromEntries(this.records)))).catch(() => {}); }
+
+  // ---------- vídeos y música ----------
+  /** Lo último que han contado las teles de YouTube: con esto se sabe por qué no va sin estar delante. */
+  film(room, m, ok) {
+    const txt = (x, n) => String(x ?? '').replace(/[^\P{C}]/gu, ' ').slice(0, n), l = this.films ||= [];
+    l.unshift({ at: Date.now(), room: room.code, ok, id: txt(m.id, 60), code: ['number', 'string'].includes(typeof m.code) ? m.code : null, ua: txt(m.ua, 220), log: Array.isArray(m.log) ? m.log.slice(-30).map((x) => txt(x, 90)) : [] }); l.length = Math.min(l.length, 25); room.testing = false;
+  }
+  get score() { return score(this.settings?.data.score); }
+  rescore() { const m = { t: 'score', score: this.score }; for (const r of this.rooms.values()) r.tv?.send(m); }
 
   // ---------- perfiles ----------
   /** Quienes están jugando ahora con esa clave, en cualquier sala. */
@@ -158,7 +168,7 @@ class Room {
     if (this.tv && this.tv !== conn) { this.tv.room = null; this.tv.send({ t: 'replaced' }); }
     this.audible = false; this.tv = conn; conn.room = this; conn.tv = true;
     const info = conn.joinInfo(this.code);
-    conn.send({ t: 'hello', token: this.tvToken, code: this.code, games: this.catalog, max: MAX_PLAYERS, ...info });
+    conn.send({ t: 'hello', token: this.tvToken, code: this.code, games: this.catalog, max: MAX_PLAYERS, score: this.hub.score, ...info });
     this.sync();
     if (this.tvView) conn.send({ t: 'view', v: pack(this.tvView) });
   }
@@ -228,8 +238,9 @@ class Room {
   // ---------- mensajes ----------
   message(conn, m) {
     const p = conn.player;
-    if (m.t === 'dud' && conn.tv) { if (typeof m.id === 'string') this.flop(m.id.slice(0, 200)); return; }
-    if (m.t === 'roll' && conn.tv) { if (typeof m.id === 'string') { this.rolling = m.id.slice(0, 200); this.flops = []; if (!this.rolling.startsWith('sc:')) { this.heard = true; this.deaf = 0; } } return; } // el vídeo ya suena
+    if (m.t === 'dud' && conn.tv) { if (typeof m.id === 'string') { this.hub.film(this, m, false); this.flop(m.id.slice(0, 200), m.code); } return; }
+    if (m.t === 'stuck' && conn.tv) { this.hub.film(this, m, false); return; }
+    if (m.t === 'roll' && conn.tv) { if (typeof m.id === 'string') { if (!this.heard || this.testing) this.hub.film(this, m, true); this.rolling = m.id.slice(0, 200); this.flops = []; if (!this.rolling.startsWith('sc:')) { this.heard = true; this.deaf = 0; } } return; } // el vídeo ya suena
     if (m.t === 'audio' && conn.tv) { this.audible = true; for (const p of this.players) this.host.learn(p); if (this.phase === 'lobby') { if (!this.players.length) this.host.say('hello'); this.greet(); } return; }
     if (m.t === 'in' && p) return this.stage?.input(p, m.v, m.a);
     if (m.t === 'throw' && p) return this.throwAt(p, m);
@@ -321,8 +332,9 @@ class Room {
   doubled(p, n) { p.conn?.send({ t: 'hit', k: 'double', role: 'won', n, text: '¡Cobras el doble!' }); this.host.say('doubled', { a: p.name }); this.tv?.send({ t: 'item', k: 'doubled', from: p.id, n, hits: [], text: `¡Doble! ${n} puntos para ${p.name}` }); }
 
   /** Un vídeo que no sale. Tres seguidos no son culpa de los vídeos: diez minutos sin YouTube, y a tocar con lo nuestro. */
-  flop(id) { if (this.dud.has(id)) return; if (this.dud.size < 500) this.dud.add(id); if (id.startsWith('sc:')) return; this.flops.push(id); if (this.flops.length > 2) this.mute(); }
-  mute() { for (const id of this.flops) this.dud.delete(id); this.flops = []; this.heard = false; this.deaf = Date.now() + 6e5; }
+  /** Un vídeo que se queja de sí mismo se aparta y ya está. Si es YouTube quien no contesta, a la tercera se le deja en paz un rato. */
+  flop(id, code) { if (this.dud.has(id)) return; if (this.dud.size < 500) this.dud.add(id); if (id.startsWith('sc:')) return; if ([2, 100, 101, 150].includes(code) && (this.shy = (this.shy || 0) + 1) < 8) return; this.mutes = code === 'mudo'; this.flops.push(id); if (this.flops.length > 2) this.mute(); }
+  mute() { this.trust = false; this.mutes = false; this.shy = 0; for (const id of this.flops) this.dud.delete(id); this.flops = []; this.heard = false; this.deaf = Date.now() + 6e5; }
 
   /** Lista de vídeos y canciones de YouTube y SoundCloud, desde el móvil de quien manda. */
   async clips(p, m) {

@@ -98,7 +98,7 @@
 
   S.freeze = function (v, root) {
     var state = v.s, d = v.d, e = v.ids.map(function () { return 0; }), l = v.l.slice(), C = cells(v.ids.length, 1.2), fx = K.sparks(), flash = 0, beat = 0, seen = {}, COL = ['#FF5D7A', '#FFC91F', '#4FC3A1', '#4F9DFF', '#A583FF'];
-    var tune = function () { if (v.count) return; if (state === 'stop') SFX.music(null); else if (state === 'dance') SFX.music('freeze'); };
+    var tune = function () { if (v.count) return; if (state === 'stop') TV.air([], null); else if (state === 'dance') TV.air(['g:freeze', 'games'], 'freeze'); };
     var b = K.board(root, 160, 80, function (c, dt, now) {
       var stop = state === 'stop'; flash = Math.max(0, flash - dt * 2); beat += stop ? 0 : dt * 2; for (var i = 0; i < 16; i++) for (var j = 0; j < 8; j++) { c.fillStyle = COL[(i * 3 + j * 5 + Math.floor(beat)) % 5]; c.globalAlpha = stop ? 0.12 : 0.32; c.fillRect(i * 10 + 0.3, j * 10 + 0.3, 9.4, 9.4); } c.globalAlpha = 1; if (stop) { c.fillStyle = 'rgba(190,227,255,.55)'; c.fillRect(0, 0, 160, 80); }
       v.ids.forEach(function (id, k) {

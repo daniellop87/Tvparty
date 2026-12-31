@@ -10,6 +10,7 @@ export const SONGS_DIR = process.env.SONGS_DIR || path.join(path.dirname(fileURL
 export const TYPES = { '.mp3': 'audio/mpeg', '.m4a': 'audio/mp4', '.ogg': 'audio/ogg', '.wav': 'audio/wav' };
 const files = new Map(), MAX = 2000;
 
+export const expose = (id, file) => files.set(id, file);
 /** El nombre del archivo es la respuesta; la dirección que ve la tele no la revela. */
 export function mine(dir = SONGS_DIR) {
   let names = []; try { names = fs.readdirSync(dir); } catch { return []; }
@@ -43,6 +44,8 @@ export function setStock({ on, back }, dir = SONGS_DIR) {
 }
 /** Todo lo que puede sonar: lo vuestro y lo de serie. Si algo está en las dos, manda lo vuestro. */
 export function clips(dir = SONGS_DIR) { const mine = own(dir), has = new Set(mine.map((c) => c.id)), s = stock(dir); return s.on ? [...mine, ...s.list.filter((c) => !has.has(c.id))] : mine; }
+/** Lo que se ha encontrado en SoundCloud con su API. */
+export const cloudList = (dir = SONGS_DIR) => { try { return fs.readFileSync(path.join(dir, 'soundcloud.txt'), 'utf8').split(/\r?\n/).map(clip).filter((c) => c?.id.startsWith('sc:')); } catch { return []; } };
 /** Pregunta a YouTube o a SoundCloud el título y si se deja insertar. Sin conexión, devuelve lo que se pueda. */
 export async function lookup(id, base) {
   const sc = id.startsWith('sc:'), who = sc ? 'SoundCloud' : 'YouTube'; base ||= sc ? 'https://soundcloud.com' : 'https://www.youtube.com';

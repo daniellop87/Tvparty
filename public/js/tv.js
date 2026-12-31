@@ -40,12 +40,14 @@
     message: function (m) {
       if (m.t === 'pin') askPin(m.bad);
       else if (m.t === 'games') { if (info) info.games = m.games; }
-      else if (m.t === 'hello') { info = m; pin = null; told = false; TP.store.set('tv', m.token); tell(); }
+      else if (m.t === 'hello') { info = m; score = m.score || {}; pin = null; told = false; TP.store.set('tv', m.token); tell(); }
       else if (m.t === 'room') { var was = room; room = m; TP.TEAMS = m.names || ['Sol', 'Luna']; onRoom(was); }
       else if (m.t === 'view') show(m.v);
       else if (m.t === 'rt') { if (m.k === 'done') { done = m.ids; SFX.play('done'); drawBars(); if (current && current.done) current.done(done); } else if (m.k === 'timer') { if (view && top.querySelector('.clock')) { view.timer = m.timer; tick(view, top.querySelector('.clock'), top.querySelector('.line i')); } } else if (current && current.rt) current.rt(m); }
       else if (m.t === 'throw') toss(m);
       else if (m.t === 'item') item(m);
+      else if (m.t === 'score') { score = m.score; var a = airing !== null || last ? last : null; airing = null; if (a) air(a[0], a[1]); }
+      else if (m.t === 'reel') trial(m);
       else if (m.t === 'cheer') showoff(m.id);
       else if (m.t === 'unlock') catwalk(m.news);
       else if (m.t === 'say') hostSays(m);
@@ -173,7 +175,22 @@
   }
   /** «Gana el equipo Sol», «Ganan las chicas» o «Ganan Ana y Leo». */
   function wins(t) { var n = TP.TEAMS[t]; return n === ['Sol', 'Luna'][t] ? 'Gana el equipo ' + n : 'Ganan ' + (n === 'Chicas' ? 'las chicas' : n === 'Chicos' ? 'los chicos' : n); }
-  window.TV = { wins: wins, dud: function (id) { link.send({ t: 'dud', id: id }); }, roll: function (id) { link.send({ t: 'roll', id: id }); }, P: P, game: game, flood: flood,
+  // ---------- la música elegida en Administración ----------
+  var score = {}, turns = {}, airing = null, last = null;
+  /** Pone lo elegido para el primer momento que tenga algo; si no hay nada, la canción de siempre. Con varias, van por turnos. */
+  function air(places, usual, skip) {
+    last = [places, usual];
+    var k = places.filter(function (p) { return score[p]; })[0], s = k && score[k]; if (!s) { airing = null; return SFX.music(usual); } if (s.off) { airing = k; return SFX.music(null); }
+    if (airing === k && !skip) return; if (skip > s.l.length) { airing = null; return SFX.music(usual); }
+    airing = k; var i = turns[k] = turns[k] == null ? 0 : (turns[k] + 1) % s.l.length, x = s.l[i], again = function () { air(places, usual, 1); }; if (x.t) return SFX.music(x.t);
+    SFX.music(k + ':' + i + ':' + (turns.n = (turns.n || 0) + 1), { u: x.u, v: s.v, next: s.l.length > 1 ? again : null, fail: function () { air(places, usual, (skip || 1) + 1); } });
+  }
+  /** Prueba de YouTube pedida desde Administración: un vídeo a la vista y, al lado, lo que va contestando. */
+  function trial(m) {
+    var d = KIT.tube({ id: m.id, at: 40, title: m.title }), log = h('p.by'), head = h('h1', null, 'Probando YouTube'), box = h('div.trial', null, h('div.onair', null, d.el, h('div.side3', null, h('p.kicker', null, 'Prueba de vídeo'), head, log))), t0 = Date.now(), seen = 0; SFX.music(null); document.body.appendChild(box);
+    var iv = setInterval(function () { var l = d.log(); log.textContent = l.slice(-3).join(' · '); if (d.going() && !seen) { seen = Date.now(); head.textContent = '¡Funciona!'; } if (seen ? Date.now() - seen > 12000 : Date.now() - t0 > 36000 || d.over()) { if (!seen && !d.over()) TV.dud(m.id, 'parado', l); clearInterval(iv); head.textContent = seen ? head.textContent : 'No ha podido ser'; setTimeout(function () { d.stop(); document.body.removeChild(box); if (last) { airing = null; air(last[0], last[1]); } }, seen ? 0 : 4000); } }, 300);
+  }
+  window.TV = { air: air, wins: wins, dud: function (id, code, log) { link.send({ t: 'dud', id: id, code: code, log: log, ua: navigator.userAgent }); }, stuck: function (id, log) { link.send({ t: 'stuck', id: id, code: 'parado', log: log, ua: navigator.userAgent }); }, roll: function (id, log) { link.send({ t: 'roll', id: id, log: log, ua: navigator.userAgent }); }, P: P, game: game, flood: flood,
     accent: function () { return view && info ? game(view.game).color : '#FFC91F'; },
     /** El asiento de alguien en la fila de abajo o, si no está, donde se le vea. */
     seat: function (id) { return bars.querySelector('[data-p="' + id + '"]') || spot(id); } };
@@ -187,7 +204,7 @@
   function onRoom(was) {
     var fresh = []; room.players.forEach(function (p) { if (!known[p.id]) { known[p.id] = 1; if (was) { SFX.play('join'); fresh.push(p); } } });
     SFX.level(room.opts.sound); if (was && was.opts.sound !== room.opts.sound) TP.toast(['Sonido apagado', 'Sin música', 'Música y efectos'][room.opts.sound]);
-    setTimeout(mood); if (room.phase === 'lobby') { view = null; if (!was || was.phase !== 'lobby') waits++; SFX.music(['lobby3', 'lobby', 'lobby2'][waits % 3]); SFX.hurry(1); if (was && was.phase !== 'lobby') SFX.hush(); drawLobby(); } else if (was && was.phase === 'lobby') SFX.play('start');
+    setTimeout(mood); if (room.phase === 'lobby') { view = null; if (!was || was.phase !== 'lobby') waits++; TV.air(['lobby'], ['lobby3', 'lobby', 'lobby2'][waits % 3]); SFX.hurry(1); if (was && was.phase !== 'lobby') SFX.hush(); drawLobby(); } else if (was && was.phase === 'lobby') SFX.play('start');
     drawBars();
     fresh.forEach(function (p) { var e = TV.seat(p.id); FX.ring(e, p.color, 12); FX.burst(e, { n: 34, colors: [p.color, '#fff', ART.INK], v: 52 }); });
     if (was && was.phase === 'game' && room.phase === 'game') room.players.forEach(function (p) { var o = was.players.filter(function (x) { return x.id === p.id; })[0], n = o && Number(p.score) - Number(o.score), e = n >= 50 && bars.querySelector('[data-p="' + p.id + '"]'); if (e) { FX.gain(e, n); ART.feel(p.id, n >= 500 ? 'laugh' : 'happy', 2600); } });
@@ -227,7 +244,7 @@
   var SILENT = { stop: 1, memory: 1, grapes: 1 }, MOMENT = { between: 'market', heist: 'market', session: 'ranking', awards: 'gala', final: 'final' }, waits = 0;
   function sound(v) {
     var g = game(v.game), key = MOMENT[v.type] || (v.type !== 'intro' && (g.id in SILENT || g.tag === 'Música') ? null : g.id);
-    SFX.music(key); SFX.hurry(1); SFX.calm(!MOMENT[v.type] && (v.reveal || v.type === 'board')); // al dar la respuesta baja, y vuelve con la siguiente
+    if (v.type in MOMENT) TV.air([v.type === 'between' || v.type === 'heist' ? 'market' : v.type === 'session' ? 'ranking' : v.type === 'awards' ? 'gala' : 'final'], key); else TV.air((v.type === 'intro' ? ['intro'] : v.type === 'board' ? ['board'] : []).concat(g.id in SILENT || g.tag === 'Música' ? [] : ['g:' + g.id, 'games']), key); SFX.hurry(1); SFX.calm(!MOMENT[v.type] && (v.reveal || v.type === 'board')); // al dar la respuesta baja, y vuelve con la siguiente
     if (v.type === 'intro' || briefed || v.type === 'pulse' && v.state === 'play' || v.type === 'listen' && !v.reveal || v.hush && v.track && v.type !== 'bingo') SFX.hush(); briefed = v.type === 'intro'; // cuando hay que escuchar, nadie habla
     if (v.type === 'awards' || v.type === 'final') SFX.flush(); // lo que quedaba por decir ya es viejo
   }

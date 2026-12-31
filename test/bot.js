@@ -51,7 +51,8 @@ export class Bot extends Client {
       if (this.bag?.length && v.type === 'wait' && Math.random() < 0.2) this.send({ t: 'use', k: pick(this.bag).k, to: pick(this.room.players).id });
       const go = (x) => this.send({ t: 'in', v: x, a: v.ask });
       switch (v.type) {
-        case 'choice': go(pick(v.options).id); break;
+        case 'choice': if (v.title === '¿Se ve y se oye el vídeo?') break; // eso lo dice la tele
+          go(pick(v.options).id); break;
         case 'react': go(pick(['ja', 'love', 'wow', 'zz'])); break;
         case 'text': go('respuesta ' + pick(['azul', 'verde', 'roja', this.id])); break;
         case 'number': go(/año/.test(v.title) ? String(1960 + Math.floor(Math.random() * 65)) : String(Math.floor(Math.random() * 100))); break;

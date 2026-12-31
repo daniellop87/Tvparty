@@ -156,7 +156,7 @@ export class Stage {
     const id = filmOf(view), room = this.room; if (!id || !room.tv) { this.tv(view, ms); return true; }
     const bad = () => room.dud.has(id) || down(room, id); if (bad()) return false;
     // Un vídeo lento puede ser un anuncio; dos seguidos ya no.
-    room.rolling = null; this.tv(view); await this.wait(12000, { hz: 10, input, tick: () => room.rolling === id || bad() }); if (!bad() && room.rolling !== id && room.flops.length) room.flop(id); else if (!bad() && room.rolling !== id) room.flops.push(id); if (bad()) return false;
+    room.rolling = null; this.tv(view); if (room.trust) await this.wait(5000, { hz: 10, input, tick: () => room.rolling === id || bad() }); else await this.wait(22000, { hz: 10, input, tick: () => room.rolling === id || bad() }); if (!room.trust) { if (!bad() && room.rolling !== id && room.flops.length) room.flop(id); else if (!bad() && room.rolling !== id) room.flops.push(id); } if (bad()) return false;
     if (ms) { view.timer = room.timer(ms); this.tvRt({ k: 'timer', timer: pack({ timer: view.timer }).timer }); } return true;
   }
 

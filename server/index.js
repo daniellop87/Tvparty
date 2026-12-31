@@ -131,7 +131,7 @@ export function createServer({ speed = 1, voice = null, settings = null, news = 
         'content-type': MIME[path.extname(file)] || 'application/octet-stream',
         'cache-control': file.endsWith('.woff2') ? 'public, max-age=604800' : 'no-cache',
         'x-content-type-options': 'nosniff', ...(file.endsWith('.apk') && { 'content-disposition': `attachment; filename="${path.basename(file)}"` }),
-        'content-security-policy': "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'self' ws: wss:; frame-src https://www.youtube-nocookie.com https://w.soundcloud.com",
+        'content-security-policy': "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'self' ws: wss:; frame-src https://www.youtube.com https://www.youtube-nocookie.com https://w.soundcloud.com",
       });
       res.end(req.method === 'HEAD' ? undefined : data);
     });
