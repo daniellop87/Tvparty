@@ -212,3 +212,5 @@ em.slot.slot.slot { border-radius: 50%; margin: 0; background: none; } .list .pi
 .entry em.free { background: #2FBF71; color: #15151F; } .newacc { background: #FFC91F; border-radius: 18px; padding: 12px 14px; margin: 0; } .ownpass { margin-bottom: 10px; }
 
 .songs h3 { font-size: 17px; margin: 16px 0 8px; } .pills { display: flex; flex-wrap: wrap; gap: 8px; } .pills button { background: var(--veil); border-radius: 16px; padding: 11px 14px; font-weight: 700; font-size: 16px; } .pills small { margin-left: 7px; font-size: 13px; opacity: .75; } .pills .on { background: #15151F; color: #fff; } .pills :disabled { opacity: .4; } .songs .near { margin: 16px 0 12px; } .songs .near.fine { background: none; color: inherit; font-weight: 600; } .info .modeb { margin-bottom: 12px; }
+
+.outs { display: grid; gap: 8px; background: var(--veil); border-radius: 20px; padding: 14px; margin: 2px 0 12px; } .outs p { font-weight: 600; } .outs .alt { background: #fff; padding: 13px; font-size: 17px; } .people .main { margin-top: 18px; } .people h3 { margin-top: 18px; }

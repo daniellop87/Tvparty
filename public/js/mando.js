@@ -38,7 +38,7 @@
       else if (m.t === 'clips') drawClips(m);
       else if (m.t === 'songs') drawSongs(m);
       else if (m.t === 'err') { if (m.code === 'room' || m.code === 'token') { session = null; TP.store.set('session', null); } joined = false; home(); TP.toast(m.m); if (m.big) bigger(m.big); }
-      else if (m.t === 'left') { leave(); }
+      else if (m.t === 'left') { leave(); if (m.m) TP.toast(m.m, 6000); }
       else if (m.t === 'replaced') { link.stop(); clear(); fill(top); fill(pad, h('div.wait', null, h('h1', null, 'Has entrado desde otro sitio'), h('p', null, 'Tu partida sigue en el otro móvil o en otra pestaña. Recarga para volver aquí.'))); }
     },
   });
@@ -109,7 +109,7 @@
     bar = h('i'); if (view && view.timer && current) bar.style.transform = 'scaleX(0)';
     fill(top, h('div.time', null, bar), room.phase === 'game' ? ART.who(p, 'smile') : h('button.mine', { 'aria-label': 'Abrir el vestuario', onclick: function () { wardrobe(); } }, ART.who(p, 'smile')), h('b', null, p.name), h('span.pts', null, room.phase === 'game' ? p.score : p.stars + (p.stars === 1 ? ' estrella' : ' estrellas')),
       h('button.menu' + (menu ? '.open' : ''), { 'aria-label': 'Menú', 'aria-expanded': menu, onclick: function () { menu = !menu; sure = false; drawTop(); } }, h('i'), h('i')),
-      menu ? h('div.sheet', null, room.phase !== 'game' ? item('Vestuario', function () { wardrobe(); }) : null, room.phase === 'game' && view && view.game ? item('Cómo se juega', function () { rules(view.game); }) : null, boss() && room.phase === 'game' ? [item(room.opts.sound === 2 ? 'Quitar la música' : 'Poner la música', function () { cmd('opts', { sound: room.opts.sound === 2 ? 1 : 2 }); }), item('Saltar esta fase', function () { cmd('skip'); }), sure ? item('Sí, terminar para todos', function () { cmd('lobby'); }) : h('button', { onclick: function () { sure = true; drawTop(); } }, 'Terminar el juego')] : null, h('button', { onclick: function () { location.href = '/ajustes'; } }, 'Ajustes'), item('Salir de la sala', function () { link.send({ t: 'leave' }); }), lag == null ? null : h('small.delay', null, 'Retardo de la conexión: ' + lag + ' ms')) : null);
+      menu ? h('div.sheet', null, boss() && room.players.length > 1 ? item('Participantes', people) : null, room.phase !== 'game' ? item('Vestuario', function () { wardrobe(); }) : null, room.phase === 'game' && view && view.game ? item('Cómo se juega', function () { rules(view.game); }) : null, boss() && room.phase === 'game' ? [item(room.opts.sound === 2 ? 'Quitar la música' : 'Poner la música', function () { cmd('opts', { sound: room.opts.sound === 2 ? 1 : 2 }); }), item('Saltar esta fase', function () { cmd('skip'); }), sure ? item('Sí, terminar para todos', function () { cmd('lobby'); }) : h('button', { onclick: function () { sure = true; drawTop(); } }, 'Terminar el juego')] : null, h('button', { onclick: function () { location.href = '/ajustes'; } }, 'Ajustes'), item('Salir de la sala', function () { link.send({ t: 'leave' }); }), lag == null ? null : h('small.delay', null, 'Retardo de la conexión: ' + lag + ' ms')) : null);
   }
   /** Las reglas a mano durante la partida, sin parar a nadie. */
   function rules(id) {
@@ -120,7 +120,7 @@
 
   function onRoom() {
     if (!joined) return;
-    drawTop();
+    drawTop(); if (crowdBox && tray && tray.contains(crowdBox)) { if (boss()) people(); else shut(); }
     if (trying) { if (room.phase === 'game') { trying = null; closeTray(); } else tryOn(); }
     if (room.phase === 'lobby') { view = null; lobby(); } else if (view && view.type === 'final') showPad();
     else { opened = ''; if (setup || tray && tray.querySelector('.ident')) shut(); }
@@ -410,7 +410,7 @@
     fill(pad, cat ? aisle(n) : front(n)); if (!cat) shelf(); pad.scrollTop = keep; if (setup) settings();
   }
   // El catálogo: primero la clase de juego, luego el juego, luego cómo se juega.
-  var cat = null, setup = null, finder = null, homeAt = 0, found = null, tiles = null;
+  var crowdBox = null, asked = null, cat = null, setup = null, finder = null, homeAt = 0, found = null, tiles = null;
   var CATS = [['easy', 'Para empezar', 'Se entienden en diez segundos', 'balloon', '#2FBF71'], ['new', 'Recién llegados', 'Rápidos y con mucho pique', 'spark', '#FF4F79'], ['Risas', 'Risas', 'Para partirse de risa', 'quip'], ['Acción', 'Acción', 'Empujar, correr y huir', 'sumo'], ['Reflejos', 'Reflejos', 'Un toque a tiempo', 'reflex'], ['Movimiento', 'Movimiento', 'El móvil se agita y se inclina', 'bottle'], ['Habilidad', 'Habilidad', 'Buen pulso y mejor puntería', 'crane'], ['Suerte', 'Suerte', 'Apostar, mentir y rezar', 'seven'], ['Adivinar', 'Adivinar', 'Pistas, dibujos y mentiras', 'draw'], ['Equipos', 'Equipos', 'Unos contra otros, o todos a una', 'tug'], ['Parejas', 'Parejas', 'De dos en dos', 'halves'], ['Palabras', 'Palabras', 'Letras, sopas y crucigramas', 'boggle'], ['Saber', 'Saber', 'Preguntas, datos y ojo', 'trivia'], ['Música', 'Música', 'Canciones y ritmo', 'song']];
   /** En iPhone el sensor de movimiento hay que permitirlo tocando un botón. Una vez y listo. */
   function moveAsk() { return MOTION.need() ? h('button.moveb', { onclick: function () { MOTION.ask().then(function (ok) { TP.toast(ok ? 'Movimiento activado' : 'Sin permiso: jugarás con el dedo'); setTimeout(function () { if (room && room.phase === 'lobby') lobby(); }, 600); }); } }, ART.icon('micro'), h('span', null, h('b', null, 'Activa el movimiento'), 'Para los juegos de mover el móvil')) : null; }
@@ -459,7 +459,18 @@
     return h('div.boss', null, h('div.head.in', null, h('button.cog', { 'aria-label': 'Volver', onclick: function () { visit(null); } }, ART.icon('left')), h('div', null, h('h1', null, c[1]), h('p', null, c[2]))), cat === 'Música' ? songCard() : null, h('div.entries', null, l.map(function (g) { return entry(g, n); })));
   }
   function sheet(cls, kids) { closeTray(); tray = h('div.tray', { onclick: function (e) { if (e.target === tray) shut(); } }, h('div.box.tall.' + cls, null, kids)); document.body.appendChild(tray); }
-  function shut() { setup = null; closeTray(); }
+  function shut() { setup = null; crowdBox = asked = null; closeTray(); }
+  // ---------- quién está en la sala ----------
+  /** Para quien manda, también con el juego en marcha. Sacar a alguien se confirma. */
+  function people() {
+    var others = room.players.filter(function (p) { return p.id !== session.id && !p.gone; }), again = crowdBox && tray && tray.contains(crowdBox), at = again ? tray.firstChild.scrollTop : 0;
+    if (!again) { asked = null; setup = null; crowdBox = h('div'); sheet('people', [h('h2', null, 'Participantes'), crowdBox]); }
+    function ask(id) { asked = id; people(); }
+    fill(crowdBox, others.length ? others.map(function (p) { return h('div', null, h('div.kick', null, ART.who(p, p.on ? 'idle' : 'sleep'), h('span', null, p.name + (p.on ? '' : ', sin conexión')), asked === p.id ? null : h('button', { 'aria-label': 'Sacar a ' + p.name, onclick: function () { ask(p.id); } }, 'Sacar')),
+      asked === p.id ? h('div.outs', null, h('p', null, '¿Sacar a ' + p.name + '?' + (room.phase === 'game' ? ' El juego sigue sin contar con sus puntos.' : '')), h('button.alt', { onclick: function () { asked = null; cmd('kick', { id: p.id }); } }, 'Sacar, puede volver'), h('button.alt', { onclick: function () { asked = null; cmd('kick', { id: p.id, ban: 1 }); } }, 'Sacar y no dejar volver'), h('button.alt', { onclick: function () { ask(null); } }, 'Cancelar')) : null); }) : h('p.help', null, 'No hay nadie más en la sala.'),
+      room.barred ? h('div', null, h('h3', null, 'No pueden volver'), room.barred.map(function (b) { return h('div.kick', null, h('span'), h('span', null, b.name), h('button', { onclick: function () { cmd('pardon', { id: b.id }); } }, 'Dejar volver')); })) : null, h('button.main', { onclick: shut }, 'Listo'));
+    if (again) tray.firstChild.scrollTop = at;
+  }
   /** La ficha: cómo se juega y un botón enorme. */
   function show1(g, luck) {
     cmd('select', { game: g.id }); var few = g.min - crowd(), done = (room.played || []).indexOf(g.id) >= 0; setup = null;
@@ -478,7 +489,7 @@
     var sw = function (key, name, what) { return h('button.opt' + (o[key] ? '.on' : ''), { role: 'switch', 'aria-checked': !!o[key], onclick: function () { var x = {}; x[key] = !o[key]; cmd('opts', x); } }, h('span', null, h('b', null, name), what), h('i.sw')); };
     var again = !!(setup && tray); var kids = [h('h2', null, 'Ajustes de la partida'), seg('Duración', 'len', ['Corta', 'Normal', 'Larga']), seg('Sonido de la tele', 'sound', ['Nada', 'Sin música', 'Todo']),
       h('div', null, sw('kids', 'Modo peques', 'Más fácil y más tranquilo'), sw('host', 'Presentador', 'Comenta la partida y os pica por vuestro nombre'), sw('items', 'Jugarretas', 'Robos, hielo y tinta para quien puntúa mucho o va por detrás'), sw('extra', 'Rondas sorpresa', 'Entre juegos: regalar, robar o jugarse las estrellas'), h('button.opt' + (o.season === 'off' ? '' : '.on'), { role: 'switch', 'aria-checked': o.season !== 'off', onclick: function () { if (cat === 'season') { cat = null; homeAt = 0; } cmd('opts', { season: o.season === 'off' ? 'auto' : 'off' }); } }, h('span', null, h('b', null, 'Ambiente de temporada'), 'La tele se decora según la época del año'), h('i.sw')), h('button.opt', { onclick: function () { setup = null; openSongs(); } }, h('span', null, h('b', null, 'Qué música suena'), o.tune || 'De todo. Elige época, país o estilo'), h('i.go')), h('button.opt', { onclick: function () { setup = null; openClips(); } }, h('span', null, h('b', null, 'YouTube y SoundCloud'), 'Ya hay más de mil canciones. Añade las tuyas'), h('i.go'))),
-      others.length ? h('div', null, h('h3', null, 'Jugadores'), others.map(function (p) { return h('div.kick', null, ART.who(p, p.on ? 'idle' : 'sleep'), h('span', null, p.name + (p.on ? '' : ', sin conexión')), h('button', { 'aria-label': 'Quitar a ' + p.name, onclick: function () { cmd('kick', { id: p.id }); } }, 'Quitar')); }), h('button.alt', { onclick: function () { cmd('reset'); } }, 'Poner las estrellas a cero')) : null, h('button.main', { onclick: shut }, 'Listo')];
+      others.length ? h('div', null, h('h3', null, 'Jugadores'), h('button.alt', { onclick: people }, 'Ver y sacar participantes'), h('button.alt', { onclick: function () { cmd('reset'); } }, 'Poner las estrellas a cero')) : null, h('button.main', { onclick: shut }, 'Listo')];
     if (again) fill(tray.firstChild, kids); else sheet('setup', kids); setup = true; tray.firstChild.scrollTop = at;
   }
   if (location.hash === '#instalar') { history.replaceState(null, '', location.pathname); if (APPLE && !HOMED) setTimeout(install, 300); }

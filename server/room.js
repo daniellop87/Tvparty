@@ -185,6 +185,7 @@ class Room {
   }
 
   join(conn, m) {
+    if (this.barred?.some((b) => (m.token && b.token === m.token) || (b.key && [m.key, m.next].includes(b.key)))) return conn.send({ t: 'err', code: 'room', m: 'Quien manda en esta sala te ha sacado. Pídele que te deje volver.' });
     let p = m.token && this.players.find((x) => x.token === m.token);
     // La misma persona con otro móvil recupera su sitio, con sus puntos de esta partida.
     const key = isKey(m.next) && this.hub.profiles.map.has(m.next) ? m.next : isKey(m.key) ? m.key : null;
@@ -245,9 +246,10 @@ class Room {
     }
   }
 
-  remove(p) {
+  /** Con `why`, lo ha sacado quien manda: se le dice. */
+  remove(p, why) {
     p.gone = true; p.connected = false; this.split(p);
-    if (p.conn) { p.conn.room = null; p.conn.player = null; p.conn.send({ t: 'left' }); p.conn = null; }
+    if (p.conn) { p.conn.room = null; p.conn.player = null; p.conn.send({ t: 'left', m: why }); p.conn = null; }
     if (this.phase === 'lobby') this.players = this.here;
     this.sync();
     this.stage?.presence();
@@ -391,7 +393,8 @@ class Room {
       case 'again': if (this.phase === 'final' && !this.marathon) { const next = byId[m.game] ? m.game : this.selected; this.toLobby(); this.start(next, conn); } break;
       case 'lobby': this.marathon = null; this.toLobby(); break;
       case 'skip': if (this.phase === 'game') this.stage?.skip(); else if (this.phase === 'final' && this.marathon) this.nextMarathon(conn); break;
-      case 'kick': { const x = this.here.find((q) => q.id === m.id); if (x && this.phase === 'lobby') this.remove(x); break; }
+      case 'kick': { const x = this.here.find((q) => q.id === m.id); if (!x || x === conn?.player) break; if (m.ban) (this.barred ||= []).push({ id: x.id, name: x.name, token: x.token, key: x.key }); this.remove(x, m.ban ? 'Quien manda te ha sacado de la sala.' : 'Quien manda te ha sacado. Puedes volver a entrar con el código.'); break; }
+      case 'pardon': if (this.barred) { this.barred = this.barred.filter((b) => b.id !== m.id); this.sync(); } break;
       case 'reset': if (this.phase === 'lobby') { for (const q of this.players) { q.stars = q.wins = q.total = 0; q.gain = null; } this.games = 0; this.tally.clear(); this.host.boss = null; this.sync(); } break;
     }
   }
@@ -519,7 +522,7 @@ class Room {
     const msg = {
       shop: shop?.locks ? { sell: shop.on || undefined, who: live && this.pass.kind === 'cuenta' ? this.pass.note : undefined, ever: live && this.pass.until >= EVER || undefined, shut: this.list.filter((g) => this.gate(g.id)).map((g) => g.id), pass: live ? KINDS[this.pass.kind].name : undefined, until: live ? this.pass.until : undefined, daily: live ? undefined : shop.daily } : undefined,
       season: this.season ? { id: this.season, name: SEASONS[this.season].name, say: SEASONS[this.season].say, art: SEASONS[this.season].art, color: SEASONS[this.season].color, own: SEASONAL[this.season] || [], list: this.feast } : undefined,
-      t: 'room', phase: this.phase, selected: this.selected, browse: this.browse || undefined, played: this.played, opts: this.opts, vip,
+      t: 'room', phase: this.phase, barred: this.barred?.length ? this.barred.map(({ id, name }) => ({ id, name })) : undefined, selected: this.selected, browse: this.browse || undefined, played: this.played, opts: this.opts, vip,
       crews: g && { list: g.list.map((x) => ({ name: x.name, ids: x.ps.map((p) => p.id), wins: wins(x.k) })), loose: g.loose.map((p) => p.id) }, names: this.names || undefined, duo: mode === 'duo' ? Object.fromEntries(this.here.map((p) => [p.id, wins(p.id)])) : undefined,
       marathon: this.marathon && { left: this.marathon.left, total: this.marathon.total },
       playing: this.stage ? this.stage.players.map((p) => p.id) : null,

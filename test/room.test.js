@@ -61,6 +61,15 @@ test('solo manda el anfitrión, y el relevo es automático', async () => {
   ps[1].send({ t: 'cmd', c: 'select', game: 'trivia' }); await up;
 });
 
+test('quien manda saca a alguien, también a media partida, y decide si puede volver', async () => {
+  const { s, tv, ps, code } = await room(4); ps[1].send({ t: 'cmd', c: 'kick', id: ps[2].id }); await settle(); assert.equal(tv.room.players.length, 4);
+  ps[0].send({ t: 'cmd', c: 'kick', id: ps[0].id }); await settle(); assert.equal(tv.room.players.length, 4, 'no se saca a sí mismo');
+  let bye = ps[3].until((m) => m.t === 'left'); ps[0].send({ t: 'cmd', c: 'kick', id: ps[3].id }); assert.match((await bye).m, /volver/); assert.equal((await join(s, code, 'J3')).answer.t, 'joined');
+  const key = 'k'.repeat(32), x = await join(s, code, 'Pesado', { key }); assert.equal(x.answer.t, 'joined'); const go = tv.until((m) => m.t === 'room' && m.phase === 'game'); ps[0].send({ t: 'cmd', c: 'start' }); await go;
+  bye = x.until((m) => m.t === 'left'); ps[0].send({ t: 'cmd', c: 'kick', id: x.id, ban: 1 }); await bye; await settle(); assert.ok(!tv.room.players.some((p) => p.id === x.id && !p.gone)); assert.equal(tv.room.phase, 'game');
+  assert.match((await join(s, code, 'Otro', { token: x.token, resume: true })).answer.m, /sacado/); ps[0].send({ t: 'cmd', c: 'pardon', id: x.id }); await settle(); assert.equal((await join(s, code, 'Pesado', { token: x.token })).answer.t, 'joined');
+});
+
 test('quien se desconecta a media partida vuelve con su mando y su puesto', async () => {
   const { s, tv, ps, code } = await room(2, 20);
   ps[0].send({ t: 'cmd', c: 'select', game: 'estimate' }); ps[0].send({ t: 'cmd', c: 'start' });
