@@ -191,7 +191,7 @@
     var d = KIT.tube({ id: m.id, at: 40, title: m.title }), log = h('p.by'), head = h('h1', null, 'Probando YouTube'), box = h('div.trial', null, h('div.onair', null, d.el, h('div.side3', null, h('p.kicker', null, 'Prueba de vídeo'), head, log))), t0 = Date.now(), seen = 0; SFX.music(null); document.body.appendChild(box);
     var iv = setInterval(function () { var l = d.log(); log.textContent = l.slice(-3).join(' · '); if (d.going() && !seen) { seen = Date.now(); head.textContent = '¡Funciona!'; } if (seen ? Date.now() - seen > 12000 : Date.now() - t0 > 36000 || d.over()) { if (!seen && !d.over()) TV.dud(m.id, 'parado', l); clearInterval(iv); head.textContent = seen ? head.textContent : 'No ha podido ser'; setTimeout(function () { d.stop(); document.body.removeChild(box); if (last) { airing = null; air(last[0], last[1]); } }, seen ? 0 : 4000); } }, 300);
   }
-  window.TV = { air: air, wins: wins, dud: function (id, code, log) { link.send({ t: 'dud', id: id, code: code, log: log, ua: navigator.userAgent }); }, stuck: function (id, log) { link.send({ t: 'stuck', id: id, code: 'parado', log: log, ua: navigator.userAgent }); }, roll: function (id, log) { link.send({ t: 'roll', id: id, log: log, ua: navigator.userAgent }); }, P: P, game: game, flood: flood,
+  window.TV = { air: air, pos: function (id, at, dur) { link.send({ t: 'pos', id: id, at: at, dur: dur }); }, wins: wins, dud: function (id, code, log) { link.send({ t: 'dud', id: id, code: code, log: log, ua: navigator.userAgent }); }, stuck: function (id, log) { link.send({ t: 'stuck', id: id, code: 'parado', log: log, ua: navigator.userAgent }); }, roll: function (id, log) { link.send({ t: 'roll', id: id, log: log, ua: navigator.userAgent }); }, P: P, game: game, flood: flood,
     accent: function () { return view && info ? game(view.game).color : '#FFC91F'; },
     /** El asiento de alguien en la fila de abajo o, si no está, donde se le vea. */
     seat: function (id) { return bars.querySelector('[data-p="' + id + '"]') || spot(id); } };
@@ -334,16 +334,22 @@
   }
 
   // ---------- mando de la tele o teclado ----------
-  addEventListener('click', function () { wake(); });
+  addEventListener('click', function () { wake(); setTimeout(function () { shutGate(); }, 700); });
   /** El navegador solo deja sonar tras un toque: al conseguirlo se avisa al servidor para que grabe voces. */
   // El servidor solo pone música y voz si sabe que aquí suena. Hay teles que tardan segundos en activar el sonido: se mira hasta que lo esté.
   function tell() { if (!told && info && SFX.ready() && link.send({ t: 'audio' })) { told = true; refresh(); } }
   function wake() { var r = SFX.ready(); SFX.unlock(); if (!r) setTimeout(tell, 100); return r; }
   setInterval(tell, 500);
-  if (/TVPartyTele/.test(navigator.userAgent)) wake(); // la app sí puede sonar sin que nadie toque nada
+  wake(); // la app puede sonar sin que nadie toque nada, y algunos navegadores también; el resto pide un toque, y se dice bien grande
+  var gate = null, asked = false;
+  function shutGate() { if (gate) document.body.removeChild(gate); gate = null; }
+  setInterval(function () {
+    if (gate ? SFX.ready() : asked || !info || pin !== null || SFX.ready()) return shutGate();
+    if (gate) return; asked = true; gate = h('div.gate', { role: 'alert' }, h('div', null, h('div.halo2', null, h('b', null, 'OK')), h('h1', null, '¡Dadle al sonido!'), h('p', null, 'Pulsa OK en el mando de la tele o haz clic en la pantalla'), h('small', null, 'El navegador no deja sonar nada hasta entonces. Con la app para la tele no hace falta.'))); document.body.appendChild(gate);
+  }, 700);
   function refresh() { if (room && room.phase === 'lobby') drawLobby(); }
   addEventListener('keydown', function (e) {
-    var k = e.key, code = e.keyCode, was = wake();
+    var k = e.key, code = e.keyCode, was = wake(); if (gate) { e.preventDefault(); setTimeout(function () { shutGate(); }, 700); return; }
     if (pin !== null) return pinMove(e);
     if (!room) return;
     if (k === 'm' || k === 'M') return cmd('opts', { sound: (room.opts.sound + 2) % 3 });

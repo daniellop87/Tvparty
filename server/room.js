@@ -4,6 +4,7 @@ import path from 'node:path';
 import { AUDIO_DIR } from './audio.js';
 import { Host } from './host.js';
 import { Brake } from './settings.js';
+import { Lyrics } from './lyrics.js';
 import { score } from './score.js';
 import { addClip, clips, dropClip } from './songs.js';
 import { randomBytes, randomInt } from 'node:crypto';
@@ -30,7 +31,7 @@ const clean = (s, n) => String(s ?? '').replace(/[\p{C}]/gu, '').replace(/\s+/g,
 const CATALOG = GAMES.map(({ id, name, min, max, pair, duo, tag, pitch, how, kids }) => ({ id, name, color: ACCENT[tag], min, max, pair, duo, tag, pitch, how, goal: GUIDE[id][0], pts: GUIDE[id][2], kids: !!kids, fresh: NEW.has(id) || undefined, easy: EASY.has(id) || undefined, season: byId[id].season }));
 
 export class Hub {
-  constructor({ speed, voice = null, settings = null, shop = null, always = false }) { this.always = always; this.settings = settings; this.shop = shop; if (shop) shop.told = (p) => this.bought(p); this.brake = new Brake(20, 10 * 60000); this.flood = new Brake(300, 10 * 60000); this.guess = new Map(); /* códigos personales fallados: en total y por dirección */ this.rooms = new Map(); this.speed = speed; this.voice = voice;
+  constructor({ speed, voice = null, settings = null, shop = null, always = false }) { this.always = always; this.settings = settings; this.lyrics = new Lyrics(); this.shop = shop; if (shop) shop.told = (p) => this.bought(p); this.brake = new Brake(20, 10 * 60000); this.flood = new Brake(300, 10 * 60000); this.guess = new Map(); /* códigos personales fallados: en total y por dirección */ this.rooms = new Map(); this.speed = speed; this.voice = voice;
     // Lo que ya ha dicho el presentador, para no repetirse aunque se reinicie el servidor.
     this.told = new Map(); this.diary = voice && path.join(AUDIO_DIR, '.dichas.json');
     this.profiles = new Profiles(voice && path.join(AUDIO_DIR, '.vestuario.json'));
@@ -261,6 +262,7 @@ class Room {
     if (m.t === 'dud' && conn.tv) { if (typeof m.id === 'string') { this.hub.film(this, m, false); this.flop(m.id.slice(0, 200), m.code); } return; }
     if (m.t === 'stuck' && conn.tv) { this.hub.film(this, m, false); return; }
     if (m.t === 'roll' && conn.tv) { if (typeof m.id === 'string') { if (!this.heard || this.testing) this.hub.film(this, m, true); this.rolling = m.id.slice(0, 200); this.flops = []; if (!this.rolling.startsWith('sc:')) { this.heard = true; this.deaf = 0; this.shy = 0; if (this.shunned?.length) { this.hub.shun(this.shunned); this.shunned = []; } } } return; } // el vídeo ya suena
+    if (m.t === 'pos' && conn.tv) { if (this.stage && typeof m.id === 'string' && m.at >= 0 && m.at < 36000) this.stage.pos = { id: m.id, at: +m.at, dur: m.dur > 0 && m.dur < 36000 ? +m.dur : 0, new: true }; return; } // por dónde va el vídeo
     if (m.t === 'audio' && conn.tv) { this.audible = true; for (const p of this.players) this.host.learn(p); if (this.phase === 'lobby') { if (!this.players.length) this.host.say('hello'); this.greet(); } return; }
     if (m.t === 'in' && p) return this.stage?.input(p, m.v, m.a);
     if (m.t === 'throw' && p) return this.throwAt(p, m);

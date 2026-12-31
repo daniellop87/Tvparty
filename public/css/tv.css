@@ -415,3 +415,6 @@ h1, h2 { font-weight: 700; line-height: 1.04; letter-spacing: -.02em; } em, i { 
 .trial { position: fixed; left: 0; top: 0; right: 0; bottom: 0; z-index: 5; background: #ECEEF2; display: flex; padding: 3rem; } .trial .by { font-size: 1.5rem; max-width: 28rem; overflow-wrap: anywhere; }
 
 .theme { display: inline-block; margin-left: 1rem; background: #FFC91F; color: #15151F; border-radius: 1rem; padding: .3rem 1.1rem; }
+
+.gate { position: fixed; top: 0; left: 0; right: 0; bottom: 0; z-index: 90; display: flex; align-items: center; justify-content: center; text-align: center; background: rgba(21,21,31,.88); color: #fff; animation: gatein .4s; } .gate h1 { font-size: 5rem; line-height: 1.05; } .gate p { font-size: 2.2rem; font-weight: 600; margin: 1rem 0 1.6rem; } .gate small { font-size: 1.35rem; opacity: .75; }
+.halo2 { width: 11rem; height: 11rem; margin: 0 auto 2rem; border-radius: 50%; background: #FFC91F; color: #15151F; display: flex; align-items: center; justify-content: center; font-size: 4rem; animation: press 1.3s ease-in-out infinite; } @keyframes press { 0%, 100% { transform: scale(1); } 50% { transform: scale(.88); } } @keyframes gatein { from { opacity: 0; } }

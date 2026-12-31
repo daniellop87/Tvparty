@@ -85,7 +85,7 @@
 
   // ---------- Se fue la música ----------
   S.solo = function (v, root) {
-    var d = deck(v.track), star = who(v.star, 'wow'), lamp = h('div.lamp'), claps = h('div.claps'), n = h('strong', null, v.claps), pips = h('div.pips3', null, [1, 2, 3].map(function () { return h('i'); })), box = h('div.onair.solo' + (d.film ? '.film' : ''), null, d.el || h('div.bicon', null, ART.icon('blackout')), h('div.side3', null, star, lamp, named(v.title, 'h2'), pips, h('p.by', null, n, ' aplausos')), claps);
+    var last = 0, d = deck(v.track && Object.assign({ onpos: function (at, dur) { if (Date.now() - last > 1900) { last = Date.now(); TV.pos(v.track.id, at, dur); } } }, v.track)), star = who(v.star, 'wow'), lamp = h('div.lamp'), claps = h('div.claps'), n = h('strong', null, v.claps), pips = h('div.pips3', null, [1, 2, 3].map(function () { return h('i'); })), box = h('div.onair.solo' + (d.film ? '.film' : ''), null, d.el || h('div.bicon', null, ART.icon('blackout')), h('div.side3', null, star, lamp, named(v.title, 'h2'), pips, h('p.by', null, n, ' aplausos')), claps);
     function cut(on, k, quiet) { d.mute(on); box.classList.toggle('dark', on); lamp.textContent = on ? '¡Sin red! Sigue tú' : k ? '¡Ha vuelto! ¿Ibas bien?' : 'Suena la música'; for (var i = 0; i < 3; i++) pips.children[i].className = i < k ? (on && i === k - 1 ? 'now' : 'on') : ''; ART.feel(v.star, on ? 'nervous' : 'wow', 9000); if (!quiet) SFX.play(on ? 'hit' : 'go'); }
     fill(root, box); cut(v.cut, v.n, true);
     return { stop: d.stop, rt: function (m) { if (m.k === 'cut') cut(m.on, m.n); if (m.k === 'clap') { n.textContent = ++v.claps; float(claps, who(m.id, 'happy'), 4 + Math.random() * 88); } } };

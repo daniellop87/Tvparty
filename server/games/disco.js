@@ -4,6 +4,7 @@ import { PINCHA, ESTILOS } from '../content/disco.js';
 import { MELODIES } from '../content/music.js';
 import { mine } from '../songs.js';
 import { shuffle, sample, int, rnd, down } from '../stage.js';
+import { pick } from '../lyrics.js';
 import { ready, films, fresh, by, loud, broken, dated, picky, lead } from './music.js';
 
 const card = (p) => ({ id: p.id, label: p.name, avatar: p.avatar, wear: p.wear || undefined, skin: p.skin || undefined, color: p.color });
@@ -139,10 +140,14 @@ export const blackout = {
       const got = await g.ask({ ms: 20000, who: [star], tv: { type: 'big', ids: [star.id], title: star.name, sub: 'Elige qué va a cantar' }, pad: { type: 'choice', title: '¿Qué te sabes de memoria?', options: opts }, check: (p, v) => opts.some((o) => o.id === v) && { v }, others: { type: 'wait', title: `Canta ${star.name}`, sub: 'Haced sitio en el salón' } });
       const s = menu[opts.findIndex((o) => o.id === (got.get(star.id)?.v || 'A'))], view = { type: 'solo', hush: true, star: star.id, track: s, title: s.title, cut: false, n: 0, claps: 0 }, ms = 56000; let left = s.id ? 13 : 9, cuts = 0, t = 0;
       const mine1 = () => g.pad(star, { type: 'wait', title: view.cut ? '¡Sigue tú!' : s.title, sub: view.cut ? 'No pares hasta que vuelva' : 'Canta con ganas, que se va a cortar', bad: view.cut, art: 'blackout' });
+      // La letra, solo para quien juzga: si la viera quien canta, no tendría gracia.
+      const words = s.id && g.room.hub.settings?.data.lyrics ? g.room.hub.lyrics.find(s.title) : null; let found = null, shown = false; words?.then((l) => { found = l; }); g.pos = null;
       g.pads({ type: 'wait', title: 'Atención a la tele', sub: s.title }); if (!(await g.cue(view, ms))) { await g.show({ type: 'big', art: 'blackout', title: 'Ese vídeo no quiere salir', sub: 'Le tocará cantar otra más adelante' }, 3000, { type: 'wait', title: 'Vídeo rebelde', sub: 'Pasamos a la siguiente' }); order.push(star); continue; }
       for (const p of g.active) if (p !== star) g.pad(p, { type: 'tap', label: '¡Bravo!', art: 'hum' }); mine1();
       await g.live({ ms, hz: 10, presence: () => { if (star.gone) g.cur?.end(); }, input: (p, x) => { if (p !== star && x === 'tap') { view.claps++; g.tvRt({ k: 'clap', id: p.id }); } },
-        tick: (dt) => { t += dt; if (broken(g, s)) return true; if ((left -= dt) > 0) return; if (!view.cut) { if (cuts === 3) return true; view.cut = true; view.n = ++cuts; left = rnd(4, 7); } else { view.cut = false; left = cuts === 3 ? 5 : rnd(5, 8); } g.tvRt({ k: 'cut', on: view.cut, n: cuts }); g.padRt(star, { k: 'cut' }); mine1(); } });
+        tick: (dt) => { t += dt; if (broken(g, s)) return true; const at = g.pos?.id === s.id ? g.pos : null;
+          if (!shown && found?.length && (at?.dur || t > 4)) { shown = true; const l = pick(found, at?.dur), now = at ? at.at : s.at + t; for (const p of g.active) if (p !== star) g.pad(p, { type: 'lyrics', lines: l.lines, sync: l.sync, at: now, cut: view.cut, star: star.name }); if (at) at.new = false; }
+          if (shown && at?.new) { at.new = false; for (const p of g.active) if (p !== star) g.padRt(p, { k: 'at', at: at.at }); } if ((left -= dt) > 0) return; if (!view.cut) { if (cuts === 3) return true; view.cut = true; view.n = ++cuts; left = rnd(4, 7); } else { view.cut = false; left = cuts === 3 ? 5 : rnd(5, 8); } g.tvRt({ k: 'cut', on: view.cut, n: cuts }); g.padRt(star, { k: 'cut' }); if (shown) for (const p of g.active) if (p !== star) g.padRt(p, { k: 'hush', on: view.cut }); mine1(); } });
       if (star.gone) continue; const jury = g.active.filter((p) => p !== star), marks = NOTAS.map((label, i) => ({ id: String(i + 1), mark: i, label }));
       const votes = await g.ask({ ms: 15000, who: jury, tv: { type: 'big', ids: [star.id], title: '¿Cómo ha vuelto de los silencios?', sub: `${star.name}: ${s.title}` }, pad: { type: 'choice', title: `¿Iba a compás ${star.name}?`, options: marks }, check: (p, x) => marks.some((o) => o.id === x) && { v: +x }, others: { type: 'wait', title: 'El jurado delibera', sub: 'Respira, que ya está' } });
       const l = [...votes.values()].map((a) => NOTA[a.v - 1]), pts = l.length ? Math.round(l.reduce((a, b) => a + b, 0) / l.length / 10) * 10 : 200, word = NOTAS[NOTA.findIndex((x) => x >= pts - 170)] || NOTAS[3]; g.award(star, pts); for (const id of votes.keys()) g.award(by(g, id), 50);

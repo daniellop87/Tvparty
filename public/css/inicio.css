@@ -16,3 +16,6 @@ section { padding-bottom: 88px; } .steps { list-style: none; display: grid; grid
 @media (max-width: 820px) { header, main { padding: 0 20px; } header { height: 76px; } nav a:first-child { display: none; } h1 { font-size: 43px; } h2 { font-size: 32px; } .hero { padding: 14px 0 76px; } .hero p { font-size: 20px; } .go a { flex: 1 1 100%; } section { padding-bottom: 64px; } .steps, .cards { grid-template-columns: 1fr; } .steps { grid-gap: 28px; } .fine { min-height: 0; } }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } a { transition: none; } }
 @media (max-width: 620px) { .marca { height: 27px; } header nav a { margin-left: 16px; white-space: nowrap; } }
+
+.fire { padding-left: 1.2em; margin: 10px 0; } .fire li { margin: 6px 0; }
+@media (min-width: 821px) { .cards { grid-template-columns: repeat(2, 1fr); } }

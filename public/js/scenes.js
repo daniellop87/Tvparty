@@ -1017,11 +1017,14 @@
       // Ya está sonando esta misma, de la pantalla anterior: sigue, sin volver a cargarla.
       if (R.up && R.state === 1 && R.id === v.id && R.at === (v.at || 0) && !v.onplay) { R.on = hear; wait(); setTimeout(function () { if (!over && R.on === hear) hear('info', { playerState: 1 }); }, 0); return; }
       R.on = hear; R.load(v, SFX.ready() && ask && !mute); wait(); }
+    var dur = 0;
     function hear(k, i) {
       if (over) return;
       if (k === 'up') { sound(); return; }
       if (k === 'error') { if (going) return; if ([2, 100, 101, 150].indexOf(i) < 0 && !R.proved && !swaps++) { R.swap(); return start(); } return dead(FAIL[i], i); } // si se queja de la página y no del vídeo, se prueba por la otra puerta
       if (i.playerState === 1 && !going) { going = true; quiet(); R.proved = true; R.keep(); R.note(''); TV.roll(v.id, R.log); sound(); R.cmd('setPlaybackRate', [v.rate || 1]); if (!want) R.cmd('pauseVideo'); if (v.onplay) v.onplay(); }
+      if (i.duration > 0) dur = i.duration;
+      if (going && v.onpos && typeof i.currentTime === 'number') v.onpos(i.currentTime, dur);
       if (going && i.muted === false) R.note('');
       if (i.muted && going && ask && !mute) { if (SFX.ready() && tries++ < 3) sound(); else R.note('El vídeo está sin sonido: pulsad OK en el mando de la tele'); }
     }

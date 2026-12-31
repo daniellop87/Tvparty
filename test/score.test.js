@@ -23,5 +23,6 @@ test('cada versión de la web tiene su dirección: ninguna caché puede enseñar
     const html = await (await fetch(at + p)).text(), l = [...html.matchAll(/(?:src|href)="(\/(?:js|css)\/[^"]+)"/g)].map((m) => m[1]); assert.ok(l.length > 1, p);
     for (const u of new Set(l)) { assert.match(u, /\?v=[0-9a-f]{8}$/); const r = await fetch(at + u); assert.equal(r.status, 200); assert.match(r.headers.get('cache-control'), /immutable/); await r.arrayBuffer(); }
   }
+  { const a = await fetch(at + '/firetv'), b = await fetch(at + '/app/tele'); assert.equal(a.headers.get('content-type'), 'application/vnd.android.package-archive'); assert.equal((await a.arrayBuffer()).byteLength, (await b.arrayBuffer()).byteLength); }
   for (const u of ['/js/tv.js', '/js/tv.js?v=00000000']) assert.equal((await fetch(at + u)).headers.get('cache-control'), 'no-cache');
 });

@@ -96,6 +96,7 @@ function route(req, selling) {
   if (p === '/ajustes' || p === '/admin') return '/ajustes.html';
   if (p === '/descargar' || p === '/apps') return '/inicio.html';
   // Sin «.apk» en la dirección: hay proxys que bloquean esa terminación.
+  if (/^\/(?:firetv|fire)$/i.test(p)) return '/apps/tvparty-tele.apk'; // corta, para escribirla con el mando en Downloader
   const app = /^\/(?:app\/)?(tele|mando)(?:\.apk)?$/.exec(p); if (app) return `/apps/tvparty-${app[1]}.apk`;
   if (p === '/tv') return '/tv.html';
   if (p === '/jugar' || /^\/j\/[A-Za-z]{4}$/.test(p)) return '/mando.html';

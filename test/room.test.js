@@ -423,3 +423,18 @@ test('aunque YouTube rechace muchas canciones, la partida sigue con vídeos; y s
     for (const def of [hits, timeline]) { const b = await play(def, () => false, Date.now() + 1e6); assert.ok(b.seen.length > 5 && b.seen.every((x) => x === 'melodia'), `${def.id}: ${b.seen}`); }
   } finally { fs.rmSync(dir, { recursive: true }); }
 });
+
+test('la letra: solo versiones de esa canción, la que dura como el vídeo, y solo la ve el jurado', { timeout: 40000 }, async () => {
+  const { fit, pick, parse, split } = await import('../server/lyrics.js'), { blackout } = await import('../server/games/disco.js'), { Stage } = await import('../server/stage.js');
+  const lrc = (n) => Array.from({ length: 12 }, (_, i) => `[00:${String(i * 4 + n).padStart(2, '0')}.50] verso inventado ${n} ${i}`).join('\n');
+  assert.deepEqual(split('Un tema, de Alguien'), ['Un tema', 'Alguien']); assert.deepEqual(parse('[01:02.50] hola\n[ar: x]\n[00:01.00]'), [[62.5, 'hola']]);
+  const l = fit('Un tema, de Alguien', [{ trackName: 'Un Tema', artistName: 'ALGUIEN', duration: 200, syncedLyrics: lrc(1) }, { trackName: 'Otro', artistName: 'Alguien', duration: 180, syncedLyrics: lrc(2) }, { trackName: 'Un tema (radio)', artistName: 'Alguien y más', duration: 180, syncedLyrics: lrc(3) }, { trackName: 'Un tema', artistName: 'Alguien', duration: 180, syncedLyrics: null }]);
+  assert.equal(l.length, 2); assert.equal(pick(l, 181).lines[0][1], 'verso inventado 3 0'); assert.equal(pick(l, 181).sync, true); assert.equal(pick(l, 240).sync, false); assert.equal(pick([], 1), null);
+  for (const on of [true, false]) {
+    const { s, tv, ps } = await room(3), R = s.hub.rooms.values().next().value, saw = new Map(ps.map((p) => [p, 0])), bad = []; R.speed = 12; R.audible = true; R.opts.host = false; R.opts.len = 0; s.hub.settings = { data: { lyrics: on }, pin: '' }; s.hub.lyrics.find = async () => l; let star = null, rt = 0;
+    tv.on = (m) => { if (m.t !== 'view') return; const v = m.v, id = v.track?.id; if (id) tv.send({ t: 'roll', id }); if (v.type === 'solo') { star = v.star; if (id) { setTimeout(() => tv.send({ t: 'pos', id, at: 41, dur: 180 }), 60); setTimeout(() => tv.send({ t: 'pos', id, at: 47, dur: 180 }), 400); } } };
+    for (const p of ps) { p.play?.(40); const old = p.on; p.on = (m) => { old?.call(p, m); if (m.t === 'view' && m.v.type === 'lyrics') { saw.set(p, saw.get(p) + 1); if (p.id === star || !m.v.sync || Math.abs(m.v.at - 41) > 1) bad.push([p.id, star, m.v.at]); } if (m.t === 'rt' && m.k === 'at') rt++; }; }
+    const g = new Stage(R, blackout, R.opts); R.stage = g; await blackout.run(g).catch((e) => { if (!/abort/i.test(String(e))) throw e; });
+    const n = [...saw.values()].reduce((a, b) => a + b, 0); if (on) { assert.ok(n >= 4, String(n)); assert.deepEqual(bad, []); assert.ok(rt > 0); } else assert.equal(n, 0);
+  }
+});

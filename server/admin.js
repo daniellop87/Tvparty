@@ -82,7 +82,7 @@ export function admin({ settings, speaker, news, shop, blog, hub }) {
     script: speaker?.sizes || [], voice: settings.voice, status: speaker?.status || { state: 'off' }, hasKey: !!settings.key, keyFromEnv: !settings.data.elevenKey && !!settings.key, elevenVoice: settings.elevenVoice, elevenModel: settings.elevenModel, tone: settings.elevenTone, usage: speaker?.usage, limit: settings.limit, whole: settings.whole,
     pin: settings.pin, url: settings.data.url || '', base: settings.url, songs: songs(), clips: own(), stock: { ...stock(), list: undefined }, news: news?.()?.status || { state: 'off' },
     shop: shop?.report, posts: blog?.every, games: games(), words: words(), site: { ...settings.data.site }, texts: TEXTS, rooms: hub?.live || [], box: box(), pending: pending(), agents: keys.list(), scopes: SCOPES,
-    source: settings.data.source || 'yt', cloud: cloud.status, films: hub?.films || [], places: PLACES, house: HOUSE, ambient: ambient(), score: settings.data.score || {}, deaf: GAMES.filter(quiet).map((g) => g.id),
+    source: settings.data.source || 'yt', lyrics: !!settings.data.lyrics, cloud: cloud.status, films: hub?.films || [], places: PLACES, house: HOUSE, ambient: ambient(), score: settings.data.score || {}, deaf: GAMES.filter(quiet).map((g) => g.id),
   });
   const voices = async (call = speaker.call()) => { try { const r = await (await call('/v2/voices?page_size=100')).json(); return (r.voices || []).map((v) => ({ id: v.voice_id, name: v.name, lang: v.labels?.language || '' })); } catch (e) { throw new Bad(e.message, 502); } };
 
@@ -180,6 +180,7 @@ export function admin({ settings, speaker, news, shop, blog, hub }) {
     'POST videos': (m) => { const r = addList(m.text); if (r.error) throw new Bad(r.error); return all(); },
     'GET lista': () => ({ list: stock().list.map(({ id, title, year }) => ({ id, title, year })) }),
     'POST lista': (m) => { const r = setStock({ on: typeof m.on === 'boolean' ? m.on : undefined, back: !!m.back }); if (r.error) throw new Bad(r.error, 500); return all(); },
+    'POST letras': (m) => { settings.save({ lyrics: m.on ? true : undefined }); return all(); },
     'POST fuente': (m) => { if (!['yt', 'sc', 'no'].includes(m.source)) throw new Bad('Eso no vale.'); settings.save({ source: m.source === 'yt' ? undefined : m.source }); return all(); },
     /** Pone un vídeo en las teles que están en la sala de espera, para ver si se deja. */
     'POST probartele': () => {
