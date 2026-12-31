@@ -2,6 +2,8 @@
   'use strict';
   var h = TP.h, fill = TP.fill, top = document.getElementById('top'), pad = document.getElementById('pad'), net = document.getElementById('net'), body = document.body, tint = document.querySelector('meta[name=theme-color]');
   var url = location.pathname.match(/^\/j\/([A-Za-z]{4})$/), code = url ? url[1].toUpperCase() : '', TRY = ['#FF5D5D', '#4C9BFF', '#FFC91F', '#2FBF71', '#FF83C0', '#A583FF', '#FF9330', '#22C3C3', '#A5D328', '#C9A27A', '#FF5D5D', '#4C9BFF'];
+  var card = function () { var a = /^#cuenta=(PASE(?:-[A-Z0-9]{4}){3})$/i.exec(location.hash); if (!a) return false; TP.store.set('pass', a[1].toUpperCase()); history.replaceState(null, '', location.pathname); return true; }, withAcc = card(); // enlace de una cuenta: se queda en este móvil
+  addEventListener('hashchange', function () { if (card()) location.reload(); });
   var session = TP.store.get('session'), me = TP.store.get('me') || { name: '' };
   if (!(me.avatar >= 0 && me.avatar < ART.SHAPES)) me.avatar = Math.floor(Math.random() * ART.SHAPES);
   // La clave de cada móvil: con ella el servidor sabe qué ha ganado cada cual. No la ve nadie más.
@@ -70,7 +72,7 @@
       e.preventDefault(); me.name = n.value.trim(); code = c.value.trim().toUpperCase(); TP.store.set('me', me);
       if (code.length !== 4) return TP.toast('El código tiene 4 letras y sale en la tele'); if (!me.name) { n.focus(); return TP.toast('Escribe tu nombre'); }
       if (!link.send({ t: 'join', code: code, name: me.name, avatar: me.avatar, wear: me.wear, skin: me.skin, cheer: me.cheer, key: me.key, next: me.next, pass: TP.store.get('pass') })) TP.toast('Sin conexión. Prueba otra vez');
-    } }, h('h1.marca', null, h('img', { src: '/logo.svg', alt: 'Sofarra' })), getApp(), h('label', { htmlFor: 'c' }, 'Código de la tele'), c, h('label', { htmlFor: 'n' }, 'Nombre'), n, h('p.lab', null, 'Tu personaje'), f, h('button.main', { type: 'submit' }, 'Entrar'), h('button.alt.have', { type: 'button', onclick: function () { me.name = n.value.trim(); code = c.value.trim().toUpperCase(); claim(); } }, 'Ya tengo perfil'), extras()));
+    } }, h('h1.marca', null, h('img', { src: '/logo.svg', alt: 'Sofarra' })), getApp(), withAcc ? h('p.passon.newacc', null, ART.icon('crown'), 'Cuenta guardada en este móvil. Entra en una tele y se abre todo.') : null, h('label', { htmlFor: 'c' }, 'Código de la tele'), c, h('label', { htmlFor: 'n' }, 'Nombre'), n, h('p.lab', null, 'Tu personaje'), f, h('button.main', { type: 'submit' }, 'Entrar'), h('button.alt.have', { type: 'button', onclick: function () { me.name = n.value.trim(); code = c.value.trim().toUpperCase(); claim(); } }, 'Ya tengo perfil'), extras()));
   }
 
   // El iPad se presenta como un Mac: se le nota en que tiene pantalla táctil.
@@ -156,10 +158,10 @@
   /** Una línea en el vestíbulo: el pase sin estrenar, el que está en marcha o, para quien manda, cómo conseguirlo. */
   function passCard() {
     var s = room.shop; if (!s) return null; var ready = mypass && !mypass.until && !mypass.bad;
-    if (s.pass) return [h('p.passon', null, ART.icon('crown'), s.pass + ' puesto. Quedan ' + left(s.until)), s.pass === 'Pase Fiesta' ? upCard() : null];
+    if (s.pass) return [h('p.passon', null, ART.icon('crown'), (s.who ? 'Todo abierto con la cuenta de ' + s.who : s.pass + ' puesto') + (s.ever ? '' : '. Quedan ' + left(s.until))), s.pass === 'Pase Fiesta' ? upCard() : null];
     if (ready) return h('button.dressb.keep', { onclick: useIt }, ART.icon('crown'), h('span', null, h('b', null, 'Estrenar tu ' + mypass.name), h('small', null, 'Abre todos los juegos durante ' + mypass.time)));
     if (upCard()) return upCard();
-    return boss() ? h('button.dressb', { onclick: function () { offer(null); } }, ART.icon('crown'), h('span', null, h('b', null, 'Abre los ' + games.length + ' juegos'), h('small', null, 'Con un pase, para todo el salón'))) : null;
+    return boss() ? h('button.dressb', { onclick: function () { offer(null); } }, ART.icon('crown'), h('span', null, h('b', null, 'Abre los ' + games.length + ' juegos'), h('small', null, s.sell ? 'Con un pase, para todo el salón' : 'Con tu cuenta, para todo el salón'))) : h('button.alt.ownpass', { onclick: function () { offer(null); } }, 'Tengo un pase o una cuenta');
   }
   /** Solo a quien pagó la fiesta: el año, descontando lo que ya puso. */
   function upCard() { var u = mypass && mypass.up; return u && u.last > Date.now() ? h('button.dressb.keep', { onclick: goUp }, ART.icon('spark'), h('span', null, h('b', null, 'Todo el año por ' + u.price), h('small', null, 'Te descontamos los ' + u.off + ' de tu fiesta'))) : null; }
@@ -171,17 +173,18 @@
   function useIt() { sheet('ident', [h('h2', null, 'Estrenar ' + mypass.name), h('p', null, 'Desde ahora y durante ' + mypass.time + ', todos los juegos abiertos en esta tele para todo el mundo. El tiempo no se puede parar.'), h('button.main', { onclick: function () { link.send({ t: 'pass', code: mypass.code, go: true }); } }, 'Estrenarlo ahora'), h('button.alt', { onclick: shut }, 'Luego')]); }
   function offer(g) {
     var s = room.shop; if (!s) return; if (mypass && !mypass.until && !mypass.bad) return useIt(); ticket = null; link.send({ t: 'ticket' });
-    var i = h('input.pcode', { placeholder: 'PASE-XXXX-XXXX-XXXX', maxLength: 24, autocomplete: 'off', autocapitalize: 'characters', spellcheck: false, 'aria-label': 'Tu pase' }), err = h('p.near'), d = games.filter(function (x) { return x.id === s.daily; })[0];
-    var have = h('form', { hidden: true, onsubmit: function (e) { e.preventDefault(); if (i.value.trim()) { err.textContent = ''; link.send({ t: 'pass', code: i.value }); } else i.focus(); } }, i, err, h('button.main', { type: 'submit' }, 'Poner el pase'));
-    sheet('ident', [g ? h('div.cover', { style: { '--c': g.color } }, ART.icon(g.id), h('div', null, h('small', null, 'Con pase'), h('h2', null, g.name))) : h('h2', null, 'Todos los juegos'), h('p.lead', null, 'Con un pase se abren los ' + s.shut.length + ' juegos que faltan. Paga una persona y juega todo el salón.'),
-      h('a.main.topay', { href: '/planes', target: '_blank', rel: 'noopener' }, 'Ver los planes'), h('button.alt', { onclick: function () { have.hidden = false; this.style.display = 'none'; i.focus(); } }, 'Tengo un pase'), have, d ? h('button.alt', { onclick: function () { show1(d); } }, 'El juego gratis de hoy: ' + d.name) : null, h('button.alt', { onclick: shut }, 'Cerrar')]);
+    var i = h('input.pcode', { placeholder: 'PASE-XXXX-XXXX-XXXX', maxLength: 24, autocomplete: 'off', autocapitalize: 'characters', spellcheck: false, 'aria-label': 'La clave de tu pase o cuenta' }), err = h('p.near'), d = games.filter(function (x) { return x.id === s.daily; })[0];
+    var have = h('form', { hidden: !!s.sell, onsubmit: function (e) { e.preventDefault(); if (i.value.trim()) { err.textContent = ''; link.send({ t: 'pass', code: i.value }); } else i.focus(); } }, i, err, h('button.main', { type: 'submit' }, s.sell ? 'Poner el pase' : 'Abrir todos los juegos'));
+    sheet('ident', [g ? h('div.cover', { style: { '--c': g.color } }, ART.icon(g.id), h('div', null, h('small', null, 'Juego de pago'), h('h2', null, g.name))) : h('h2', null, 'Todos los juegos'), h('p.lead', null, s.sell ? 'Con un pase se abren los ' + s.shut.length + ' juegos que faltan. Paga una persona y juega todo el salón.' : 'Hay ' + s.shut.length + ' juegos que se abren con una cuenta de Sofarra. Pega aquí la clave de la tuya. La venta de pases llegará muy pronto.'),
+      s.sell ? h('a.main.topay', { href: '/planes', target: '_blank', rel: 'noopener' }, 'Ver los planes') : null, !s.sell ? null : h('button.alt', { onclick: function () { have.hidden = false; this.style.display = 'none'; i.focus(); } }, 'Tengo un pase o una cuenta'), have, d ? h('button.alt', { onclick: function () { show1(d); } }, 'El juego gratis de hoy: ' + d.name) : null, h('button.alt', { onclick: shut }, 'Cerrar')]);
     passBox = { box: tray.firstChild, err: err };
   }
   function passed(m) {
     var open = passBox && tray && tray.contains(passBox.box); if (m.mine) { mypass = m.mine; TP.store.set('pass', m.mine.code); }
+    if (m.gone) { TP.store.set('pass', null); mypass = null; return TP.toast(m.gone); }
     if (m.error) { if (open) passBox.err.textContent = m.error; else TP.toast(m.error); return; }
     if (m.fresh) { buzz([60, 50, 160]); TP.toast('Pago recibido. Ya tienes tu pase'); }
-    if (mypass && !mypass.until && (open || m.fresh) && room.phase !== 'game') return useIt();
+    if (mypass && mypass.kind !== 'cuenta' && !mypass.until && (open || m.fresh) && room.phase !== 'game') return useIt();
     if (tray && tray.querySelector('.ident') && mypass && mypass.until) { shut(); TP.toast('Todos los juegos abiertos'); buzz([60, 50, 160]); } if (room && room.phase === 'lobby') lobby();
   }
 
@@ -422,7 +425,7 @@
   function visit(c) { if (!cat) homeAt = pad.scrollTop; cat = c; if (finder) { finder.value = ''; finder.blur(); } cmd('browse', { tag: c }); lobby(); }
   function plain(s) { return s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); }
   function entry(g, n) {
-    var few = n < g.min, no = shutId(g.id); return h('button.entry' + (few ? '.few' : '') + (no ? '.shut' : ''), { style: { '--c': g.color }, onclick: function () { if (no && !room.shop.pass) offer(g); else if (no) TP.toast('Usa videoclips y no está en Sofarra Local'); else show1(g); } }, h('span.ic', null, ART.icon(g.id)), h('span.tx', null, h('b', null, g.name, no ? h('em.lock', null, room.shop.pass ? 'No disponible' : 'Con pase') : g.fresh && cat !== 'new' ? h('em', null, 'Nuevo') : null), h('small', null, g.pitch), few ? h('small.min', null, 'Hacen falta ' + g.min + ' jugadores') : null));
+    var few = n < g.min, no = shutId(g.id); return h('button.entry' + (few ? '.few' : '') + (no ? '.shut' : ''), { style: { '--c': g.color }, onclick: function () { if (no && !room.shop.pass) offer(g); else if (no) TP.toast('Usa videoclips y no está en Sofarra Local'); else show1(g); } }, h('span.ic', null, ART.icon(g.id)), h('span.tx', null, h('b', null, g.name, no ? h('em.lock', null, room.shop.pass ? 'No disponible' : 'De pago') : room.shop && !room.shop.pass ? h('em.free', null, room.shop.daily === g.id ? 'Gratis hoy' : 'Gratis') : g.fresh && cat !== 'new' ? h('em', null, 'Nuevo') : null), h('small', null, g.pitch), few ? h('small.min', null, 'Hacen falta ' + g.min + ' jugadores') : null));
   }
   function front(n) {
     if (!finder) { finder = h('input.find', { type: 'search', placeholder: 'Busca un juego', 'aria-label': 'Buscar un juego', autocomplete: 'off', enterKeyHint: 'search' }); finder.addEventListener('input', shelf); }

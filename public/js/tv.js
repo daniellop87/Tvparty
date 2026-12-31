@@ -51,6 +51,7 @@
       else if (m.t === 'cheer') showoff(m.id);
       else if (m.t === 'unlock') catwalk(m.news);
       else if (m.t === 'say') hostSays(m);
+      else if (m.t === 'shut') { var sg = game(m.game); SFX.play('bad'); drop(h('div.paywall', null, h('div', null, ART.icon(sg.id), ART.icon('lock'), h('h2', null, sg.name + ' es de pago'), h('p', null, m.sell ? 'Con un pase se abre para todo el salón.' : 'Se abre con una cuenta de Sofarra.'), m.who ? h('p.whom', null, m.who + ', mira tu móvil') : null)), 5200); }
       else if (m.t === 'toast' || m.t === 'err') TP.toast(m.m, m.ms);
       else if (m.t === 'replaced') { link.stop(); clear(); flood(null); fill(top); fill(bars); fill(scene, h('div.big', null, h('h1', null, 'La sala se ha abierto en otra pantalla'), h('p', null, 'Recarga esta página para traerla aquí.'))); }
     },
@@ -295,10 +296,11 @@
     return h('section.shelf.aisle.r' + Math.min(9, rows), { style: { '--c': lab[2] } },
       h('div.ahead', { style: { '--a': '#fff', '--p': lab[2] } }, lab[1] ? ART.icon(lab[1]) : null, h('div', null, h('h2', null, lab[0], h('small', null, c + (c === 1 ? ' juego' : ' juegos'))), h('p', null, h('b', null, g.name), g.pitch))),
       h('div.big2', { style: { gridTemplateColumns: 'repeat(' + cols + ', minmax(0, 1fr))', gridTemplateRows: 'repeat(' + rows + ', minmax(0, 1fr))' } }, l.map(function (x) {
-        var on = x.id === g.id, no = room.shop && room.shop.shut.indexOf(x.id) >= 0;
-        return h('button.card.wide' + (on ? '.sel' : '') + (n && !fits(x, n) ? '.few' : ''), { 'data-g': x.id, style: { '--a': on ? '#fff' : x.color, '--p': on ? x.color : '#fff', backgroundColor: on ? x.color : '' }, tabIndex: -1, onclick: pick(x) }, ART.icon(x.id), h('span', null, h('b', null, x.name), h('small', null, no ? 'Con pase' : x.min > 1 ? x.min + ' o más' : 'Para cualquiera')));
+        var on = x.id === g.id, no = shutOf(x.id);
+        return h('button.card.wide' + (on ? '.sel' : '') + (n && !fits(x, n) ? '.few' : ''), { 'data-g': x.id, style: { '--a': on ? '#fff' : x.color, '--p': on ? x.color : '#fff', backgroundColor: on ? x.color : '' }, tabIndex: -1, onclick: pick(x) }, ART.icon(x.id), no ? ART.icon('lock', 'plock') : null, h('span', null, h('b', null, x.name), h('small', null, no ? 'De pago' : room.shop && !room.shop.pass ? room.shop.daily === x.id ? 'Gratis hoy' : 'Gratis' : x.min > 1 ? x.min + ' o más' : 'Para cualquiera')));
       })));
   }
+  function shutOf(id) { return !!room.shop && room.shop.shut.indexOf(id) >= 0; }
   function spots() { var o = {}; Array.prototype.forEach.call(scene.querySelectorAll('.card[data-g]'), function (e) { o[e.getAttribute('data-g')] = e.getBoundingClientRect(); }); return o; }
   /** Al abrir o cerrar una categoría, cada juego vuela desde donde estaba hasta su sitio nuevo. */
   function fly(was) {
@@ -315,19 +317,19 @@
     var g = game(room.selected), n = room.players.filter(function (p) { return p.on; }).length, moved = lastSel !== g.id; lastSel = g.id;
     app.className = 'lobby'; app.style.setProperty('--a', g.color); app.style.setProperty('--p', '#fff');
     fill(top);
-    var facts = [g.min === 1 ? 'Para cualquiera' : 'Desde ' + g.min + ' jugadores', 'Partida ' + ['corta', 'normal', 'larga'][room.opts.len]].concat(room.opts.kids ? ['Modo peques'] : [], room.opts.mode === 'free' ? [] : [mode(n)], room.shop && room.shop.shut.indexOf(g.id) >= 0 ? ['Con pase'] : room.shop && room.shop.daily === g.id ? ['Gratis hoy'] : [], room.season && room.season.own.indexOf(g.id) >= 0 ? ['De temporada'] : []);
+    var facts = [g.min === 1 ? 'Para cualquiera' : 'Desde ' + g.min + ' jugadores', 'Partida ' + ['corta', 'normal', 'larga'][room.opts.len]].concat(room.opts.kids ? ['Modo peques'] : [], room.opts.mode === 'free' ? [] : [mode(n)], room.season && room.season.own.indexOf(g.id) >= 0 ? ['De temporada'] : []);
     fill(scene, room.season ? SEASON.garland(room.season.id) : null,
       h('section.join', null, h('h1.marca', null, h('img', { src: '/logo.svg', alt: 'Sofarra' })), room.season ? h('p.when', { style: { '--c': room.season.color, '--a': '#fff', '--p': room.season.color } }, ART.icon(room.season.art), room.season.name) : null, h('div.qr', null, TP.qr(info.qr)), h('p', null, 'Escanea para jugar, o entra en'), h('p.url', null, info.base),
         h('div.code', { 'aria-label': 'Código ' + info.code }, info.code.split('').map(function (c) { return h('b', null, c); }))),
       open ? aisle(g, n) : h('section.shelf', null,
-        h('div.hero' + (moved ? '.moved' : ''), { style: { backgroundColor: g.color, '--p': g.color, '--a': '#fff' } }, h('div.what', null, h('small', null, g.tag), h('h2', null, g.name), h('p', null, g.pitch), h('div.facts', null, facts.map(function (f) { return h('span', null, f); }))), ART.icon(g.id)),
+        h('div.hero' + (moved ? '.moved' : ''), { style: { backgroundColor: g.color, '--p': g.color, '--a': '#fff' } }, h('div.what', null, h('small', null, g.tag, !room.shop || room.shop.pass ? null : shutOf(g.id) ? h('b.tagp', null, ART.icon('lock'), 'De pago') : h('b.tagf', null, room.shop.daily === g.id ? 'Gratis hoy' : 'Gratis')), h('h2', null, g.name), h('p', null, g.pitch), h('div.facts', null, facts.map(function (f) { return h('span', null, f); }))), ART.icon(g.id)),
         h('div.tabs', null, info.games.reduce(function (l, x) { if (l.indexOf(x.tag) < 0) l.push(x.tag); return l; }, []).map(function (t) { var on = g.tag === t; return h('span' + (on ? '.on' : ''), { style: { '--c': info.games.filter(function (x) { return x.tag === t; })[0].color } }, h('i'), t); })),
         h('div.grid', null, info.games.map(function (x) {
-          return h('button.card' + (x.id === g.id ? '.sel' : '') + (n && !fits(x, n) ? '.few' : '') + (room.shop && room.shop.shut.indexOf(x.id) >= 0 ? '.shut' : ''), {
+          return h('button.card' + (x.id === g.id ? '.sel' : '') + (n && !fits(x, n) ? '.few' : '') + (shutOf(x.id) ? '.shut' : ''), {
             style: { '--a': x.id === g.id ? '#fff' : x.color, backgroundColor: x.id === g.id ? x.color : '' }, tabIndex: -1, 'data-g': x.id, 'aria-label': x.name, onclick: pick(x),
-          }, ART.icon(x.id));
+          }, ART.icon(x.id), shutOf(x.id) ? ART.icon('lock', 'plock') : null);
         })),
-        h('p.hint', null, SFX.ready() ? (n ? 'Elige desde el móvil, o con las flechas y OK' : 'Esperando al primer jugador') : 'Pulsa OK para activar el sonido')));
+        h('p.hint', null, !room.shop ? null : room.shop.pass ? h('span.leg', null, ART.icon('crown'), room.shop.who ? 'Todo abierto con la cuenta de ' + room.shop.who : room.shop.pass + ': todo abierto') : h('span.leg', null, ART.icon('lock'), 'De pago. Los otros ' + (info.games.length - room.shop.shut.length) + ' son gratis'), SFX.ready() ? (n ? 'Elige desde el móvil, o con las flechas y OK' : 'Esperando al primer jugador') : 'Pulsa OK para activar el sonido')));
     if (!open) cols = 19; if (was) fly(was);
   }
 

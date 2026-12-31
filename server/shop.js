@@ -1,6 +1,6 @@
 // La caja: planes, pases y cobro con Stripe. Paga quien pone la tele; el resto juega gratis.
 // Todo son pagos únicos: nada se renueva solo, y así también vale Bizum, que no admite suscripciones.
-// Con la venta apagada no se bloquea ningún juego. Lo vendido se guarda en `.tienda.json`, en AUDIO_DIR.
+// Los juegos de pago se cierran al abrir la venta, o antes si se activa el candado en Administración → Juegos. Lo vendido se guarda en `.tienda.json`, en AUDIO_DIR.
 import fs from 'node:fs';
 import path from 'node:path';
 import { createHmac, randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
@@ -13,6 +13,9 @@ export const PLANS = {
   local: { name: 'Sofarra Local, 30 días', cents: 3900, hours: 30 * 24, rooms: 3, time: '30 días', business: true },
   local12: { name: 'Sofarra Local, un año', cents: 29000, hours: 365 * 24, rooms: 3, time: 'un año', business: true },
 };
+/** Las cuentas no se venden: las hace quien lleva el negocio, para sí o para regalar. Abren todo, y cada una dice cuánto dura y en cuántas teles vale. */
+export const KINDS = { ...PLANS, cuenta: { name: 'Cuenta Sofarra', rooms: 2, time: 'siempre' } };
+export const EVER = Date.UTC(2100, 0, 1);
 /** Los que ponen videoclips: gratis para todo el mundo, porque por los vídeos no se puede cobrar, y fuera de los locales. */
 export const CLIPS = new Set(GAMES.filter((g) => g.tag === 'Música' && g.id !== 'pulse').map((g) => g.id));
 export const FREE = new Set([...CLIPS, 'boggle', 'trivia', 'quip', 'draw', 'reflex', 'sumo', 'balloon', 'ducks', 'seven', 'halves', 'bottle', 'slice', 'mirror', 'stars', 'likely', 'moles', 'zoom']);
@@ -51,26 +54,40 @@ export class Shop {
   get test() { return /_test_/.test(this.conf.key || ''); }
 
   // ---------- qué se puede jugar ----------
+  /** Si los juegos de pago están cerrados. Con la venta abierta, siempre. */
+  get locks() { return this.on || !!this.conf.lock; }
   today() { return new Date(this.now()).toLocaleDateString('sv', { timeZone: 'Europe/Madrid' }); }
   /** Cada día se abre uno de los de pago, sin repetir hasta que han salido todos. Los de temporada no entran: son del pase. */
-  get daily() { const l = this.paid; return l.length ? l[(Math.floor(Date.parse(this.today()) / DAY) * (l.length % 37 ? 37 : 1)) % l.length] : ''; }
+  get daily() { if (this.conf.nodaily) return ''; const l = this.paid; return l.length ? l[(Math.floor(Date.parse(this.today()) / DAY) * (l.length % 37 ? 37 : 1)) % l.length] : ''; }
   /** Los gratis y los retirados se eligen en Administración. Los de videoclips son gratis siempre. */
   get free() { this.sorted(); return this.isFree; }
   get paid() { this.sorted(); return this.isPaid; }
   sorted() { const c = this.settings?.data.games || null; if (this.isPaid && this.from === c) return; this.from = c; this.isFree = c?.free ? new Set([...CLIPS, ...c.free]) : FREE; this.isPaid = GAMES.filter((g) => !this.isFree.has(g.id) && !g.season && !c?.off?.includes(g.id)).map((g) => g.id); }
   /** '' si se puede; 'lock' si pide pase; 'clip' si es de videoclips y la sala es de un local. */
-  gate(id, pass) { if (!this.on) return ''; if (this.live(pass)) return PLANS[pass.kind].business && CLIPS.has(id) ? 'clip' : ''; return this.free.has(id) || id === this.daily ? '' : 'lock'; }
+  gate(id, pass) { if (!this.locks) return ''; if (this.live(pass)) return KINDS[pass.kind].business && CLIPS.has(id) ? 'clip' : ''; return this.free.has(id) || id === this.daily ? '' : 'lock'; }
   live(p) { return !!p && p.state === 'paid' && !!p.from && p.until > this.now(); }
   find(code) { const p = this.passes.get(plain(code)); return p && ['paid', 'back'].includes(p.state) ? p : null; }
   /** Por qué no vale un pase, o nada si vale. */
-  trouble(p) { if (!p) return 'Ese pase no existe. Míralo otra vez.'; if (p.state === 'back') return p.void ? 'Ese pase está anulado.' : 'Ese pase se devolvió.'; if (p.from && p.until <= this.now()) return 'Ese pase ya se ha terminado.'; if (!p.from && this.now() - p.paid > 365 * DAY) return 'Ese pase ha caducado sin estrenarse.'; return ''; }
+  trouble(p) { if (!p) return 'Esa clave no existe. Mírala otra vez.'; if (p.state === 'back') return p.void ? 'Ese pase está anulado.' : 'Ese pase se devolvió.'; if (p.from && p.until <= this.now()) return 'Ese pase ya se ha terminado.'; if (!p.from && p.kind !== 'cuenta' && this.now() - p.paid > 365 * DAY) return 'Ese pase ha caducado sin estrenarse.'; return ''; }
   /** El tiempo empieza a contar al estrenarlo, no al comprarlo: así se puede regalar. */
-  start(p) { if (p.from) return; p.from = this.now(); p.until = p.from + PLANS[p.kind].hours * HOUR + (p.more || 0) * DAY; this.save(); }
-  brief(p) { return p && { code: p.code, kind: p.kind, name: PLANS[p.kind].name, time: PLANS[p.kind].time, until: p.until || 0, up: this.on && this.credit(p) || undefined, bad: this.trouble(p) || undefined }; }
+  start(p) { if (p.from) return; p.from = this.now(); p.until = p.kind === 'cuenta' ? p.days ? p.from + (p.days + (p.more || 0)) * DAY : EVER : p.from + KINDS[p.kind].hours * HOUR + (p.more || 0) * DAY; this.save(); }
+  brief(p) { return p && { code: p.code, kind: p.kind, name: KINDS[p.kind].name, time: KINDS[p.kind].time, who: p.kind === 'cuenta' ? p.note : undefined, until: p.until || 0, up: this.on && this.credit(p) || undefined, bad: this.trouble(p) || undefined }; }
 
   mint(kind, x) { let code; do { const s = Array.from({ length: 12 }, () => SIGNS[randomInt(SIGNS.length)]).join(''); code = `PASE-${s.slice(0, 4)}-${s.slice(4, 8)}-${s.slice(8)}`; } while (this.passes.has(plain(code))); const p = { code, kind, made: this.now(), ...x }; this.passes.set(plain(code), p); return p; }
   /** Un pase regalado, para sorteos, prensa o quien haya tenido un problema. */
   gift(kind, note) { if (!this.plan(kind)) throw new Oops('Ese plan no existe.'); const p = this.mint(kind, { state: 'paid', paid: this.now(), gift: true, note: String(note || '').slice(0, 80) }); this.save(); return p; }
+
+  rooms(p) { return p.rooms || KINDS[p.kind].rooms; }
+  /** Crea una cuenta o cambia la que se diga. Sin días, es para siempre. */
+  account({ code, who, days, rooms }) {
+    const p = code ? this.find(code) : null, note = String(who ?? p?.note ?? '').replace(/[\p{C}]/gu, ' ').trim().slice(0, 40), n = rooms === undefined ? p?.rooms || 2 : Number(rooms), d = days === undefined || days === null || days === '' ? null : Number(days);
+    if (code && p?.kind !== 'cuenta') throw new Oops('Esa cuenta no existe.', 404); if (!note) throw new Oops('Escribe para quién es.'); if (!(Number.isInteger(n) && n >= 1 && n <= 20)) throw new Oops('De 1 a 20 teles a la vez.'); if (d !== null && !(Number.isInteger(d) && d >= 0 && d <= 3650)) throw new Oops('La duración va de 1 a 3.650 días.');
+    if (!p) { const x = this.mint('cuenta', { state: 'paid', paid: this.now(), gift: true, note, rooms: n, days: d || 0 }); this.save(); return x; }
+    Object.assign(p, { note, rooms: n }); if (d !== null) { p.days = d; delete p.more; if (p.from) p.until = d ? this.now() + d * DAY : EVER; } this.save(); return p;
+  }
+  /** Otra clave para la misma cuenta, por si la vieja ha acabado donde no debía. */
+  recode(p) { const x = this.mint('cuenta', {}); this.passes.delete(plain(x.code)); this.passes.delete(plain(p.code)); p.code = x.code; this.passes.set(plain(p.code), p); this.save(); return p; }
+  get accounts() { return [...this.passes.values()].filter((p) => p.kind === 'cuenta').sort((a, b) => b.made - a.made).map((p) => ({ code: p.code, who: p.note, rooms: this.rooms(p), days: p.days || 0, from: p.from || 0, until: p.until || 0, ever: p.from ? p.until >= EVER : !p.days, seen: p.seen || 0, state: this.label(p) })); }
 
   // ---------- del Pase Fiesta a Sofarra Casa ----------
   /** Lo que costaría el año descontando lo que ya se pagó por la fiesta, o nada si no toca. Hay catorce días desde que se acaba. */
@@ -110,7 +127,7 @@ export class Shop {
   /** Quien compra desde la partida: al pagar, el pase le llega solo a su móvil. */
   ticket(key) { for (const [k, t] of this.tickets) if (t.at < this.now() - 2 * HOUR) this.tickets.delete(k); if (this.tickets.size > 5000) this.tickets.clear(); const id = randomBytes(12).toString('hex'); this.tickets.set(id, { key, at: this.now() }); return id; }
   async checkout({ plan, agree, ticket, from }) {
-    if (!this.on) throw new Oops('Todavía no se puede comprar. Ahora mismo todo es gratis.', 409); const pl = this.plan(plan); if (!pl) throw new Oops('Ese plan no existe.');
+    if (!this.on) throw new Oops(this.locks ? 'Todavía no se puede comprar.' : 'Todavía no se puede comprar. Ahora mismo todo es gratis.', 409); const pl = this.plan(plan); if (!pl) throw new Oops('Ese plan no existe.');
     if (agree !== true) throw new Oops('Marca la casilla para seguir.');
     if (from) { if (plan !== 'casa') throw new Oops('Ese descuento es para Sofarra Casa.'); const old = this.upgrade(from).code; await this.loose(old); const c = this.upgrade(old); Object.assign(pl, { cents: c.cents, old, off: c.off }); }
     const p = this.mint(plan, { state: 'wait', cents: pl.cents, ...(pl.old && { old: pl.old }), agree: new Date(this.now()).toISOString(), key: this.tickets.get(ticket)?.key }), base = this.settings.url, what = `${pl.name}. Tu pase: ${p.code}`;
@@ -153,11 +170,11 @@ export class Shop {
   }
   async withdraw({ code, email, go }) {
     const p = this.find(code); if (!p || !p.gift && (p.email || '') !== String(email || '').trim().toLowerCase()) throw new Oops('No encontramos una compra con ese pase y ese correo.', 404);
-    const q = this.quote(p); if (q.error) throw new Oops(q.error, 409); if (!go) return { name: PLANS[p.kind].name, code: p.code, cents: q.cents, back: euros(q.cents) };
+    const q = this.quote(p); if (q.error) throw new Oops(q.error, 409); if (!go) return { name: KINDS[p.kind].name, code: p.code, cents: q.cents, back: euros(q.cents) };
     if (p.kind === 'fiesta') { await this.loose(p.code); const again = this.quote(p); if (again.error) throw new Oops(again.error, 409); }
     // Primero queda constancia, y luego el dinero: si Stripe falla, la petición no se pierde.
     Object.assign(p, { state: 'back', backAt: this.now(), back: q.cents, owed: true }); this.release(p); this.save();
-    await this.refund(p).catch(() => {}); return { done: true, name: PLANS[p.kind].name, code: p.code, back: euros(q.cents), at: new Date(p.backAt).toLocaleString('es', { timeZone: 'Europe/Madrid', dateStyle: 'long', timeStyle: 'medium' }), sent: !p.owed };
+    await this.refund(p).catch(() => {}); return { done: true, name: KINDS[p.kind].name, code: p.code, back: euros(q.cents), at: new Date(p.backAt).toLocaleString('es', { timeZone: 'Europe/Madrid', dateStyle: 'long', timeStyle: 'medium' }), sent: !p.owed };
   }
   async refund(p) { try { await this.stripe('POST', '/v1/refunds', { payment_intent: p.intent, amount: p.back, reason: 'requested_by_customer' }, `vuelta-${p.code}`); } catch (e) { if (e.why !== 'charge_already_refunded') throw e; } delete p.owed; this.save(); }
 
@@ -172,14 +189,14 @@ export class Shop {
   /** Anular no devuelve nada, y se puede deshacer. */
   cancel(p) { if (p.state === 'back') throw new Oops('Ese pase ya no vale.'); Object.assign(p, { state: 'back', void: true }); this.save(); }
   revive(p) { if (!p.void) throw new Oops('Ese pase no está anulado.'); delete p.void; p.state = 'paid'; this.save(); }
-  extend(p, days) { if (!(Number.isInteger(days) && days >= 1 && days <= 730)) throw new Oops('De 1 a 730 días.'); if (p.state !== 'paid') throw new Oops('Ese pase ya no vale.'); if (p.from) p.until = Math.max(p.until, this.now()) + days * DAY; else p.more = (p.more || 0) + days; this.save(); }
+  extend(p, days) { if (!(Number.isInteger(days) && days >= 1 && days <= 730)) throw new Oops('De 1 a 730 días.'); if (p.state !== 'paid') throw new Oops('Ese pase ya no vale.'); if (p.kind === 'cuenta' && (p.from ? p.until >= EVER : !p.days)) throw new Oops('Esa cuenta ya es para siempre.'); if (p.from) p.until = Math.max(p.until, this.now()) + days * DAY; else p.more = (p.more || 0) + days; this.save(); }
   label(p) { return p.state === 'back' ? p.void ? 'Anulado' : 'Devuelto' : !p.from ? 'Sin estrenar' : this.live(p) ? 'En uso' : 'Terminado'; }
-  row(p) { return { code: p.code, kind: p.kind, name: PLANS[p.kind].name, paid: p.paid, cents: p.cents || 0, back: p.back || 0, email: p.email || '', note: p.note || '', gift: !!p.gift, owed: !!p.owed, from: p.from || 0, until: p.until || 0, state: this.label(p), can: p.gift || !p.intent || p.up || p.state === 'back' && !p.void ? 0 : p.cents }; }
-  get sold() { return [...this.passes.values()].filter((p) => p.state !== 'wait').sort((a, b) => b.paid - a.paid); }
+  row(p) { return { code: p.code, kind: p.kind, name: KINDS[p.kind].name, paid: p.paid, cents: p.cents || 0, back: p.back || 0, email: p.email || '', note: p.note || '', gift: !!p.gift, owed: !!p.owed, from: p.from || 0, until: p.until || 0, state: this.label(p), can: p.gift || !p.intent || p.up || p.state === 'back' && !p.void ? 0 : p.cents }; }
+  get sold() { return [...this.passes.values()].filter((p) => p.state !== 'wait' && p.kind !== 'cuenta').sort((a, b) => b.paid - a.paid); }
   /** Para la gestoría. Lo que empiece como una fórmula se deja en texto. */
   get csv() {
     const c = (v) => { let s = String(v ?? ''); if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`; return `"${s.replace(/"/g, '""')}"`; }, d = (t) => (t ? new Date(t).toLocaleString('sv', { timeZone: 'Europe/Madrid' }) : ''), n = (x) => (x / 100).toFixed(2).replace('.', ',');
-    return '\ufeff' + [['Pase', 'Plan', 'Fecha', 'Cobrado', 'Devuelto', 'Fecha de devolución', 'Correo', 'Estado', 'Regalo para', 'Referencia de Stripe'], ...this.sold.map((p) => [p.code, PLANS[p.kind].name, d(p.paid), n(p.cents || 0), n(p.back || 0), d(p.backAt), p.email, this.label(p), p.gift ? p.note || 'sí' : '', p.intent])].map((l) => l.map(c).join(';')).join('\r\n');
+    return '\ufeff' + [['Pase', 'Plan', 'Fecha', 'Cobrado', 'Devuelto', 'Fecha de devolución', 'Correo', 'Estado', 'Regalo para', 'Referencia de Stripe'], ...this.sold.map((p) => [p.code, KINDS[p.kind].name, d(p.paid), n(p.cents || 0), n(p.back || 0), d(p.backAt), p.email, this.label(p), p.gift ? p.note || 'sí' : '', p.intent])].map((l) => l.map(c).join(';')).join('\r\n');
   }
 
   // ---------- cómo va ----------
@@ -189,6 +206,6 @@ export class Shop {
     const l = this.sold, sum = {}, plays = {}, take = (p) => p.gift ? 0 : p.cents - (p.back || (p.state === 'back' && !p.void ? p.cents : 0)), date = (t) => new Date(t).toLocaleDateString('sv', { timeZone: 'Europe/Madrid' }), noon = Date.parse(`${this.today()}T12:00:00Z`);
     const days = Array.from({ length: 30 }, (_, i) => { const day = new Date(noon - (29 - i) * DAY).toISOString().slice(0, 10), d = this.days[day] || {}; for (const [w, n] of Object.entries(d)) { const to = w.startsWith('g_') ? plays : sum, k = w.replace(/^g_/, ''); to[k] = (to[k] || 0) + n; } return { day, visit: d.visit || 0, room: d.room || 0, game: d.game || 0, sale: 0, cents: 0 }; }), at = Object.fromEntries(days.map((d) => [d.day, d]));
     const month = l.filter((p) => !p.gift && at[date(p.paid)]); for (const p of month) { const d = at[date(p.paid)]; d.sale++; d.cents += take(p); }
-    return { on: this.on, want: !!this.conf.on, missing: this.missing, test: this.test, hasKey: !!this.conf.key, hook: !!this.conf.hook, owner: this.owner, plans: this.plans.map(({ id, name, cents }) => ({ id, name, cents })), sum, plays, days, month: { n: month.length, cents: month.reduce((n, p) => n + take(p), 0) }, all: { n: l.filter((p) => !p.gift).length, cents: l.reduce((n, p) => n + take(p), 0), live: l.filter((p) => this.live(p)).length, owed: l.filter((p) => p.owed).length }, daily: byId[this.daily]?.name || '', pina: this.conf.pina || {}, pin: !!this.settings?.pin, sales: l.slice(0, 1000).map((p) => this.row(p)) };
+    return { on: this.on, locks: this.locks, everyday: !this.conf.nodaily, accounts: this.accounts, want: !!this.conf.on, missing: this.missing, test: this.test, hasKey: !!this.conf.key, hook: !!this.conf.hook, owner: this.owner, plans: this.plans.map(({ id, name, cents }) => ({ id, name, cents })), sum, plays, days, month: { n: month.length, cents: month.reduce((n, p) => n + take(p), 0) }, all: { n: l.filter((p) => !p.gift).length, cents: l.reduce((n, p) => n + take(p), 0), live: l.filter((p) => this.live(p)).length, owed: l.filter((p) => p.owed).length }, daily: byId[this.daily]?.name || '', pina: this.conf.pina || {}, pin: !!this.settings?.pin, sales: l.slice(0, 1000).map((p) => this.row(p)) };
   }
 }

@@ -306,7 +306,7 @@ Cada juego tiene su propia canción (130, en 18 estilos: del oeste en los duelos
 
 La portada, los planes, una página por juego, el blog y los textos legales salen de `server/site.js`. En los móviles, la dirección a secas abre el mando mientras la venta está cerrada, y la portada cuando está abierta.
 
-**De entrada la venta está cerrada y todos los juegos son gratis.** se abre en Administración → Planes y precios, con los datos de quien vende, la dirección pública con https y la clave secreta de Stripe. El aviso de pagos se configura solo.
+**De entrada la venta está cerrada y todos los juegos son gratis.** Los de pago se cierran en Administración → Juegos, con un interruptor, aunque todavía no se venda: salen con candado en la tele, el móvil y la web. La venta se abre en Administración → Planes y precios, con los datos de quien vende, la dirección pública con https y la clave secreta de Stripe. El aviso de pagos se configura solo.
 
 | Plan | Precio de serie | Qué abre |
 | --- | --- | --- |
@@ -393,6 +393,7 @@ Todo se lleva desde `/admin` (o `/ajustes`, que es lo mismo), sin tocar archivos
 - **Métricas**: 7, 30, 90 días o un año, comparado con el periodo anterior: visitas, procedencia, aparatos, embudo de compra, dinero por plan, horas y juegos que se dejan a medias. En CSV.
 - **Salas**: las abiertas, cerrar una, mandar un mensaje a todas las teles, el PIN y la dirección del QR.
 - **Ventas**: buscar un pase, alargarlo, devolverlo, anularlo o regalarlo. También los clientes y los pases que se acaban pronto. Se descarga todo en CSV.
+- **Cuentas**: para uso propio o para regalar, con todos los juegos abiertos. Cada una tiene nombre, duración (o para siempre), teles a la vez y un enlace con QR que se guarda en el móvil. Se pueden pausar, borrar o cambiar de clave.
 - **Planes y precios**: abrir y cerrar la venta, Stripe y los datos de quien vende.
 - **Haz Piña**: su dirección, la oferta y cuánta gente va y viene.
 - **Agentes y API**: claves para agentes de IA y programas.

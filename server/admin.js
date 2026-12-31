@@ -6,7 +6,8 @@ import { AUDIO_DIR } from './audio.js';
 import { faults } from './faults.js';
 import { GAMES } from './games/index.js';
 import { DECKS, TEXTS, cards, lines, texts } from './own.js';
-import { CLIPS, OWNER, Oops, PLANS } from './shop.js';
+import QRCode from 'qrcode';
+import { CLIPS, KINDS, OWNER, Oops, PLANS } from './shop.js';
 import { mark } from './site.js';
 import { FOLDER, PLACES, TUNES as HOUSE, check as fits, files as ambient, quiet } from './score.js';
 import { Cloud } from './soundcloud.js';
@@ -30,7 +31,7 @@ function safe(name) {
 const songs = () => { try { return fs.readdirSync(SONGS_DIR).filter((n) => n[0] !== '.' && TYPES[path.extname(n).toLowerCase()]).sort((a, b) => a.localeCompare(b, 'es')); } catch { return []; } };
 
 /** Lo que se apunta en la actividad. */
-const DID = { 'POST tienda': 'Cambios en la venta', 'POST regalo': 'Pase regalado', 'POST devolver': 'Devolución reintentada', 'POST pase': 'Pase cambiado', 'POST articulo': 'Artículo guardado', 'DELETE articulo': 'Artículo quitado', 'POST agente': 'Clave de agente creada', 'DELETE agente': 'Clave de agente quitada', 'POST sesiones': 'Otras sesiones cerradas', 'POST textos': 'Textos de la web', 'POST juegos': 'Juegos', 'POST cartas': 'Contenido propio', 'POST sala': 'Salas', 'POST actualizar': 'Buscar actualización', 'POST forzar': 'Actualización forzada', 'POST volver': 'Vuelta a la versión anterior', 'POST reiniciar': 'Reinicio', 'POST restaurar': 'Copia restaurada', 'POST clave': 'Contraseña cambiada', 'POST lista': 'Lista de canciones', 'POST fuente': 'De dónde sale la música', 'POST nube': 'SoundCloud', 'POST ambiente': 'Música de fondo', 'DELETE ambiente': 'Música de fondo', 'POST grabar': 'Grabación del presentador', 'POST video': 'Canción añadida', 'POST videos': 'Canciones añadidas', 'DELETE video': 'Canción quitada', 'DELETE cancion': 'Archivo de música quitado', 'GET copia': 'Copia descargada', 'GET ventas': 'Ventas descargadas', 'POST ': 'Ajustes' };
+const DID = { 'POST tienda': 'Cambios en la venta', 'POST regalo': 'Pase regalado', 'POST cuenta': 'Cuenta creada o cambiada', 'DELETE cuenta': 'Cuenta borrada', 'POST devolver': 'Devolución reintentada', 'POST pase': 'Pase cambiado', 'POST articulo': 'Artículo guardado', 'DELETE articulo': 'Artículo quitado', 'POST agente': 'Clave de agente creada', 'DELETE agente': 'Clave de agente quitada', 'POST sesiones': 'Otras sesiones cerradas', 'POST textos': 'Textos de la web', 'POST juegos': 'Juegos', 'POST cartas': 'Contenido propio', 'POST sala': 'Salas', 'POST actualizar': 'Buscar actualización', 'POST forzar': 'Actualización forzada', 'POST volver': 'Vuelta a la versión anterior', 'POST reiniciar': 'Reinicio', 'POST restaurar': 'Copia restaurada', 'POST clave': 'Contraseña cambiada', 'POST lista': 'Lista de canciones', 'POST fuente': 'De dónde sale la música', 'POST nube': 'SoundCloud', 'POST ambiente': 'Música de fondo', 'DELETE ambiente': 'Música de fondo', 'POST grabar': 'Grabación del presentador', 'POST video': 'Canción añadida', 'POST videos': 'Canciones añadidas', 'DELETE video': 'Canción quitada', 'DELETE cancion': 'Archivo de música quitado', 'GET copia': 'Copia descargada', 'GET ventas': 'Ventas descargadas', 'POST ': 'Ajustes' };
 const started = Date.now();
 
 export function admin({ settings, speaker, news, shop, blog, hub }) {
@@ -65,6 +66,7 @@ export function admin({ settings, speaker, news, shop, blog, hub }) {
     if (n.state === 'error') l.push(['bad', `La actualización ha fallado: ${n.error}`, 'sistema']); if (n.state === 'wait') l.push(['wait', 'Hay una versión nueva esperando a que nadie juegue.', 'sistema']);
     if (v.state === 'error' || v.state === 'key') l.push(['bad', `El presentador no tiene voz: ${v.error || 'falta la clave de ElevenLabs'}.`, 'presentador']);
     if (d && d.free < 5e8) l.push(['bad', `Queda poco disco: ${Math.round(d.free / 1e6)} MB.`, 'sistema']);
+    if (!shop.locks) l.push(['wait', 'Cualquiera puede jugar a todos los juegos. Activa los de pago cuando quieras.', 'juegos']);
     if (!shop.conf.on) l.push(['off', shop.missing.length ? `La venta está cerrada. Falta ${shop.missing.join(', ')}.` : 'La venta está cerrada, pero ya está todo listo para abrirla.', 'planes']); else if (!shop.on) l.push(['bad', `La venta no funciona: falta ${shop.missing.join(', ')}.`, 'planes']); else if (shop.test) l.push(['wait', 'La venta está en pruebas: Stripe no cobra de verdad.', 'planes']);
     if (soon) l.push(['wait', soon === 1 ? 'Un pase de pago se acaba antes de 30 días.' : `${soon} pases de pago se acaban antes de 30 días.`, 'ventas']);
     if (!shop.pina?.url) l.push(['off', 'Haz Piña sale en la web, pero sin enlace. Falta su dirección.', 'pina']); return l;
@@ -126,8 +128,16 @@ export function admin({ settings, speaker, news, shop, blog, hub }) {
       if ('prices' in m) next.prices = Object.fromEntries(Object.keys(PLANS).map((k) => { const n = Math.round(Number(String(m.prices?.[k]).replace(',', '.')) * 100); if (!(n >= 100 && n <= 200000)) throw new Bad('Los precios van de 1 a 2.000 euros.'); return [k, n]; }));
       if ('pina' in m) { let url = String(m.pina?.url || '').trim(); if (url) { if (!/^https?:/.test(url)) url = `https://${url}`; try { const u = new URL(url); if (u.protocol !== 'https:' || u.username || !u.hostname.includes('.')) throw 0; url = u.origin + (u.pathname === '/' ? '' : u.pathname); } catch { throw new Bad('La dirección de Haz Piña tiene que ser completa y con https.'); } } next.pina = { url, note: String(m.pina?.note || '').trim().slice(0, 140) }; }
       if ('on' in m) { if (m.on && shop.missing.length) throw new Bad(`Antes falta ${shop.missing.join(', ')}.`); next.on = !!m.on; }
-      settings.save({ shop: next }); if (m.key) await shop.connect(String(m.key).trim()); return all();
+      if ('lock' in m) next.lock = !!m.lock; if ('everyday' in m) next.nodaily = !m.everyday;
+      settings.save({ shop: next }); if (m.key) await shop.connect(String(m.key).trim()); if ('on' in m || 'lock' in m || 'everyday' in m) hub?.regames(); return all();
     },
+    /** Una cuenta con todo abierto. Con `code` se cambia la que hay; con `recode`, estrena clave y la vieja deja de valer. */
+    'POST cuenta': (m) => {
+      const p = m.recode ? pass(m.code) : shop.account(m); if (p.kind !== 'cuenta') throw new Bad('Esa cuenta no existe.', 404);
+      if (m.recode) { const old = p.code; shop.recode(p); for (const r of hub?.rooms.values() || []) { if (r.pass === p) r.pass = null; for (const q of r.players) if (q.pass === old) delete q.pass; } } hub?.regames(); return { ...all(), made: p.code };
+    },
+    'DELETE cuenta': (m, q) => { const p = pass(q.get('code')); if (p.kind !== 'cuenta') throw new Bad('Esa cuenta no existe.', 404); shop.passes.delete(p.code.replace(/-/g, '')); p.state = 'back'; p.void = true; shop.save(); hub?.regames(); return all(); },
+    'GET qr': (m, q) => { const p = pass(q.get('code')); const { size, data } = QRCode.create(`${q.get('base') || settings.url}/jugar#cuenta=${p.code}`, { errorCorrectionLevel: 'M' }).modules; return { qr: { size, cells: Array.from(data, (v) => (v ? 1 : 0)).join('') } }; },
     'POST regalo': (m) => { shop.gift(m.kind, m.note); return all(); },
     'POST devolver': async (m) => { const p = shop.find(m.code); if (!p?.owed) throw new Bad('Esa devolución ya está hecha.'); await shop.refund(p); return all(); },
     async 'POST pase'(m) {
@@ -158,7 +168,7 @@ export function admin({ settings, speaker, news, shop, blog, hub }) {
       const plan = Object.fromEntries(Object.keys(PLANS).filter((k) => Number.isInteger(s.shop?.prices?.[k]) && s.shop.prices[k] >= 100 && s.shop.prices[k] <= 200000).map((k) => [k, s.shop.prices[k]])), own = Object.fromEntries(OWNER.map((k) => [k, String(s.shop?.owner?.[k] || shop.owner[k] || '').slice(0, 200)]));
       if (s.games) setGames(s.games); for (const x of text) setCards(...x); settings.save({ site: Object.keys(site).length ? site : undefined, shop: { ...shop.conf, owner: own, ...(Object.keys(plan).length && { prices: { ...shop.conf.prices, ...plan } }) } });
       for (const p of Array.isArray(m.blog) ? m.blog : []) if (p && typeof p.slug === 'string') { if (p.gone) blog.drop(p.slug); else blog.put(p); }
-      let n = 0; for (const p of Array.isArray(m.passes) ? m.passes : []) if (p && /^PASE(-[A-Z0-9]{4}){3}$/.test(p.code) && Object.hasOwn(PLANS, p.kind) && ['paid', 'back'].includes(p.state) && Number.isFinite(p.paid) && !shop.find(p.code)) { shop.passes.set(p.code.replace(/-/g, ''), p); n++; } if (n) shop.save();
+      let n = 0; for (const p of Array.isArray(m.passes) ? m.passes : []) if (p && /^PASE(-[A-Z0-9]{4}){3}$/.test(p.code) && Object.hasOwn(KINDS, p.kind) && ['paid', 'back'].includes(p.state) && Number.isFinite(p.paid) && !shop.find(p.code)) { shop.passes.set(p.code.replace(/-/g, ''), p); n++; } if (n) shop.save();
       return all();
     },
     'POST articulo': (m) => { blog.put(m); return all(); },
