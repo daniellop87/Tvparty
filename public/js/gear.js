@@ -5,7 +5,7 @@
   var DAY = 864e5, ua = navigator.userAgent, saved = null, root = document.documentElement, told = [];
   try { saved = JSON.parse(localStorage.getItem('sofarra-marcha')); } catch (e) { /* sin memoria, se vuelve a medir */ }
   // Las teles y los aparatitos HDMI van justos: empiezan ya recortadas.
-  var weak = /Web0S|webOS|Tizen|SMART-TV|SmartTV|AFT|CrKey|TVPartyTele|BRAVIA|Android TV|GoogleTV/i.test(ua) || navigator.deviceMemory && navigator.deviceMemory <= 2 || navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 2;
+  var weak = /Web0S|webOS|NetCast|Silk|Tizen|SMART-TV|SmartTV|AFT|CrKey|TVPartyTele|BRAVIA|Android TV|GoogleTV/i.test(ua) || navigator.deviceMemory && navigator.deviceMemory <= 2 || navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 2;
   var own = saved && Date.now() - saved.at < DAY && saved.n >= 0 && saved.n <= 2 ? saved.n : weak ? 1 : 0, forced = false, n = -1, last = 0, sum = 0, count = 0, bad = 0, skip = 0;
   function set(v) { if (v === n) return; n = v; root.classList.toggle('g1', v > 0); root.classList.toggle('g2', v > 1); told.forEach(function (f) { f(v); }); }
   function apply() { set(forced ? 2 : own); }
