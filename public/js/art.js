@@ -461,14 +461,14 @@
   var QUIRKS = { idle: ['smile', 'wink', 'think', 'yawn', 'wow', 'whistle', 'bored', 'cheeky'], smile: ['laugh', 'wink', 'wow', 'happy', 'cheeky', 'proud'], happy: ['laugh', 'wink', 'party', 'starry', 'cheeky', 'lol'], smug: ['wink', 'laugh', 'evil', 'cool', 'proud'], sad: ['cry', 'angry', 'think', 'pout', 'sob', 'bored'], think: ['nervous', 'wow', 'focus', 'whistle'], wow: ['nervous', 'smile', 'gasp'] };
   var MOVES = [[{ transform: 'none' }, { transform: 'rotate(-9deg)' }, { transform: 'rotate(7deg)' }, { transform: 'none' }], [{ transform: 'none' }, { transform: 'scale(1.1,.86)' }, { transform: 'translateY(-13%) scale(.94,1.08)' }, { transform: 'scale(1.06,.94)' }, { transform: 'none' }], [{ transform: 'none' }, { transform: 'translateX(-5%) rotate(-5deg)' }, { transform: 'translateX(5%) rotate(5deg)' }, { transform: 'none' }], [{ transform: 'none' }, { transform: 'scale(1.06,.9)' }, { transform: 'translateY(-7%)' }, { transform: 'scale(1.06,.9)' }, { transform: 'translateY(-7%)' }, { transform: 'none' }]];
   setInterval(function () {
-    if (document.hidden) return; var now = Date.now(), rnd = Math.random;
+    if (document.hidden) return; var now = Date.now(), rnd = Math.random, gear = window.GEAR ? GEAR.n : 0;
     alive(function (e) {
       var w = e.who, r, q = QUIRKS[w.mood], m = w.sig && marks(w.p); if (m) { if (m.filter(function (x) { return !x.stay; }).length < w.dirt) { daub(e); if (!m.length && !w.till) { w.till = now + 1400; wear(e, 'phew'); } } } w.dirt = m ? m.filter(function (x) { return !x.stay; }).length : 0; if (w.till && now > w.till) { w.till = 0; wear(e, w.mood); }
-      if (now < w.next) return; w.next = now + 900 + rnd() * 2600; if (FIXED[w.on]) return; r = rnd();
+      if (now < w.next) return; w.next = now + (900 + rnd() * 2600) * (1 + gear * 1.5); if (FIXED[w.on]) return; r = rnd();
       if (r < 0.45 && !w.look && !e.closest('.knob')) w.fc.style.transform = rnd() < 0.3 ? 'none' : 'translate(' + (rnd() * 14 - 7) + 'px,' + (rnd() * 8 - 4) + 'px)';
       // Cada personaje tiene su carácter: la mitad de las veces tira a lo suyo.
       else if (r < 0.75 && q && !w.till) { w.till = now + 1100 + rnd() * 1100; wear(e, w.dirt && rnd() < 0.8 ? some(GRIME[m[Math.floor(rnd() * w.dirt)].k].moods) : w.b.m && w.mood !== 'sad' && rnd() < 0.5 ? some(w.b.m) : some(q)); }
-      else if (r < 0.92 && w.svg.animate && !e.classList.contains('w-ice') && !(w.moves && w.moves[0].playState === 'running')) w.svg.animate(some(MOVES), { duration: 620, easing: 'ease-in-out' });
+      else if (r < 0.92 && gear < 2 && w.svg.animate && !e.classList.contains('w-ice') && !(w.moves && w.moves[0].playState === 'running')) w.svg.animate(some(MOVES), { duration: 620, easing: 'ease-in-out' });
     });
   }, 220);
   function who(p, mood, cls, look) {
@@ -566,13 +566,13 @@
   }
   function paintWho(c, p, x, y, size, o) {
     o = o || {}; var b = body(p.avatar), t = Date.now() + p.avatar * 1370, f = felt(p.id), mood = FIXED[o.mood] ? o.mood : f ? f.mood : o.mood || '', turn = Math.floor(t / 1700), tone = TONES[p.color] || (TONES[p.color] = tones(p.color)), skin = SKIN[p.skin], m = c.getTransform ? c.getTransform() : null, real = Math.min(700, size * (m ? Math.hypot(m.a, m.b) : 2)), crown = p.hat === 'crown', a = !crown && WEAR[p.wear], q = a && place(b, a);
-    var dirt = marks(p), soak = dirt.map(function (z) { return z.k + z.n + z.seed + (z.stay ? '' : Math.min(4, Math.ceil((z.till - Date.now()) / 500))); }).join('+'); if (!mood && dirt[0] && !dirt[0].stay) mood = GRIME[dirt[0].k].moods[turn % GRIME[dirt[0].k].moods.length]; if (!mood && turn * 7 % 5 === 1) mood = (b.m || QUIRKS.idle)[turn % 3]; if ((!mood || mood === 'wow') && t % 3900 < 130) mood = 'blink';
+    var dirt = marks(p), soak = dirt.map(function (z) { return z.k + z.n + z.seed + (z.stay || window.GEAR && GEAR.n ? '' : Math.min(4, Math.ceil((z.till - Date.now()) / 500))); }).join('+'); if (!mood && dirt[0] && !dirt[0].stay) mood = GRIME[dirt[0].k].moods[turn % GRIME[dirt[0].k].moods.length]; if (!mood && turn * 7 % 5 === 1) mood = (b.m || QUIRKS.idle)[turn % 3]; if ((!mood || mood === 'wow') && t % 3900 < 130) mood = 'blink';
     at(c, x, y, size, o.rot, (o.squash || 1) * (1 + Math.sin(t / 330) * 0.022), function () {
       if (o.ring) { c.strokeStyle = o.ring; c.lineWidth = 16; c.lineJoin = 'round'; c.stroke(path(b.d)); }
       // La mirada se redondea: así una misma cara se estampa muchas veces.
       var lx = o.look ? Math.round(o.look[0] * 2) / 2 : 0, ly = o.look ? Math.round(o.look[1] * 2) / 2 : 0;
       c.drawImage(stampOf([p.avatar, p.color, p.skin || 0, crown ? 'c' : p.wear || 0, mood, lx, ly, soak].join(), real, function (w) {
-        var d = path(b.d), on = layersOf(p, b, dirt), thin = function (z) { w.globalAlpha = z.stay ? 1 : Math.min(1, Math.ceil((z.till - Date.now()) / 500) / 4); };
+        var d = path(b.d), on = layersOf(p, b, dirt), thin = function (z) { w.globalAlpha = z.stay || window.GEAR && GEAR.n ? 1 : Math.min(1, Math.ceil((z.till - Date.now()) / 500) / 4); };
         hull(w, p, b, tone, skin, a, q); if (on.length) { w.save(); w.translate(3.5, 0); w.scale(0.93, 0.93); w.clip(d); w.scale(1 / 0.93, 1 / 0.93); w.translate(-3.5, 0); on.forEach(function (z) { thin(z.m); stick(w, z.skin, tone); }); w.restore(); w.globalAlpha = 1; } lay(w, faceLayers(b, mood, [lx, ly]));
         if (crown) put(w, 27, b.t - 33, 0.46, function () { lay(w, D.crown); }); else if (a && !a.back) put(w, q[0], q[1], q[2], function () { lay(w, a.l, tone); });
         on.forEach(function (z) { thin(z.m); stick(w, z.over, tone); }); w.globalAlpha = 1;

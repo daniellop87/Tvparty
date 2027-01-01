@@ -75,8 +75,8 @@
     if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     var W = [0.0731, 0.0457, 0.0283], last = 0, l = Array.prototype.map.call(deco.children, function (e, i) { var f = [], k; for (k = 0; k < 9; k++) f.push([W[k % 3] * (0.75 + Math.random() * 0.5) * (1 + i * 0.07), Math.random() * 6.283]); return { e: e, f: f, far: e.offsetWidth ? Math.max(3, 9 - i % 3 * 2) : 6, spin: (i % 2 ? -1 : 1) * (0.5 + Math.random() * 0.5) }; });
     function sum(f, at, t) { return Math.sin(f[at][0] * 6.283 * t + f[at][1]) * 0.5 + Math.sin(f[at + 1][0] * 6.283 * t + f[at + 1][1]) * 0.3 + Math.sin(f[at + 2][0] * 6.283 * t + f[at + 2][1]) * 0.2; }
-    function go(now) { requestAnimationFrame(go); if (now - last < 30) return; last = now; var t = now / 1000; l.forEach(function (s) { s.e.style.transform = 'translate(' + (sum(s.f, 0, t) * s.far).toFixed(3) + 'rem,' + (sum(s.f, 3, t) * s.far * 0.8).toFixed(3) + 'rem) rotate(' + (t * s.spin + sum(s.f, 6, t) * 14).toFixed(2) + 'deg)'; }); }
-    requestAnimationFrame(go);
+    function go(now) { if (GEAR.n) return; requestAnimationFrame(go); if (now - last < 30) return; last = now; var t = now / 1000; l.forEach(function (s) { s.e.style.transform = 'translate(' + (sum(s.f, 0, t) * s.far).toFixed(3) + 'rem,' + (sum(s.f, 3, t) * s.far * 0.8).toFixed(3) + 'rem) rotate(' + (t * s.spin + sum(s.f, 6, t) * 14).toFixed(2) + 'deg)'; }); }
+    GEAR.on(function (g) { if (!g) requestAnimationFrame(go); });
   })();
 
   // ---------- el presentador ----------
@@ -93,7 +93,7 @@
   }
 
   // ---------- lanzamientos entre jugadores ----------
-  var flying = 0, HIT = { tomato: 'splat', pie: 'splat', slipper: 'smack', hen: 'cluck', kiss: 'kiss', sardine: 'smack', bucket: 'splash', rose: 'star' };
+  var quick = {}, flying = 0, HIT = { tomato: 'splat', pie: 'splat', slipper: 'smack', hen: 'cluck', kiss: 'kiss', sardine: 'smack', bucket: 'splash', rose: 'star' };
   var JUICE = { tomato: ['#F0483E', '#B92B23', '#FF8F7D', '#FFD98A'], pie: ['#FFF6E8', '#E8CFA6', '#D98E4A', '#F0483E'], hen: ['#fff', '#FFC91F', '#fff', '#D9DEE8'], bucket: ['#58B4FF', '#2B7FCB', '#CFE9FF'], slipper: ['#FFC91F', '#fff', '#15151F'], sardine: ['#8FB4D6', '#E6F0F8', '#fff'], kiss: ['#FF3D7F', '#FF9BC0', '#fff'], rose: ['#FF3D6E', '#FF9BB4', '#2FBF71'] };
   var NICE = { kiss: 1, rose: 1 }, combo = {};
   /** El dibujo más grande y visible de ese jugador en la pantalla. */
@@ -110,7 +110,8 @@
   function drop(e, ms) { document.body.appendChild(e); setTimeout(function () { if (e.parentNode) document.body.removeChild(e); }, ms); }
   /** Vuela, crece al acercarse a la pantalla, gira y deja estela; al llegar aplasta, salpica y mancha. */
   function toss(m) {
-    if (flying > 18) return;
+    // Con muchas a la vez solo vuelan unas pocas: el resto da en el blanco sin viaje.
+    if (flying >= [8, 4, 2][GEAR.n]) { var hit = Date.now(); if (hit - (quick[m.to] || 0) > 350) { quick[m.to] = hit; if (m.to) ART.react(m.to, m.k, false); } return; }
     var a = m.sky ? null : peek(m.from), b = peek(m.to), ar = a && a.getBoundingClientRect(), br = b && b.getBoundingClientRect(), rem = parseFloat(document.documentElement.style.fontSize), z = 6.5 * rem, k = m.k;
     var x0 = ar ? ar.left + ar.width / 2 : innerWidth * Math.random(), y0 = ar ? ar.top + ar.height / 2 : -z, x1 = br ? br.left + br.width / 2 : innerWidth / 2, y1 = br ? br.top + br.height / 2 : innerHeight * 0.4;
     var e = ART.icon(k, 'toss'), t0 = null, up = m.sky ? 0 : 13 * rem + Math.abs(x1 - x0) * 0.2, lap = m.sky ? 420 + Math.random() * 260 : 720, spin = (x1 > x0 ? 1 : -1) * (k === 'rose' || k === 'kiss' ? 90 : 620), puff = 0; e.style.width = e.style.height = z + 'px'; document.body.appendChild(e); flying++; if (!m.sky) SFX.play('whoosh'); if (!m.sky && m.from) ART.feel(m.from, NICE[k] ? 'wink' : 'evil', 1700);
@@ -118,7 +119,7 @@
     requestAnimationFrame(function step(t) {
       t0 = t0 || t; var f = Math.min(1, (t - t0) / lap), x = x0 + (x1 - x0) * f, y = y0 + (y1 - y0) * (m.sky ? f * f : f) - Math.sin(f * Math.PI) * up, s = 0.75 + Math.sin(f * Math.PI) * (m.sky ? 0.2 : 0.95);
       e.style.transform = 'translate(' + (x - z / 2) + 'px,' + (y - z / 2) + 'px) rotate(' + f * spin + 'deg) scale(' + s + ')';
-      if (t - puff > 45 && f < 0.95) { puff = t; FX.burst({ x: x, y: y }, { n: 2, v: 6, colors: JUICE[k], s: 0.7, d: 0.5, g: 30 }); }
+      if (!GEAR.n && t - puff > 45 && f < 0.95) { puff = t; FX.burst({ x: x, y: y }, { n: 2, v: 6, colors: JUICE[k], s: 0.7, d: 0.5, g: 30 }); }
       if (f < 1) return requestAnimationFrame(step);
       document.body.removeChild(e); flying--; land(k, m.to, x1, y1, br, x1 - x0, rem, m.sky);
     });
@@ -126,7 +127,7 @@
   function land(k, id, x, y, br, dir, rem, sky) {
     var b = spot(id), now = Date.now(), c = combo[id] = combo[id] && now - combo[id].at < 3500 ? { at: now, n: combo[id].n + 1 } : { at: now, n: 1 }, nice = NICE[k], big = Math.min(1.7, 1 + (c.n - 1) * 0.14);
     SFX.play(HIT[k]); FX.burst({ x: x, y: y }, { n: nice ? 16 : 30, v: nice ? 26 : 54, colors: JUICE[k], g: nice ? 12 : 90, s: 1.05 }); if (!nice) { FX.burst({ x: x, y: y }, { n: 12, a: dir > 0 ? 0 : Math.PI, spread: 0.7, v: 80, colors: JUICE[k] }); FX.ring({ x: x, y: y }, JUICE[k][0], 9 * big); }
-    var w = Math.min(13 * rem, Math.max(6 * rem, br ? br.width * 1.35 : 0) * big), s = ART.blot(k, 'mess ' + k); s.style.width = s.style.height = w + 'px'; s.style.left = x - w / 2 + (Math.random() - 0.5) * rem * 1.6 + 'px'; s.style.top = y - w / 2 + (Math.random() - 0.5) * rem * 1.4 + 'px'; s.style.setProperty('--r', Math.random() * 50 - 25 + 'deg'); drop(s, nice ? 1100 : 750); // el golpe es un instante: la mancha se la queda puesta el personaje
+    var w = Math.min(13 * rem, Math.max(6 * rem, br ? br.width * 1.35 : 0) * big), s = ART.blot(k, 'mess ' + k); s.style.width = s.style.height = w + 'px'; s.style.left = x - w / 2 + (Math.random() - 0.5) * rem * 1.6 + 'px'; s.style.top = y - w / 2 + (Math.random() - 0.5) * rem * 1.4 + 'px'; s.style.setProperty('--r', Math.random() * 50 - 25 + 'deg'); if (GEAR.n < 2) drop(s, nice ? 1100 : 750); // el golpe es un instante: la mancha se la queda puesta el personaje
     if (b) { var cls = nice ? 'blushy' : 'ouch'; b.classList.remove('ouch', 'blushy'); b.style.setProperty('--k1', (dir > 0 ? 1 : -1)); void b.offsetWidth; b.classList.add(cls); }
     if (c.n > 1 && !nice && !sky) { var h1 = h('b.combo', { style: { left: x + 'px', top: y - w / 2 + 'px' } }, 'x' + c.n); drop(h1, 900); }
     ART.react(id, k, c.n > 3);
@@ -135,7 +136,7 @@
   }
   var ART_GLASS = { tomato: 1, pie: 1, hen: 1, bucket: 1 };
   /** De vez en cuando uno se escapa y da en el cristal de la tele. */
-  function glass(k) { if (view && view.timer && need.length) return; /* nunca encima de una pregunta abierta */ var g = ART.blot(k, 'glass'); g.style.left = 12 + Math.random() * 55 + '%'; g.style.top = 8 + Math.random() * 35 + '%'; drop(g, 2600); SFX.play('splat'); FX.quake(true); }
+  function glass(k) { if (GEAR.n > 1 || document.querySelector('.glass')) return; if (view && view.timer && need.length) return; /* nunca encima de una pregunta abierta */ var g = ART.blot(k, 'glass'); g.style.left = 12 + Math.random() * 55 + '%'; g.style.top = 8 + Math.random() * 35 + '%'; drop(g, 2600); SFX.play('splat'); FX.quake(true); }
 
   // ---------- botín ----------
   /** Un paquete que cae en paracaídas hasta quien lo recibe, y se abre. */
@@ -170,7 +171,7 @@
     if ((m.k === 'steal' || m.k === 'robin') && m.n) { ART.mark(sad, 'robbed'); ART.mark(glad, 'thief'); } else if (m.k === 'ice' || m.k === 'ink') ART.mark(sad, m.k); else if (m.k === 'storm') ART.mark(m.from, 'brolly');
     if (m.k === 'steal' && m.n) { SFX.play('evil'); for (i = 0; i < 9; i++) FX.fly(src, dst, i % 2 ? '#FFC91F' : '#FFB000', i === 8 ? function () { FX.burst(dst, { n: 20, colors: ['#FFC91F', '#fff'] }); SFX.play('star'); } : null, 0.25 + i * 0.07); FX.restart(src, 'ouch'); }
     if (coins && m.hits.length) { SFX.play('evil'); m.hits.forEach(function (id, j) { for (var c = 0; c < 3; c++) FX.fly(b, spot(id), '#FFC91F', null, 0.25 + j * 0.08 + c * 0.06); }); FX.restart(b, 'ouch'); }
-    if (m.k === 'storm') { SFX.play('drum'); m.hits.forEach(function (id, j) { for (var c = 0; c < 3; c++) setTimeout(function () { toss({ sky: 1, to: id, k: 'tomato' }); }, 350 + j * 90 + c * 420 + Math.random() * 160); }); setTimeout(function () { glass('tomato'); }, 1500); }
+    if (m.k === 'storm') { SFX.play('drum'); m.hits.forEach(function (id, j) { for (var c = 0; c < (GEAR.n ? 1 : 3); c++) setTimeout(function () { toss({ sky: 1, to: id, k: 'tomato' }); }, 350 + j * 90 + c * 420 + Math.random() * 160); }); setTimeout(function () { glass('tomato'); }, 1500); }
     if ((m.k === 'ice' || m.k === 'ink') && dst) { SFX.play(m.k === 'ice' ? 'freeze' : 'splat'); FX.fly(m.blocked ? b : a, src, m.k === 'ice' ? '#8FD6FF' : '#1B1B2B', function () { FX.burst(src, { n: 30, colors: m.k === 'ice' ? ['#8FD6FF', '#fff', '#CDEBFF'] : ['#1B1B2B', '#5A5A78'], v: 44 }); FX.restart(src, 'ouch'); }); }
     if (m.k === 'shield' || m.k === 'double' || m.k === 'doubled') { SFX.play(m.k === 'doubled' ? 'goal' : 'star'); FX.ring(a, m.k === 'shield' ? '#4C9BFF' : '#FFC91F', 14); FX.burst(a, { n: m.k === 'doubled' ? 60 : 22, colors: m.k === 'shield' ? ['#4C9BFF', '#CFE6FF', '#fff'] : ['#FFC91F', '#fff', '#FFB000'], v: 50 }); }
   }
@@ -206,7 +207,7 @@
     var fresh = []; room.players.forEach(function (p) { if (!known[p.id]) { known[p.id] = 1; if (was) { SFX.play('join'); fresh.push(p); } } });
     SFX.level(room.opts.sound); if (was && was.opts.sound !== room.opts.sound) TP.toast(['Sonido apagado', 'Sin música', 'Música y efectos'][room.opts.sound]);
     setTimeout(mood); if (room.phase === 'lobby') { view = null; if (!was || was.phase !== 'lobby') waits++; TV.air(['lobby'], ['lobby3', 'lobby', 'lobby2'][waits % 3]); SFX.hurry(1); if (was && was.phase !== 'lobby') SFX.hush(); drawLobby(); } else if (was && was.phase === 'lobby') SFX.play('start');
-    drawBars();
+    GEAR.force(room.opts.lite === true); drawBars();
     fresh.forEach(function (p) { var e = TV.seat(p.id); FX.ring(e, p.color, 12); FX.burst(e, { n: 34, colors: [p.color, '#fff', ART.INK], v: 52 }); });
     if (was && was.phase === 'game' && room.phase === 'game') room.players.forEach(function (p) { var o = was.players.filter(function (x) { return x.id === p.id; })[0], n = o && Number(p.score) - Number(o.score), e = n >= 50 && bars.querySelector('[data-p="' + p.id + '"]'); if (e) { FX.gain(e, n); ART.feel(p.id, n >= 500 ? 'laugh' : 'happy', 2600); } });
   }
@@ -260,6 +261,8 @@
   }
   /** Lo que ha tardado quien ha acertado; en dorado, quien lo hizo antes. */
   function swift(id) { var l = room.phase === 'game' && view && view.swift || [], x = l.filter(function (q) { return q.id === id; })[0]; return x ? h('span.swf' + (l[0] === x && l.length > 1 ? '.one' : ''), null, x.s + ' s') : null; }
+  /** Solo se rehace quien ha cambiado: dibujar a diez personajes por cada punto que suma alguien dejaba sin aire a la tele. */
+  var seats = {};
   function drawBars() {
     if (!room || !info) return;
     var lobby = room.phase === 'lobby', list = lobby ? room.players : room.players.filter(function (p) { return !p.gone && (!room.playing || room.playing.indexOf(p.id) >= 0); });
@@ -269,11 +272,16 @@
       if (up) risen[p.id] = 1;
       var note = !p.on ? 'sin conexión' : lobby || room.phase === 'final' ? (p.stars ? p.stars + (p.stars === 1 ? ' estrella' : ' estrellas') : p.id === room.vip ? 'elige el juego' : 'dentro') : String(p.score), g1 = group[p.id], mate = crews && room.opts.mode === 'pairs' && p.mate && P(p.mate);
       if (crews && p.on) note = room.opts.mode === 'sexes' ? ['Chicas', 'Chicos'][g1] || 'elige bando' : mate ? 'con ' + mate.name : 'busca pareja';
-      return h('div.pl' + (up ? '.up' : '') + (fresh ? '.fresh' : '') + (wait ? '.wait' : '') + (p.on ? '' : '.off') + (lobby && p.id === room.vip ? '.vip' : '') + (crews ? (g1 == null ? '.loose' : '.g' + g1 % 5) + (i && g1 !== group[list[i - 1].id] ? '.cut' : '') : ''), null,
-        tag(p.id, ART.who(p, !p.on ? 'sleep' : up ? 'happy' : lobby ? 'smile' : wait ? 'think' : temper(p, list), '', wait ? [0, -1] : null)), p.bag && !lobby ? h('span.sack', null, p.bag) : null, swift(p.id), h('b', null, p.name), h('small', null, note));
+      var cls = 'pl' + (up ? ' up' : '') + (fresh ? ' fresh' : '') + (wait ? ' wait' : '') + (p.on ? '' : ' off') + (lobby && p.id === room.vip ? ' vip' : '') + (crews ? (g1 == null ? ' loose' : ' g' + g1 % 5) + (i && g1 !== group[list[i - 1].id] ? ' cut' : '') : '');
+      var mood = !p.on ? 'sleep' : up ? 'happy' : lobby ? 'smile' : wait ? 'think' : temper(p, list), key = [p.avatar, p.color, p.wear, p.skin, p.cheer, p.hat, p.fx, mood, !!wait].join('|'), old = seats[p.id], face;
+      if (old && old.key === key && old.el.parentNode === bars) { face = old.face; face.who.p = p; } else face = tag(p.id, ART.who(p, mood, '', wait ? [0, -1] : null));
+      var sw = swift(p.id), rest = [p.bag && !lobby ? p.bag : 0, sw ? sw.className + sw.textContent : 0, p.name, note].join('|');
+      if (old && face === old.face) { if (old.rest !== rest) { old.rest = rest; fill(old.el, face, p.bag && !lobby ? h('span.sack', null, p.bag) : null, sw, h('b', null, p.name), h('small', null, note)); } if (old.el.className !== cls) old.el.className = cls; return old.el; }
+      var el = h('div', { className: cls }, face, p.bag && !lobby ? h('span.sack', null, p.bag) : null, sw, h('b', null, p.name), h('small', null, note)); seats[p.id] = { key: key, rest: rest, face: face, el: el }; return el;
     });
     if (lobby) for (var i = list.length; i < info.max; i++) out.push(h('div.pl.free', null, h('i')));
-    fill(bars, out);
+    // Cada uno a su sitio sin tocar a quien ya está donde debe.
+    out.forEach(function (e, i) { if (bars.children[i] !== e) bars.insertBefore(e, bars.children[i] || null); }); while (bars.children.length > out.length) bars.removeChild(bars.lastChild);
   }
 
   // ---------- vestíbulo ----------

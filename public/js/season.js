@@ -49,22 +49,22 @@
     return b;
   }
   function loop(t) {
-    raf = requestAnimationFrame(loop); var dt = Math.min(0.1, (t - last) / 1000); if (dt < 0.03) return; last = t; var x = cv.getContext('2d'); x.clearRect(0, 0, cv.width, cv.height); // unos 30 por segundo bastan
+    raf = requestAnimationFrame(loop); var dt = Math.min(0.1, (t - last) / 1000); if (dt < (tv && GEAR.n ? 0.06 : 0.03)) return; last = t; var x = cv.getContext('2d'); x.clearRect(0, 0, cv.width, cv.height); // unos 30 por segundo bastan
     bits.forEach(function (b) { b.w += dt; b.a += b.r * dt; b.x += (b.vx + (Math.sin(b.w * 1.3) + Math.sin(b.w * 0.53 + b.a0)) * b.z * 0.4) * dt; b.y += (b.vy + (b.vx ? Math.sin(b.w * 3) * b.z : 0)) * dt; if (b.y > cv.height + b.z * 1.5 || b.y < -b.z * 1.5 || b.x > cv.width + b.z * 1.5 || b.x < -b.z * 1.5) born(b); x.save(); x.translate(b.x, b.y); x.rotate(b.r ? b.a : Math.sin(b.w * 2) * 0.12); if (b.vx) x.scale(1, 0.8 + Math.abs(Math.sin(b.w * 9)) * 0.3); x.drawImage(b.i, -b.z / 2, -b.z / 2); x.restore(); });
     // El QR se deja limpio: si algo le pasa por encima, los móviles no lo leen.
     if (t - looked > 500) { looked = t; var q = tv && document.querySelector('.qr'), b = q && q.getBoundingClientRect(); hole = b && b.width ? b : null; }
     if (hole) { var k = cv.width / innerWidth; x.clearRect(hole.left * k, hole.top * k, hole.width * k, hole.height * k); }
   }
-  function size() { if (!cv) return; var k = tv ? 0.6 : 1; cv.width = Math.round(innerWidth * k); cv.height = Math.round(innerHeight * k); }
+  function size() { if (!cv) return; var k = tv ? [0.6, 0.35, 0.3][GEAR.n] : 1; cv.width = Math.round(innerWidth * k); cv.height = Math.round(innerHeight * k); }
   function run(yes) {
     if (yes === on) return; on = yes; clearTimeout(gone); if (!yes) { if (cv) cv.style.opacity = 0; gone = setTimeout(function () { cancelAnimationFrame(raf); raf = 0; if (cv) cv.style.display = 'none'; }, 900); return; }
-    if (!cv) { cv = document.createElement('canvas'); cv.id = 'fall'; cv.setAttribute('aria-hidden', 'true'); document.body.appendChild(cv); addEventListener('resize', size); } cv.style.display = ''; if (raf) { cv.style.opacity = ''; return; } size(); cv.style.opacity = 0; void cv.offsetWidth; cv.style.opacity = ''; bits = Array.apply(null, Array(tv ? 26 : 9)).map(function () { return born({}, true); }); last = performance.now(); raf = requestAnimationFrame(loop);
+    if (!cv) { cv = document.createElement('canvas'); cv.id = 'fall'; cv.setAttribute('aria-hidden', 'true'); document.body.appendChild(cv); addEventListener('resize', size); } cv.style.display = ''; if (raf) { cv.style.opacity = ''; return; } size(); cv.style.opacity = 0; void cv.offsetWidth; cv.style.opacity = ''; bits = Array.apply(null, Array(tv ? [26, 14, 0][GEAR.n] : 9)).map(function () { return born({}, true); }); last = performance.now(); raf = requestAnimationFrame(loop);
   }
   /** Pone el ambiente de `s` (o lo quita). `show`: si ahora toca que caigan cosas. */
   function dress(s, show, big) {
     tv = !!big; var id = s && LOOK[s.id] ? s.id : null, root = document.documentElement;
     if ((now && now.id) !== id) { run(false); now = id ? s : null; if (tv) { ['--bg', '--p'].forEach(function (k) { if (id) root.style.setProperty(k, LOOK[id].bg); else root.style.removeProperty(k); }); hat(id); } }
-    run(!!(now && show && !calm));
+    run(!!(now && show && !calm && !(tv && GEAR.n > 1)));
   }
   function hat(id) { var g = document.querySelector('.mc .hat') || (window.HOST && HOST.el.querySelector('.hat')); if (g) g.innerHTML = id ? HAT[id] : ''; }
   /** La guirnalda del vestíbulo: un cable con luces de los colores de la época. */

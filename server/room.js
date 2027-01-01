@@ -316,13 +316,14 @@ class Room {
   count(rows) { for (const r of rows) { const t = this.tally.get(r.k) || { wins: 0 }; t.wins += r.win ? 1 : 0; this.tally.set(r.k, t); r.wins = t.wins; } return rows; }
 
   /** Hasta dos seguidos y luego uno cada 0,45 s. Con un tope fijo entre golpes, la red junta dos y el segundo se perdía. */
-  arm(p, now) { const q = Math.min(2, (p.ammo ?? 2) + (now - (p.threw || now)) / 450); p.threw = now; p.ammo = q; if (q < 1) return false; p.ammo--; return true; }
+  arm(p, now) { const q = Math.min(2, (p.ammo ?? 2) + (now - (p.threw || now)) / 650); p.threw = now; p.ammo = q; if (q < 1) return false; p.ammo--; return true; }
 
   /** Tomatazo: sale en la tele y mancha el móvil de quien lo recibe. */
   throwAt(p, m) {
     const to = this.here.find((q) => q.id === m.to), now = Date.now();
     if (!to || to === p || !THROWS.includes(m.k) || !this.arm(p, now)) return;
-    this.tv?.send({ t: 'throw', from: p.id, to: to.id, k: m.k });
+    // Con diez personas tirando a la vez, la tele solo recibe las que da tiempo a ver; a los móviles llegan todas.
+    this.air = Math.min(6, (this.air ?? 6) + (now - (this.aired || now)) / 170); this.aired = now; if (this.air >= 1) { this.air--; this.tv?.send({ t: 'throw', from: p.id, to: to.id, k: m.k }); }
     to.conn?.send({ t: 'splat', from: p.name, by: p.id, k: m.k });
     const a = this.stage?.stats.get(p.id), b = this.stage?.stats.get(to.id); if (a && b) { a.thrown++; b.hit++; (b.mud ||= {})[m.k] = (b.mud[m.k] || 0) + 1; }
     this.host.thrown(p, to);
@@ -386,6 +387,7 @@ class Room {
         if (typeof m.items === 'boolean') this.opts.items = m.items;
         if ((m.season === 'auto' || m.season === 'off') && this.phase === 'lobby' && m.season !== this.opts.season) { this.opts.season = m.season; if (this.browse === 'season') this.browse = null; this.greet(); }
         if (typeof m.extra === 'boolean') this.opts.extra = m.extra;
+        if (typeof m.lite === 'boolean') this.opts.lite = m.lite || undefined;
         this.sync(); break;
       case 'songs': if (this.phase === 'lobby') { if (m.set) { this.opts.songs = tidy(m.set); this.opts.tune = named(this.opts.songs) || undefined; this.sync(); } conn?.send({ t: 'songs', ...count(clips().filter((c) => !c.sing && (!this.opts.kids || c.kids !== false)), this.opts.songs || []) }); } break;
       case 'start': if (this.phase === 'lobby') this.start(this.selected, conn); break;

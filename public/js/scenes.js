@@ -16,9 +16,9 @@
   function board(root, W, H, paint, cls) {
     var box = h('div.canvas' + (cls || '')), cv = h('canvas'), c = cv.getContext('2d'), raf, k = 1, last = performance.now();
     box.appendChild(cv); root.appendChild(box);
-    function size() { var s = Math.min(box.clientWidth / W, box.clientHeight / H), d = Math.min(2, window.devicePixelRatio || 1); if (!s) return; cv.style.width = W * s + 'px'; cv.style.height = H * s + 'px'; cv.width = Math.round(W * s * d); cv.height = Math.round(H * s * d); k = s * d; }
-    size(); addEventListener('resize', size);
-    (function loop(t) { raf = requestAnimationFrame(loop); var dt = Math.min(0.1, Math.max(0, ((t || last) - last) / 1000)); last = t || last; c.setTransform(k, 0, 0, k, 0, 0); c.clearRect(0, 0, W, H); paint(c, dt, (t || last) / 1000); })();
+    function size() { var s = Math.min(box.clientWidth / W, box.clientHeight / H), d = Math.min(1.5, window.devicePixelRatio || 1) * GEAR.res; if (!s) return; cv.style.width = W * s + 'px'; cv.style.height = H * s + 'px'; cv.width = Math.round(W * s * d); cv.height = Math.round(H * s * d); k = s * d; }
+    size(); addEventListener('resize', size); var gear = GEAR.n;
+    (function loop(t) { raf = requestAnimationFrame(loop); if (gear !== GEAR.n) { gear = GEAR.n; size(); } var dt = Math.min(0.1, Math.max(0, ((t || last) - last) / 1000)); last = t || last; c.setTransform(k, 0, 0, k, 0, 0); c.clearRect(0, 0, W, H); paint(c, dt, (t || last) / 1000); })();
     return { stop: function () { cancelAnimationFrame(raf); removeEventListener('resize', size); } };
   }
   function text(c, s, x, y, size, color, weight, halo) { c.font = (weight || 700) + ' ' + size + 'px Gabarito, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; if (halo) { c.lineWidth = size * 0.28; c.lineJoin = 'round'; c.strokeStyle = halo; c.strokeText(s, x, y); } c.fillStyle = color || INK; c.fillText(s, x, y); }
@@ -608,15 +608,17 @@
     var cells = v.cells.slice(), heads = v.heads, drops = v.drops || [], W = v.W, H = v.H, tron = v.mode === 'tron', fx = sparks(), off = document.createElement('canvas'), q = tron ? 14 : 28, share = tron ? null : h('div.share');
     var soft = heads.map(function (p) { return [p[0], p[1], 0, 0]; });
     off.width = W * q; off.height = H * q; var o = off.getContext('2d'), color = v.teams ? TP.TEAM : v.ids.map(function (i) { return P(i).color; }), tot = color.map(function () { return 0; });
+    /** El suelo va en el mismo lienzo que las casillas: se pinta una vez y no en cada fotograma. */
+    function ground(x, y, val) { o.fillStyle = tron ? INK : '#fff'; o.fillRect(x, y, q, q); if (!tron && !val) { o.fillStyle = '#E1E4EC'; o.beginPath(); o.arc(x + q / 2, y + q / 2, q * 0.07, 0, 7); o.fill(); } }
+    for (var n0 = 0; n0 < W * H; n0++) ground(n0 % W * q, Math.floor(n0 / W) * q, 0);
+    if (tron) { o.fillStyle = '#30303F'; for (var gx = 4; gx < W; gx += 4) for (var gy = 4; gy < H; gy += 4) o.fillRect((gx - 0.1) * q, (gy - 0.1) * q, 0.2 * q, 0.2 * q); }
     // En «Pinta el suelo» cada casilla es una tesela con su junta; en las motos el trazo es continuo.
-    function cell(i, val) { if (!tron) { if (cells[i]) tot[cells[i] - 1]--; if (val) tot[val - 1]++; } cells[i] = val; var x = i % W * q, y = Math.floor(i / W) * q; o.clearRect(x, y, q, q); if (!val) return; o.fillStyle = color[val - 1]; if (tron) o.fillRect(x, y, q, q); else { var g = 1.5, r = 6, s = q - g * 2; x += g; y += g; o.beginPath(); o.moveTo(x + r, y); o.arcTo(x + s, y, x + s, y + s, r); o.arcTo(x + s, y + s, x, y + s, r); o.arcTo(x, y + s, x, y, r); o.arcTo(x, y, x + s, y, r); o.fill(); } }
+    function cell(i, val) { if (!tron) { if (cells[i]) tot[cells[i] - 1]--; if (val) tot[val - 1]++; } cells[i] = val; var x = i % W * q, y = Math.floor(i / W) * q; ground(x, y, val); if (!val) return; o.fillStyle = color[val - 1]; if (tron) o.fillRect(x, y, q, q); else { var g = 1.5, r = 6, s = q - g * 2; x += g; y += g; o.beginPath(); o.moveTo(x + r, y); o.arcTo(x + s, y, x + s, y + s, r); o.arcTo(x + s, y + s, x, y + s, r); o.arcTo(x, y + s, x, y, r); o.arcTo(x, y, x + s, y, r); o.fill(); } }
     var init = cells.slice(); cells = cells.map(function () { return 0; }); init.forEach(function (c, i) { if (c) cell(i, c); });
     var shares = color.map(function (id, i) { return h('i', { style: { backgroundColor: color[i] } }); }); if (share) root.appendChild(fill(share, shares));
     function bar() { if (share) shares.forEach(function (e, i) { e.style.width = tot[i] / (W * H) * 100 + '%'; }); }
     bar();
     var b = board(root, W, H, function (c, dt, now) {
-      c.fillStyle = tron ? INK : '#fff'; c.fillRect(0, 0, W, H); c.fillStyle = tron ? '#30303F' : '#E1E4EC';
-      if (tron) { for (var x = 4; x < W; x += 4) for (var y = 4; y < H; y += 4) c.fillRect(x - 0.1, y - 0.1, 0.2, 0.2); } else for (x = 0; x < W; x++) for (y = 0; y < H; y++) if (!cells[y * W + x]) { c.beginPath(); c.arc(x + 0.5, y + 0.5, 0.07, 0, 7); c.fill(); }
       c.drawImage(off, 0, 0, W, H);
       drops.forEach(function (d) { ART.paint(c, 'pail', d[0] + 0.5, d[1] + 0.5, 1.7 + Math.sin(now * 4) * 0.12); });
       heads.forEach(function (p, i) {
